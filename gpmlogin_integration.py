@@ -5,6 +5,7 @@ import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+import secrets
 import sys
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
@@ -65,7 +66,13 @@ def _to_gpmlogin_raw_proxy(proxy: str | None) -> str | None:
 
     raw_proxy = f"{parsed.hostname}:{parsed.port}"
     if parsed.username is not None:
-        raw_proxy += f":{unquote(parsed.username)}:{unquote(parsed.password or '')}"
+        username = unquote(parsed.username)
+        if (
+            parsed.hostname.casefold() == "brd.superproxy.io"
+            and "-session-" not in username
+        ):
+            username += f"-session-{secrets.token_hex(6)}"
+        raw_proxy += f":{username}:{unquote(parsed.password or '')}"
     return raw_proxy
 
 

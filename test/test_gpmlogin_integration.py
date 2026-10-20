@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
+import re
 import sys
 from types import SimpleNamespace
 
@@ -171,6 +172,51 @@ def test_context_omits_proxy_for_direct_job(monkeypatch) -> None:
     client = FakeClient()
     run_context(client, monkeypatch, proxy=None)
     assert client.profiles.created[0].raw_proxy is None
+
+
+def test_brightdata_proxy_gets_a_sticky_session_per_profile() -> None:
+    raw = integration._to_gpmlogin_raw_proxy(
+        "http://brd-customer-acct-zone-isp:secret@brd.superproxy.io:44445"
+    )
+
+    assert re.fullmatch(
+        r"brd\.superproxy\.io:44445:"
+        r"brd-customer-acct-zone-isp-session-[0-9a-f]{12}:secret",
+        raw or "",
+    )
+
+
+def test_brightdata_custom_username_gets_a_sticky_session() -> None:
+    raw = integration._to_gpmlogin_raw_proxy(
+        "http://legacy-user:secret@brd.superproxy.io:44445"
+    )
+
+    assert re.fullmatch(
+        r"brd\.superproxy\.io:44445:"
+        r"legacy-user-session-[0-9a-f]{12}:secret",
+        raw or "",
+    )
+
+
+def test_brightdata_proxy_preserves_explicit_session() -> None:
+    raw = integration._to_gpmlogin_raw_proxy(
+        "http://brd-customer-acct-zone-isp-session-fixed:secret@"
+        "brd.superproxy.io:44445"
+    )
+
+    assert raw == (
+        "brd.superproxy.io:44445:"
+        "brd-customer-acct-zone-isp-session-fixed:secret"
+    )
+
+
+def test_brightdata_proxy_uses_a_new_session_for_each_profile() -> None:
+    proxy = "http://brd-customer-acct-zone-isp:secret@brd.superproxy.io:44445"
+
+    first = integration._to_gpmlogin_raw_proxy(proxy)
+    second = integration._to_gpmlogin_raw_proxy(proxy)
+
+    assert first != second
 
 
 def test_context_uses_headless_new_only_when_enabled(monkeypatch) -> None:
