@@ -90,6 +90,13 @@
     dom.gmail94Test = $("gmail94-test");
     dom.gmail94Status = $("gmail94-status");
     dom.gmail94Badge = $("gmail94-status-badge");
+    // GPMLogin section
+    dom.gpmApiPort = $("gpm-api-port");
+    dom.gpmGroupId = $("gpm-group-id");
+    dom.gpmTest = $("gpm-test");
+    dom.gpmSave = $("gpm-save");
+    dom.gpmStatus = $("gpm-status");
+    dom.gpmBadge = $("gpm-status-badge");
   }
 
   // ── Sidebar section switching ────────────────────────────────────────────
@@ -282,6 +289,7 @@
   // ── Telegram section ─────────────────────────────────────────────────
   var tgState = { loaded: false, busy: false };
   var gmail94State = { loaded: false, busy: false };
+  var gpmState = { loaded: false, busy: false };
 
   function setTgStatus(text, kind) {
     if (!dom.tgStatus) return;
@@ -468,6 +476,133 @@
       });
   }
 
+  function setGPMStatus(text, kind) {
+    if (!dom.gpmStatus) return;
+    dom.gpmStatus.textContent = text || "";
+    dom.gpmStatus.className = "proxy-pool-status muted" + (kind ? " proxy-pool-status-" + kind : "");
+  }
+
+  function setGPMBadge(text, connected) {
+    if (!dom.gpmBadge) return;
+    dom.gpmBadge.textContent = text;
+    dom.gpmBadge.className = "badge " + (connected ? "badge-success" : "badge-muted");
+  }
+
+  function readGPMPort() {
+    var port = Number(dom.gpmApiPort.value);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("API port phải là số nguyên từ 1 đến 65535.");
+    }
+    return port;
+  }
+
+  function populateGPMGroups(groups, selectedId) {
+    dom.gpmGroupId.innerHTML = "";
+    (groups || []).forEach(function (group) {
+      var option = document.createElement("option");
+      option.value = group.id;
+      option.textContent = group.name + " (" + group.id + ")";
+      dom.gpmGroupId.appendChild(option);
+    });
+    if (selectedId && (groups || []).some(function (group) { return group.id === selectedId; })) {
+      dom.gpmGroupId.value = selectedId;
+    }
+    if (!dom.gpmGroupId.options.length) {
+      var empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = "Không có group";
+      dom.gpmGroupId.appendChild(empty);
+    }
+  }
+
+  function refreshGPMGroups(port, selectedId) {
+    return api("/api/gpmlogin/test", {
+      method: "POST",
+      body: JSON.stringify({ port: port, group_id: null }),
+    }).then(function (data) {
+      populateGPMGroups(data.groups, selectedId);
+      setGPMBadge("đã kết nối", true);
+      setGPMStatus(
+        "Kết nối thành công" + (data.sender ? " · " + data.sender : "") +
+        " · " + (data.groups || []).length + " group.",
+        "ok"
+      );
+      return data;
+    });
+  }
+
+  function loadGPMLogin() {
+    if (!dom.gpmApiPort) return Promise.resolve();
+    return api("/api/gpmlogin/config")
+      .then(function (config) {
+        dom.gpmApiPort.value = config.port || 9495;
+        return refreshGPMGroups(config.port || 9495, config.group_id).catch(function (err) {
+          if (config.group_id) populateGPMGroups([{ id: config.group_id, name: config.group_name || "Group đã lưu" }], config.group_id);
+          setGPMBadge("kết nối lỗi", false);
+          setGPMStatus("Test thất bại: " + err.message, "fail");
+        });
+      })
+      .finally(function () { gpmState.loaded = true; });
+  }
+
+  function testGPMLogin() {
+    if (gpmState.busy || !dom.gpmApiPort) return;
+    var port;
+    try { port = readGPMPort(); } catch (err) {
+      setGPMStatus(err.message, "fail");
+      return;
+    }
+    var selected = dom.gpmGroupId.value;
+    gpmState.busy = true;
+    dom.gpmTest.disabled = true;
+    setGPMStatus("Đang kết nối…", null);
+    refreshGPMGroups(port, selected)
+      .catch(function (err) {
+        setGPMBadge("kết nối lỗi", false);
+        setGPMStatus("Test thất bại: " + err.message, "fail");
+      })
+      .finally(function () {
+        gpmState.busy = false;
+        dom.gpmTest.disabled = false;
+      });
+  }
+
+  function saveGPMLogin() {
+    if (gpmState.busy || !dom.gpmApiPort) return;
+    var port;
+    try { port = readGPMPort(); } catch (err) {
+      setGPMStatus(err.message, "fail");
+      return;
+    }
+    var groupId = dom.gpmGroupId.value;
+    if (!groupId) {
+      setGPMStatus("Hãy chọn một group GPMLogin.", "fail");
+      return;
+    }
+    gpmState.busy = true;
+    dom.gpmSave.disabled = true;
+    dom.gpmTest.disabled = true;
+    setGPMStatus("Đang kiểm tra và lưu…", null);
+    api("/api/gpmlogin/config", {
+      method: "POST",
+      body: JSON.stringify({ port: port, group_id: groupId }),
+    })
+      .then(function (data) {
+        populateGPMGroups(data.groups, data.group_id);
+        setGPMBadge("đã cấu hình", true);
+        setGPMStatus("Đã lưu · " + data.group_name, "ok");
+      })
+      .catch(function (err) {
+        setGPMBadge("lưu lỗi", false);
+        setGPMStatus("Lưu thất bại: " + err.message, "fail");
+      })
+      .finally(function () {
+        gpmState.busy = false;
+        dom.gpmSave.disabled = false;
+        dom.gpmTest.disabled = false;
+      });
+  }
+
   // ── Paste modal ──────────────────────────────────────────────────────────
   function openPaste() {
     dom.pasteTextarea.value = "";
@@ -528,6 +663,8 @@
     if (dom.tgTest) dom.tgTest.addEventListener("click", testTelegram);
     if (dom.gmail94Save) dom.gmail94Save.addEventListener("click", saveGmail94);
     if (dom.gmail94Test) dom.gmail94Test.addEventListener("click", testGmail94);
+    if (dom.gpmSave) dom.gpmSave.addEventListener("click", saveGPMLogin);
+    if (dom.gpmTest) dom.gpmTest.addEventListener("click", testGPMLogin);
     if (dom.loginFlow) dom.loginFlow.addEventListener("change", saveLoginFlow);
 
     dom.modeSelect.addEventListener("change", function () {
@@ -577,6 +714,9 @@
       if (e.detail && e.detail.tab === "settings" && !gmail94State.loaded) {
         loadGmail94();
       }
+      if (e.detail && e.detail.tab === "settings" && !gpmState.loaded) {
+        loadGPMLogin();
+      }
     });
 
     // Nếu tab settings đã active sẵn lúc reload (ui.active_tab persisted)
@@ -584,6 +724,7 @@
       load();
       loadTelegram();
       loadGmail94();
+      loadGPMLogin();
     }
   }
 

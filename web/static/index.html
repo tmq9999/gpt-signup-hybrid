@@ -70,6 +70,7 @@
         <span class="input-label">Reg Mode</span>
         <select id="reg-mode-select">
           <option value="browser">Browser (anti-detect)</option>
+          <option value="gpmlogin">GPMLogin (anti-detect)</option>
           <option value="pure_request">Pure Request (HTTP only)</option>
         </select>
       </label>
@@ -584,6 +585,12 @@
       </span>
       <span class="settings-nav-label">Gmail94</span>
     </button>
+    <button class="settings-nav-item" data-settings-section="gpmlogin" role="tab" aria-selected="false">
+      <span class="settings-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+      </span>
+      <span class="settings-nav-label">GPMLogin</span>
+    </button>
   </aside>
 
   <!-- Content pane -->
@@ -693,6 +700,34 @@
           <button id="gmail94-save" class="btn btn-primary btn-small" type="button">Lưu</button>
         </div>
         <div id="gmail94-status" class="proxy-pool-status muted"></div>
+      </div>
+    </section>
+
+    <section class="card settings-section" id="settings-section-gpmlogin" data-settings-pane="gpmlogin">
+      <header class="card-head">
+        <h2>GPMLogin Local API</h2>
+        <span id="gpm-status-badge" class="badge badge-muted">chưa kiểm tra</span>
+      </header>
+      <div class="settings-section-body">
+        <p class="settings-hint muted">
+          GPMLogin phải đang chạy trên máy này. Mỗi job tạo một profile trong group đã chọn; profile được giữ lại nhưng browser luôn được stop khi job kết thúc.
+        </p>
+        <label class="input-group">
+          <span class="input-label">API port</span>
+          <input type="number" id="gpm-api-port" min="1" max="65535" step="1" value="9495" inputmode="numeric" />
+        </label>
+        <label class="input-group">
+          <span class="input-label">Group</span>
+          <select id="gpm-group-id" class="hme-select-sm">
+            <option value="">Bấm Test / Refresh để tải groups</option>
+          </select>
+        </label>
+        <div class="proxy-pool-toolbar">
+          <span class="settings-toolbar-spacer"></span>
+          <button id="gpm-test" class="btn btn-ghost btn-small" type="button">Test / Refresh</button>
+          <button id="gpm-save" class="btn btn-primary btn-small" type="button">Lưu</button>
+        </div>
+        <div id="gpm-status" class="proxy-pool-status muted"></div>
       </div>
     </section>
   </div>

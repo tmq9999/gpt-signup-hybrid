@@ -18,6 +18,7 @@ from .mail_modes import get_registry, serialize_for_api
 from .sse_mux import SseMux
 from payment_link import REGION_BILLING
 from gmail94_integration import Gmail94Gateway, Gmail94IntegrationError
+from gpmlogin_integration import GPMLoginIntegrationError, inspect_gpmlogin
 
 _log = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ app = FastAPI(title="gpt_signup_hybrid web UI", version="0.1.0")
 # Module-level engine reference for graceful shutdown
 _engine = None
 _gmail94_gateway_factory = Gmail94Gateway
+_gpmlogin_inspector = inspect_gpmlogin
 
 # Track whether server is bound to loopback (safe to embed token in HTML)
 _is_loopback_bind: bool = True
@@ -1326,6 +1328,103 @@ async def test_gmail94_config() -> JSONResponse:
         }.get(exc.code, 400)
         raise HTTPException(http_status, exc.to_api_dict()) from None
     return JSONResponse(status.to_api_dict())
+
+
+class TestGPMLoginRequest(BaseModel):
+    port: int = Field(default=9495, ge=1, le=65535, strict=True)
+    group_id: str | None = Field(default=None, max_length=128)
+
+
+class SetGPMLoginConfigRequest(BaseModel):
+    port: int = Field(default=9495, ge=1, le=65535, strict=True)
+    group_id: str = Field(min_length=1, max_length=128)
+
+
+def _gpmlogin_error_status(exc: GPMLoginIntegrationError) -> int:
+    return {
+        "not_configured": 422,
+        "group_not_found": 422,
+        "connection_failed": 503,
+    }.get(exc.code, 502)
+
+
+def _gpmlogin_status_payload(status) -> dict[str, Any]:
+    return {
+        "port": status.port,
+        "sender": status.sender,
+        "groups": [{"id": group.id, "name": group.name} for group in status.groups],
+    }
+
+
+@app.get("/api/gpmlogin/config")
+async def get_gpmlogin_config() -> JSONResponse:
+    repo = _get_settings_repo()
+    stored_port = repo.get("gpm.api_port")
+    port = stored_port if isinstance(stored_port, int) and not isinstance(stored_port, bool) else 9495
+    stored_group = repo.get("gpm.group_id")
+    group_id = stored_group.strip() if isinstance(stored_group, str) and stored_group.strip() else None
+    group_name = None
+    if group_id:
+        try:
+            status = await _gpmlogin_inspector(port, group_id)
+            group_name = next(
+                (group.name for group in status.groups if group.id == group_id),
+                None,
+            )
+        except GPMLoginIntegrationError:
+            pass
+    return JSONResponse({
+        "port": port,
+        "group_id": group_id,
+        "group_name": group_name,
+        "configured": group_id is not None,
+    })
+
+
+@app.post("/api/gpmlogin/test")
+async def test_gpmlogin_config(payload: TestGPMLoginRequest) -> JSONResponse:
+    group_id = payload.group_id.strip() if payload.group_id else None
+    try:
+        status = await _gpmlogin_inspector(payload.port, group_id)
+    except GPMLoginIntegrationError as exc:
+        raise HTTPException(
+            _gpmlogin_error_status(exc),
+            {"code": exc.code, "message": str(exc)},
+        ) from None
+    return JSONResponse(_gpmlogin_status_payload(status))
+
+
+@app.post("/api/gpmlogin/config")
+async def set_gpmlogin_config(payload: SetGPMLoginConfigRequest) -> JSONResponse:
+    from db.repositories import RepositoryError
+
+    group_id = payload.group_id.strip()
+    if not group_id:
+        raise HTTPException(422, "group_id must not be empty")
+    try:
+        status = await _gpmlogin_inspector(payload.port, group_id)
+        group_name = next(
+            (group.name for group in status.groups if group.id == group_id),
+            None,
+        )
+        if group_name is None:
+            raise GPMLoginIntegrationError(
+                "group_not_found", "Nhóm GPMLogin đã chọn không còn tồn tại."
+            )
+        _get_settings_repo().bulk_set({
+            "gpm.api_port": payload.port,
+            "gpm.group_id": group_id,
+        })
+    except GPMLoginIntegrationError as exc:
+        raise HTTPException(
+            _gpmlogin_error_status(exc),
+            {"code": exc.code, "message": str(exc)},
+        ) from None
+    except RepositoryError as exc:
+        raise HTTPException(422, str(exc)) from None
+    response = _gpmlogin_status_payload(status)
+    response.update({"group_id": group_id, "group_name": group_name, "configured": True})
+    return JSONResponse(response)
 
 
 class BulkSetRequest(BaseModel):
