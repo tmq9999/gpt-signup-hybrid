@@ -2009,6 +2009,8 @@ async def run_browser_phase(
     async def _run_gpmlogin_once() -> tuple[str, float, str, list[dict[str, Any]]]:
         if request.gpm_api_port is None or not request.gpm_group_id:
             raise BrowserPhaseError("GPMLogin port/group chưa được cấu hình")
+        if request.headless:
+            log("[GPMLogin] forcing native headed browser (headless is blocked by ChatGPT)")
         ctx = None
         page = None
         try:
@@ -2017,7 +2019,7 @@ async def run_browser_phase(
                 group_id=request.gpm_group_id,
                 email=request.email,
                 proxy=request.proxy,
-                headless=request.headless,
+                headless=False,
                 viewport=(w, h),
                 log=log,
             ) as (ctx, profile_id):

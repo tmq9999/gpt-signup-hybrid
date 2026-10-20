@@ -87,14 +87,14 @@ def test_gpmlogin_mode_dispatches_to_gpm_context(tmp_path, monkeypatch) -> None:
     assert len(calls) == 1
 
 
-def test_gpmlogin_runner_passes_email_proxy_group_port_headless_and_viewport(tmp_path, monkeypatch) -> None:
+def test_gpmlogin_runner_forces_native_headed_browser(tmp_path, monkeypatch) -> None:
     calls, _handoff, _seconds = run_phase(tmp_path, monkeypatch)
     assert calls[0] == {
         "port": 9495,
         "group_id": "group-1",
         "email": "user@example.com",
         "proxy": "http://u:p@127.0.0.1:9000",
-        "headless": True,
+        "headless": False,
         "viewport": (1440, 800),
         "log": calls[0]["log"],
     }
