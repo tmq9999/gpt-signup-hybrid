@@ -783,6 +783,12 @@ class JobManager:
         """
         if not self._auto_retry:
             return False
+        if job.reg_mode == "gpmlogin" and not (job.session_path and not job.secret):
+            self._job_log(
+                job,
+                "[auto-retry] GPMLogin profile đã được tạo — cần retry thủ công",
+            )
+            return False
         if job.mail_mode == "gmail94" and getattr(job, "_gmail94_purchase_suppressed", False):
             self._job_log(
                 job,

@@ -157,3 +157,20 @@ def test_manager_injects_current_gpm_config_into_request(monkeypatch) -> None:
     asyncio.run(manager._run_job(job))
     assert captured[0].gpm_api_port == 9496
     assert captured[0].gpm_group_id == "g-current"
+
+
+def test_gpmlogin_failed_job_requires_manual_retry() -> None:
+    manager = manager_module.JobManager()
+    manager.set_auto_retry(True, max_retries=3, delay=5)
+    job = manager_module.Job(
+        id="job-gpm-failed",
+        email="user@example.com",
+        combo="user@example.com",
+        reg_mode="gpmlogin",
+        status="error",
+        error="profile start failed",
+    )
+    requeued = asyncio.run(manager._maybe_auto_retry(job))
+    assert requeued is False
+    assert job.retry_count == 0
+    assert any("retry thủ công" in line for line in job.log_lines)
