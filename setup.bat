@@ -17,18 +17,34 @@ echo   root:   %ROOT_DIR%
 echo ═══════════════════════════════════════════════════════════
 echo.
 
-REM 1. Python venv trong chính package
-if not exist ".venv" (
-    echo [1/6] Creating .venv...
-    python -m venv .venv
+REM 1. Chọn venv hoạt động: ưu tiên local, fallback venv cấp trên.
+set "VENV_DIR=.venv"
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" --version >nul 2>nul
+    if errorlevel 1 (
+        if exist "..\.venv\Scripts\python.exe" (
+            set "VENV_DIR=..\.venv"
+            echo [1/6] Local .venv is stale; using parent .venv
+        ) else (
+            echo ERROR: Local .venv is stale and no working parent venv exists.
+            exit /b 1
+        )
+    ) else (
+        echo [1/6] .venv exists √
+    )
+) else if exist "..\.venv\Scripts\python.exe" (
+    set "VENV_DIR=..\.venv"
+    echo [1/6] Using parent .venv
 ) else (
-    echo [1/6] .venv exists √
+    echo [1/6] Creating .venv...
+    python -m venv .venv || exit /b 1
 )
+set "VENV_PY=!VENV_DIR!\Scripts\python.exe"
 
 REM 2. Install deps
 echo [2/6] Installing dependencies...
-.venv\Scripts\pip install -q --upgrade pip 2>nul
-.venv\Scripts\pip install -q pydantic typer httpx "curl_cffi>=0.7" pyotp fastapi uvicorn camoufox playwright ruyiPage 2>nul
+"!VENV_PY!" -m pip install -q --upgrade pip 2>nul
+"!VENV_PY!" -m pip install -q pydantic typer httpx "curl_cffi>=0.7" pyotp fastapi uvicorn camoufox playwright ruyiPage 2>nul
 
 REM Gmail94 SDK: env override first, otherwise sibling repository.
 if defined GMAIL94_SDK_PATH (
@@ -41,8 +57,8 @@ if not exist "!GMAIL94_SRC!\pyproject.toml" (
     echo Set GMAIL94_SDK_PATH to the Gmail94 repository.
     exit /b 1
 )
-.venv\Scripts\pip install -q -e "!GMAIL94_SRC!"
-.venv\Scripts\python scripts\check_gmail94_sdk.py || exit /b 1
+"!VENV_PY!" -m pip install -q -e "!GMAIL94_SRC!"
+"!VENV_PY!" scripts\check_gmail94_sdk.py || exit /b 1
 
 REM GPMLogin SDK: env override first, otherwise sibling repository.
 if defined GPMLOGIN_SDK_PATH (
@@ -55,12 +71,12 @@ if not exist "!GPMLOGIN_SRC!\pyproject.toml" (
     echo Set GPMLOGIN_SDK_PATH to the GPMLoginAPI repository.
     exit /b 1
 )
-.venv\Scripts\pip install -q -e "!GPMLOGIN_SRC![playwright]"
-.venv\Scripts\python scripts\check_gpmlogin_sdk.py || exit /b 1
+"!VENV_PY!" -m pip install -q -e "!GPMLOGIN_SRC![playwright]"
+"!VENV_PY!" scripts\check_gpmlogin_sdk.py || exit /b 1
 
 REM 3. Shim dir + junction + .pth để import package bất kể tên folder
 echo [3/6] Wiring package import via shim junction...
-for /f "delims=" %%i in ('.venv\Scripts\python -c "import site; print(site.getsitepackages()[0])" 2^>nul') do set "SITE_PKG=%%i"
+for /f "delims=" %%i in ('"!VENV_PY!" -c "import site; print(site.getsitepackages()[0])" 2^>nul') do set "SITE_PKG=%%i"
 if defined SITE_PKG (
     set "SHIM_DIR=%SITE_PKG%\_gpt_signup_hybrid_shim"
     if not exist "!SHIM_DIR!" mkdir "!SHIM_DIR!"
@@ -77,11 +93,11 @@ if defined SITE_PKG (
 
 REM 4. Playwright Firefox
 echo [4/6] Installing Playwright Firefox...
-.venv\Scripts\playwright install firefox 2>nul
+"!VENV_PY!" -m playwright install firefox 2>nul
 
 REM 5. Camoufox binary
 echo [5/6] Fetching Camoufox binary...
-.venv\Scripts\python -m camoufox fetch 2>nul
+"!VENV_PY!" -m camoufox fetch 2>nul
 
 REM 6. .env
 if not exist ".env" (
@@ -121,6 +137,6 @@ echo   Format: email^|password^|refresh_token^|client_id
 echo ═══════════════════════════════════════════════════════════
 echo.
 
-.venv\Scripts\python -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
+"!VENV_PY!" -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
 
 pause
