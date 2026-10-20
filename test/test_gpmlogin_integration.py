@@ -37,7 +37,7 @@ class FakeProfiles:
         self.created.append(request)
         return SimpleNamespace(id="profile-1")
 
-    async def start(self, profile_id, options):
+    async def start(self, profile_id, options=None):
         self.started.append((profile_id, options))
         if self.start_error:
             raise self.start_error
@@ -161,7 +161,7 @@ def test_context_creates_profile_with_group_proxy_and_windows_chrome(monkeypatch
     assert (context, profile_id) == (client.playwright.context, "profile-1")
     assert request.name == "new@example.com"
     assert request.group_id == "group-1"
-    assert request.raw_proxy == "http://user:pass@127.0.0.1:9000"
+    assert request.raw_proxy == "127.0.0.1:9000:user:pass"
     assert request.browser_type == BrowserType.CHROME
     assert request.os_type == OSType.WINDOWS
     assert client.profiles.stopped == ["profile-1"]
@@ -180,6 +180,26 @@ def test_context_uses_headless_new_only_when_enabled(monkeypatch) -> None:
     headless = FakeClient()
     run_context(headless, monkeypatch, headless=True)
     assert headless.profiles.started[0][1].addition_args == "--headless=new"
+
+
+def test_context_falls_back_to_parameterless_start_for_beta_api(monkeypatch) -> None:
+    from gpmlogin import GPMLoginAPIError
+
+    class BetaProfiles(FakeProfiles):
+        async def start(self, profile_id, options=None):
+            self.started.append((profile_id, options))
+            if len(self.started) == 1:
+                raise GPMLoginAPIError("Object reference not set to an instance of an object.")
+            return SimpleNamespace(profile_id=profile_id, websocket_debugging_url="ws://local")
+
+    profiles = BetaProfiles()
+    client = FakeClient(profiles=profiles)
+    context, profile_id = run_context(client, monkeypatch, headless=True)
+
+    assert (context, profile_id) == (client.playwright.context, "profile-1")
+    assert len(profiles.started) == 2
+    assert profiles.started[0][1].addition_args == "--headless=new"
+    assert profiles.started[1] == ("profile-1", None)
 
 
 def test_context_retries_cdp_connect_without_recreating_profile(monkeypatch) -> None:

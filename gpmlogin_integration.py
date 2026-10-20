@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 import sys
 from typing import TYPE_CHECKING
+from urllib.parse import unquote, urlsplit
 
 from gpmlogin import (
     BrowserType,
@@ -15,7 +16,7 @@ from gpmlogin import (
     ProfileCreate,
     StartProfileOptions,
 )
-from gpmlogin import GPMLoginError
+from gpmlogin import GPMLoginAPIError, GPMLoginError
 
 if TYPE_CHECKING:
     from playwright.async_api import BrowserContext
@@ -46,6 +47,26 @@ class GPMConnectionStatus:
     port: int
     sender: str | None
     groups: tuple[GPMGroupInfo, ...]
+
+
+def _to_gpmlogin_raw_proxy(proxy: str | None) -> str | None:
+    """Convert the app's proxy URL into GPMLogin's host:port:user:pass form."""
+    if not proxy:
+        return None
+    if "://" not in proxy:
+        return proxy
+
+    parsed = urlsplit(proxy)
+    if not parsed.hostname or parsed.port is None:
+        raise GPMLoginIntegrationError(
+            "invalid_proxy",
+            "Proxy không đúng định dạng host:port:user:pass.",
+        )
+
+    raw_proxy = f"{parsed.hostname}:{parsed.port}"
+    if parsed.username is not None:
+        raw_proxy += f":{unquote(parsed.username)}:{unquote(parsed.password or '')}"
+    return raw_proxy
 
 
 async def inspect_gpmlogin(
@@ -121,7 +142,7 @@ async def open_gpmlogin_signup_context(
                     ProfileCreate(
                         name=email,
                         group_id=group_id,
-                        raw_proxy=proxy or None,
+                        raw_proxy=_to_gpmlogin_raw_proxy(proxy),
                         browser_type=BrowserType.CHROME,
                         os_type=OSType.WINDOWS,
                         note="Created by GSH signup",
@@ -136,13 +157,22 @@ async def open_gpmlogin_signup_context(
 
             try:
                 try:
-                    start_result = await client.profiles.start(
-                        profile_id,
-                        StartProfileOptions(
-                            window_size=f"{viewport[0]},{viewport[1]}",
-                            addition_args="--headless=new" if headless else None,
-                        ),
-                    )
+                    try:
+                        start_result = await client.profiles.start(
+                            profile_id,
+                            StartProfileOptions(
+                                window_size=f"{viewport[0]},{viewport[1]}",
+                                addition_args="--headless=new" if headless else None,
+                            ),
+                        )
+                    except GPMLoginAPIError as exc:
+                        if "Object reference not set" not in str(exc):
+                            raise
+                        log(
+                            "[GPMLogin] API beta rejected start options; "
+                            "retrying with profile defaults"
+                        )
+                        start_result = await client.profiles.start(profile_id)
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
