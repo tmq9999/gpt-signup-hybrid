@@ -161,6 +161,7 @@ async def run_signup(
     Routing:
       - reg_mode="pure_request" → full HTTP-only (curl_cffi + sentinel)
       - reg_mode="browser" (default) → Camoufox/Playwright Phase 1 + HTTP Phase 2
+      - reg_mode="gpmlogin" → retained GPMLogin profile over CDP + HTTP Phase 2
     """
     settings = load_settings()
 
@@ -214,7 +215,7 @@ async def run_signup(
                 result.email = request.email
 
         # ═══════════════════════════════════════════════════════════
-        # MODE: browser — Camoufox/Playwright Phase 1 + HTTP Phase 2
+        # MODE: browser/gpmlogin — Playwright Phase 1 + HTTP Phase 2
         # ═══════════════════════════════════════════════════════════
         else:
             # ── Phase 1: browser → poll OTP → submit OTP → /about-you ──

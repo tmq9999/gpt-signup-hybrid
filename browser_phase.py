@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, urlparse
 from config import Settings, ensure_runtime_dirs, prepare_profile_dir
 from mail_providers import MailProvider, OutlookComboError
 from models import BrowserHandoff, SignupRequest
+from gpmlogin_integration import open_gpmlogin_signup_context
 from _nextauth_bootstrap import bootstrap_authorize_url
 from _browser_retry import (
     DRIVER_DEAD_MARKERS as _DRIVER_DEAD_MARKERS,
@@ -1707,6 +1708,68 @@ async def _extract_state_from_url(page, *, log) -> str | None:
     return None
 
 
+async def _drive_signup_in_context(
+    *,
+    ctx,
+    request: SignupRequest,
+    mail_provider: MailProvider,
+    otp_started_at: datetime,
+    device_id: str,
+    logging_id: str,
+    log,
+    on_checkpoint,
+    mark_otp_started,
+    enroll_2fa_inline,
+) -> tuple[str, float, str, list[dict[str, Any]]]:
+    """Drive the shared signup sequence inside an already-open context."""
+    callback_holder: dict[str, str] = {}
+
+    def _capture_callback(req) -> None:
+        url = req.url
+        if "chatgpt.com/api/auth/callback/openai" in url and "code=" in url:
+            callback_holder.setdefault("url", url)
+
+    ctx.on("request", _capture_callback)
+    try:
+        page = ctx.pages[0] if ctx.pages else await ctx.new_page()
+        await page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
+        log("[browser] chatgpt.com loaded")
+        authorize_url = await _bootstrap_oauth_url(
+            page,
+            email=request.email,
+            device_id=device_id,
+            logging_id=logging_id,
+            log=log,
+        )
+        await page.goto(authorize_url, wait_until="domcontentloaded", timeout=60000)
+        await asyncio.sleep(1.0)
+
+        mark_otp_started()
+        callback_url, otp_seconds = await _drive_signup_flow(
+            ctx=ctx,
+            page=page,
+            request=request,
+            mail_provider=mail_provider,
+            callback_holder=callback_holder,
+            otp_started_at=otp_started_at,
+            log=log,
+            overall_timeout=request.otp_timeout_seconds + _PRE_OTP_MARGIN_SECONDS,
+            on_checkpoint=on_checkpoint,
+        )
+        state = (
+            _extract_state_from_authorize(authorize_url)
+            or await _extract_state_from_url(page, log=log)
+        )
+        cookies = await ctx.cookies()
+        await enroll_2fa_inline(page)
+        return callback_url, otp_seconds, state or "", cookies
+    finally:
+        try:
+            ctx.remove_listener("request", _capture_callback)
+        except Exception:
+            pass
+
+
 # ─────────────────────────────────────────────────────────────────────
 # Main entry point
 # ─────────────────────────────────────────────────────────────────────
@@ -1850,47 +1913,21 @@ async def run_browser_phase(
         )
         ctx = await cf.__aenter__()
 
-        callback_holder: dict[str, str] = {}
-
-        def _capture_callback(req) -> None:
-            url = req.url
-            if "chatgpt.com/api/auth/callback/openai" in url and "code=" in url:
-                callback_holder.setdefault("url", url)
-
-        ctx.on("request", _capture_callback)
         page = None
         try:
-            page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-
-            await page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
-            log("[browser] chatgpt.com loaded")
-            _authorize_url = await _bootstrap_oauth_url(
-                page, email=request.email, device_id=device_id, logging_id=logging_id, log=log,
-            )
-            await page.goto(_authorize_url, wait_until="domcontentloaded", timeout=60000)
-            await asyncio.sleep(1.0)
-
-            # Mốc check-point: sắp drive flow (sẽ trigger OTP send).
-            _mark_otp_started()
-
-            _callback_url, _otp_seconds = await _drive_signup_flow(
-                ctx=ctx, page=page, request=request,
+            page = ctx.pages[0] if ctx.pages else None
+            return await _drive_signup_in_context(
+                ctx=ctx,
+                request=request,
                 mail_provider=mail_provider,
-                callback_holder=callback_holder,
                 otp_started_at=otp_started_at,
+                device_id=device_id,
+                logging_id=logging_id,
                 log=log,
-                overall_timeout=request.otp_timeout_seconds + _PRE_OTP_MARGIN_SECONDS,
                 on_checkpoint=on_checkpoint,
+                mark_otp_started=_mark_otp_started,
+                enroll_2fa_inline=_enroll_2fa_inline,
             )
-
-            _state = (
-                _extract_state_from_authorize(_authorize_url)
-                or await _extract_state_from_url(page, log=log)
-            )
-            _cookies = await ctx.cookies()
-            # 2FA inline TRƯỚC khi đóng browser (page còn login + CF-clean).
-            await _enroll_2fa_inline(page)
-            return _callback_url, _otp_seconds, _state or "", _cookies
         except BaseException as exc:
             # Plan D: log health snapshot trước khi propagate để debug được
             # lý do page/ctx/browser chết.
@@ -1904,10 +1941,6 @@ async def run_browser_phase(
             )
             raise
         finally:
-            try:
-                ctx.remove_listener("request", _capture_callback)
-            except Exception:
-                pass
             if request.keep_browser_open and not request.headless:
                 log("[browser] debug: giữ browser mở — cancel job để đóng")
             else:
@@ -1935,49 +1968,22 @@ async def run_browser_phase(
                 **har_kwargs,
             )
 
-            callback_holder: dict[str, str] = {}
-
-            def _capture_callback(req) -> None:
-                url = req.url
-                if "chatgpt.com/api/auth/callback/openai" in url and "code=" in url:
-                    callback_holder.setdefault("url", url)
-
-            ctx.on("request", _capture_callback)
-
-            page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-            await page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
-            log("[browser] chatgpt.com loaded")
-            _authorize_url = await _bootstrap_oauth_url(
-                page, email=request.email, device_id=device_id, logging_id=logging_id, log=log,
-            )
-            await page.goto(_authorize_url, wait_until="domcontentloaded", timeout=60000)
-            await asyncio.sleep(1.0)
-
-            # Mốc check-point: sắp drive flow (sẽ trigger OTP send).
-            _mark_otp_started()
-
-            _callback_url, _otp_seconds = await _drive_signup_flow(
-                ctx=ctx, page=page, request=request,
+            page = ctx.pages[0] if ctx.pages else None
+            result = await _drive_signup_in_context(
+                ctx=ctx,
+                request=request,
                 mail_provider=mail_provider,
-                callback_holder=callback_holder,
                 otp_started_at=otp_started_at,
+                device_id=device_id,
+                logging_id=logging_id,
                 log=log,
-                overall_timeout=request.otp_timeout_seconds + _PRE_OTP_MARGIN_SECONDS,
                 on_checkpoint=on_checkpoint,
+                mark_otp_started=_mark_otp_started,
+                enroll_2fa_inline=_enroll_2fa_inline,
             )
-
-            _state = (
-                _extract_state_from_authorize(_authorize_url)
-                or await _extract_state_from_url(page, log=log)
-            )
-            _cookies = await ctx.cookies()
-
-            # 2FA inline TRƯỚC khi đóng ctx (page còn login + CF-clean).
-            await _enroll_2fa_inline(page)
-
             if not (request.keep_browser_open and not request.headless):
                 await ctx.close()
-            return _callback_url, _otp_seconds, _state or "", _cookies
+            return result
         except BaseException as exc:
             # Plan D: log health snapshot trước khi propagate.
             try:
@@ -2000,7 +2006,54 @@ async def run_browser_phase(
             else:
                 await playwright.stop()
 
-    runner = _run_camoufox_once if engine == "camoufox" else _run_chromium_once
+    async def _run_gpmlogin_once() -> tuple[str, float, str, list[dict[str, Any]]]:
+        if request.gpm_api_port is None or not request.gpm_group_id:
+            raise BrowserPhaseError("GPMLogin port/group chưa được cấu hình")
+        ctx = None
+        page = None
+        try:
+            async with open_gpmlogin_signup_context(
+                port=request.gpm_api_port,
+                group_id=request.gpm_group_id,
+                email=request.email,
+                proxy=request.proxy,
+                headless=request.headless,
+                viewport=(w, h),
+                log=log,
+            ) as (ctx, profile_id):
+                log(f"[GPMLogin] profile created: {profile_id}")
+                page = ctx.pages[0] if ctx.pages else None
+                return await _drive_signup_in_context(
+                    ctx=ctx,
+                    request=request,
+                    mail_provider=mail_provider,
+                    otp_started_at=otp_started_at,
+                    device_id=device_id,
+                    logging_id=logging_id,
+                    log=log,
+                    on_checkpoint=on_checkpoint,
+                    mark_otp_started=_mark_otp_started,
+                    enroll_2fa_inline=_enroll_2fa_inline,
+                )
+        except BaseException as exc:
+            try:
+                if ctx is None:
+                    health = "ctx=NEVER_CONNECTED"
+                elif page is None:
+                    health = "page=NEVER_CREATED"
+                else:
+                    health = _browser_health(ctx, page)
+            except Exception as health_exc:
+                health = f"health-snapshot-failed: {type(health_exc).__name__}: {health_exc}"
+            log(f"[browser] GPMLogin runner exception: {type(exc).__name__}: {exc} ({health})")
+            raise
+
+    if request.reg_mode == "gpmlogin":
+        runner = _run_gpmlogin_once
+        launch_attempts = 1
+    else:
+        runner = _run_camoufox_once if engine == "camoufox" else _run_chromium_once
+        launch_attempts = _LAUNCH_RETRY_MAX
 
     # Vòng retry: chỉ retry khi bắt được lỗi driver-pipe-dead VÀ flow chưa
     # tới mốc OTP send. Sau OTP send, lỗi driver vẫn fail-fast để tránh
@@ -2011,7 +2064,7 @@ async def run_browser_phase(
     # (BrowserPhaseError raise giữa loop, CancelledError, KeyboardInterrupt).
     # Trừ debug mode keep_browser_open + headed (giữ profile để soi).
     try:
-        for attempt in range(1, _LAUNCH_RETRY_MAX + 1):
+        for attempt in range(1, launch_attempts + 1):
             flow_progress["otp_started"] = False
             try:
                 callback_url, otp_seconds, state_param, handoff_cookies = await runner()
@@ -2047,10 +2100,10 @@ async def run_browser_phase(
                 )
                 log(
                     f"[browser] {err_kind} error "
-                    f"(attempt {attempt}/{_LAUNCH_RETRY_MAX}): "
+                        f"(attempt {attempt}/{launch_attempts}): "
                     f"{type(exc).__name__}: {exc}"
                 )
-                if attempt >= _LAUNCH_RETRY_MAX:
+                if attempt >= launch_attempts:
                     break
                 shutil.rmtree(profile_dir, ignore_errors=True)
                 prepare_profile_dir(
@@ -2070,7 +2123,7 @@ async def run_browser_phase(
             or _is_navigation_timeout(last_exc)
         ):
             raise BrowserPhaseError(
-                f"retryable error sau {_LAUNCH_RETRY_MAX} lần thử: {last_exc}"
+                f"retryable error sau {launch_attempts} lần thử: {last_exc}"
             ) from last_exc
         # Defensive: không bao giờ xảy ra (đã raise trong loop)
         raise BrowserPhaseError("browser launch failed without specific error")
