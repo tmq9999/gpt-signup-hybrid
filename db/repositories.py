@@ -65,6 +65,7 @@ _EXACT_KEYS: frozenset[str] = frozenset([
     "proxy.sid_len", "proxy.sid_retry_per_line", "proxy.probe_concurrency",
     "mail_mode.current", "mail_mode.worker_config", "mail_mode.gmail94_api_key",
     "reg_mode.current",
+    "gpm.api_port", "gpm.group_id",
     "hme.runner.action", "hme.runner.count_per_cycle",
     "hme.runner.retry_interval", "hme.runner.label", "hme.runner.note",
     "hme.privacy_mask",
@@ -100,6 +101,27 @@ def _validate_type_constraint(key: str, value: Any) -> None:
     Raise RepositoryError nếu value không thoả ràng buộc kiểu/range.
     Không validate key thuộc whitelist (caller phải check trước).
     """
+    # --- GPMLogin namespace ---
+    if key == "gpm.api_port":
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be int, got {type(value).__name__}")
+            )
+        if not (1 <= value <= 65535):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be in [1, 65535], got {value}")
+            )
+        return
+
+    if key == "gpm.group_id":
+        if value is not None and (
+            not isinstance(value, str) or not value.strip()
+        ):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be null or a non-empty string")
+            )
+        return
+
     # --- reg namespace ---
     if key == "reg.mode":
         _allowed_modes = (

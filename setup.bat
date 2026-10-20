@@ -44,6 +44,20 @@ if not exist "!GMAIL94_SRC!\pyproject.toml" (
 .venv\Scripts\pip install -q -e "!GMAIL94_SRC!"
 .venv\Scripts\python scripts\check_gmail94_sdk.py || exit /b 1
 
+REM GPMLogin SDK: env override first, otherwise sibling repository.
+if defined GPMLOGIN_SDK_PATH (
+    set "GPMLOGIN_SRC=%GPMLOGIN_SDK_PATH%"
+) else (
+    set "GPMLOGIN_SRC=%ROOT_DIR%\..\..\GPMLoginAPI"
+)
+if not exist "!GPMLOGIN_SRC!\pyproject.toml" (
+    echo ERROR: GPMLogin SDK not found at !GPMLOGIN_SRC!
+    echo Set GPMLOGIN_SDK_PATH to the GPMLoginAPI repository.
+    exit /b 1
+)
+.venv\Scripts\pip install -q -e "!GPMLOGIN_SRC![playwright]"
+.venv\Scripts\python scripts\check_gpmlogin_sdk.py || exit /b 1
+
 REM 3. Shim dir + junction + .pth để import package bất kể tên folder
 echo [3/6] Wiring package import via shim junction...
 for /f "delims=" %%i in ('.venv\Scripts\python -c "import site; print(site.getsitepackages()[0])" 2^>nul') do set "SITE_PKG=%%i"
