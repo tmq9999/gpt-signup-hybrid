@@ -136,9 +136,9 @@ def _validate_type_constraint(key: str, value: Any) -> None:
         return
 
     if key == "reg_mode.current":
-        if not isinstance(value, str) or value not in ("browser", "pure_request"):
+        if not isinstance(value, str) or value not in ("browser", "gpmlogin", "pure_request"):
             raise RepositoryError(
-                "set", ValueError(f"{key}: must be str in {{\"browser\",\"pure_request\"}}, got {value!r}")
+                "set", ValueError(f"{key}: must be str in {{\"browser\",\"gpmlogin\",\"pure_request\"}}, got {value!r}")
             )
         return
 

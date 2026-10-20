@@ -360,6 +360,29 @@ async def add_jobs(payload: AddJobsRequest) -> JSONResponse:
     if payload.mail_mode not in get_registry():
         raise HTTPException(422, f"unknown mail_mode: {payload.mail_mode}")
 
+    if payload.reg_mode not in ("browser", "gpmlogin", "pure_request"):
+        raise HTTPException(422, f"unknown reg_mode: {payload.reg_mode}")
+
+    # GPM is checked before queue creation and before Gmail94 preflight/purchase.
+    if payload.reg_mode == "gpmlogin":
+        repo = _get_settings_repo()
+        stored_port = repo.get("gpm.api_port")
+        port = stored_port if isinstance(stored_port, int) and not isinstance(stored_port, bool) else 9495
+        stored_group = repo.get("gpm.group_id")
+        group_id = stored_group.strip() if isinstance(stored_group, str) else ""
+        if not group_id:
+            raise HTTPException(
+                422,
+                {"code": "not_configured", "message": "Hãy chọn group GPMLogin trong Settings."},
+            )
+        try:
+            await _gpmlogin_inspector(port, group_id)
+        except GPMLoginIntegrationError as exc:
+            raise HTTPException(
+                _gpmlogin_error_status(exc),
+                {"code": exc.code, "message": str(exc)},
+            ) from None
+
     manager = get_manager()
     if payload.mail_mode == "gmail94":
         if payload.gmail94_count is None:

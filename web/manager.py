@@ -944,6 +944,8 @@ class JobManager:
 
     def add_jobs(self, combos: list[str], *, default_password: str | None = None, mail_mode: str = "outlook", worker_config: dict[str, str] | None = None, reg_mode: str = "browser") -> list[Job]:
         """Thêm jobs từ list combo/email strings. Skip đã có trong list (dedup theo email)."""
+        if reg_mode not in ("browser", "gpmlogin", "pure_request"):
+            raise ValueError("reg_mode không hợp lệ")
         spec = get_spec(mail_mode)  # KeyError nếu mode lạ — server chặn trước
         existing_emails = {j.email.lower() for j in self.jobs.values() if j.status != "cancelled"}
         out: list[Job] = []
@@ -1056,7 +1058,7 @@ class JobManager:
         """Create durable placeholders; no Gmail94 purchase happens here."""
         if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 200:
             raise ValueError("gmail94 count phải là số nguyên trong [1, 200]")
-        if reg_mode not in ("browser", "pure_request"):
+        if reg_mode not in ("browser", "gpmlogin", "pure_request"):
             raise ValueError("reg_mode không hợp lệ")
 
         out: list[Job] = []
@@ -1944,6 +1946,17 @@ class JobManager:
             )
             # Hydrate mfa_inline từ Settings Store (single source of truth).
             request.mfa_inline = self._mfa_inline
+            if job.reg_mode == "gpmlogin":
+                gpm_port = self._settings_repo.get("gpm.api_port") if self._settings_repo else None
+                gpm_group = self._settings_repo.get("gpm.group_id") if self._settings_repo else None
+                if not isinstance(gpm_port, int) or isinstance(gpm_port, bool):
+                    gpm_port = 9495
+                if not isinstance(gpm_group, str) or not gpm_group.strip():
+                    raise RuntimeError("GPMLogin group chưa được cấu hình")
+                request = request.model_copy(update={
+                    "gpm_api_port": gpm_port,
+                    "gpm_group_id": gpm_group.strip(),
+                })
             result: SignupResult = await run_signup(
                 request, log=log, combo_repo=self._combo_repo,
                 on_checkpoint=getattr(job, "_on_checkpoint", None),
