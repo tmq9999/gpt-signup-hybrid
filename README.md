@@ -283,6 +283,15 @@ SQLite single-file `runtime/data.db`, schema versioned trong `db/schema.py`:
 | Apple iCloud HME | `icloud_hme/client`, `icloud_hme/session` | Sinh/quản lý Hide My Email. |
 | Microsoft Graph / DongVanFB | `mail_providers` | Poll OTP Outlook. |
 | Cloudflare Worker / Gmail | `mail_providers` | Poll OTP qua worker/API. |
+| GPMLogin Local API | `gpmlogin_integration` | Tạo profile Chromium riêng cho mỗi signup và điều khiển qua CDP. |
+
+### GPMLogin signup mode
+
+1. Mở GPMLogin desktop và bật Local API (mặc định port `9495`).
+2. Trong tab **Settings → GPMLogin**, nhập port, bấm **Test / Refresh**, chọn group rồi bấm **Lưu**.
+3. Ở tab **Reg**, chọn **GPMLogin (anti-detect)** và chạy job như bình thường.
+
+Mỗi job tạo đúng một profile có tên là email signup, thuộc group đã chọn và dùng proxy của job nếu proxy đang bật. Profile được giữ lại để kiểm tra hoặc tái sử dụng; tiến trình browser luôn được stop khi job thành công, lỗi, timeout hoặc bị huỷ. Nếu GPMLogin chưa chạy, port không kết nối được hoặc group đã bị xoá, backend từ chối batch trước khi queue job và trước khi Gmail94 mua email.
 
 ---
 
