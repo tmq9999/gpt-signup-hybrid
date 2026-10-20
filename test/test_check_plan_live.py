@@ -8,8 +8,8 @@ live/fallback — thứ mà static-grep không thấy.
 Chạy:
     python test/test_check_plan_live.py        # (trong container/venv có deps)
 
-Monkeypatch: check_plan dùng `from ..session_phase import ...` (local import lúc
-gọi) nên gán attr lên module `gpt_signup_hybrid_new.session_phase` là đủ override.
+Monkeypatch: check_plan dùng local import từ `session_phase` lúc gọi nên gán
+attr lên module hiện tại là đủ override.
 """
 from __future__ import annotations
 
@@ -18,11 +18,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent))
+sys.path.insert(0, str(ROOT))
 
-import gpt_signup_hybrid_new.session_phase as sp  # noqa: E402
-from gpt_signup_hybrid_new.session_phase import SessionError  # noqa: E402
-from gpt_signup_hybrid_new.web.manager import UpiJob, UpiJobManager  # noqa: E402
+import session_phase as sp  # noqa: E402
+from session_phase import SessionError  # noqa: E402
+from web.manager import UpiJob, UpiJobManager  # noqa: E402
 
 _REQUIRED_KEYS = {"ok", "plan", "is_plus", "expires", "checked_at", "error"}
 
