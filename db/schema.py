@@ -1,7 +1,7 @@
 """Schema definitions — DDL strings và version management cho SQLite persistence layer."""
 
 # Schema version hiện tại. Tăng khi có thay đổi DDL.
-CURRENT_VERSION = 12
+CURRENT_VERSION = 13
 
 # --- DDL: Schema version tracking ---
 
@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     email TEXT NOT NULL,
     combo TEXT NOT NULL,
     mail_mode TEXT NOT NULL DEFAULT 'outlook',
+    reg_mode TEXT NOT NULL DEFAULT 'browser'
+        CHECK(reg_mode IN ('browser', 'gpmlogin', 'pure_request')),
     status TEXT NOT NULL DEFAULT 'queued'
         CHECK(status IN ('queued', 'running', 'success', 'error', 'cancelled')),
     error TEXT,
@@ -582,5 +584,17 @@ MIGRATIONS: dict[int, list[str]] = {
     12: [
         "ALTER TABLE jobs ADD COLUMN mail_order_id TEXT;",
         "ALTER TABLE jobs ADD COLUMN mail_service TEXT;",
+    ],
+    # v13: keep the selected registration engine durable across backend
+    # restarts. Backfill legacy GPMLogin jobs from their durable log history.
+    13: [
+        "ALTER TABLE jobs ADD COLUMN reg_mode TEXT NOT NULL DEFAULT 'browser' "
+        "CHECK(reg_mode IN ('browser', 'gpmlogin', 'pure_request'));",
+        "UPDATE jobs SET reg_mode = 'gpmlogin' "
+        "WHERE job_type = 'signup' AND EXISTS ("
+        "SELECT 1 FROM job_logs "
+        "WHERE job_logs.job_id = jobs.id "
+        "AND instr(job_logs.line, '[GPMLogin]') > 0"
+        ");",
     ],
 }

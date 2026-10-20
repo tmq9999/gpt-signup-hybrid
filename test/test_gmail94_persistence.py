@@ -31,7 +31,7 @@ def _job(job_id: str, *, status: str = "queued", order_id=None, email="pending@g
 
 
 def main() -> None:
-    assert CURRENT_VERSION == 12
+    assert CURRENT_VERSION == 13
     with tempfile.TemporaryDirectory() as td:
         db_path = Path(td) / "fresh.db"
         engine = DatabaseEngine(db_path)
@@ -89,9 +89,18 @@ def main() -> None:
             INSERT INTO _schema_version(version) VALUES (11);
             CREATE TABLE jobs (
                 id TEXT PRIMARY KEY, email TEXT NOT NULL, combo TEXT NOT NULL,
-                mail_mode TEXT NOT NULL, status TEXT NOT NULL, created_at REAL NOT NULL
+                mail_mode TEXT NOT NULL, status TEXT NOT NULL, created_at REAL NOT NULL,
+                job_type TEXT NOT NULL DEFAULT 'signup'
             );
-            INSERT INTO jobs VALUES ('legacy','old@example.com','','outlook','queued',1.0);
+            CREATE TABLE job_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id TEXT NOT NULL,
+                line TEXT NOT NULL,
+                created_at REAL NOT NULL
+            );
+            INSERT INTO jobs VALUES (
+                'legacy','old@example.com','','outlook','queued',1.0,'signup'
+            );
             """
         )
         conn.commit()
@@ -101,7 +110,7 @@ def main() -> None:
         assert row is not None and row["email"] == "old@example.com"
         assert row["mail_order_id"] is None and row["mail_service"] is None
         version = migrated.raw_connection().execute("SELECT MAX(version) FROM _schema_version").fetchone()[0]
-        assert version == 12
+        assert version == 13
         migrated.close()
 
     print("[PASS] Gmail94 persistence")

@@ -968,6 +968,7 @@ class JobManager:
                     email="<invalid>",
                     combo=line[:80],
                     mail_mode=spec.id,
+                    reg_mode=reg_mode,
                     status="error",
                     error=f"parse fail: {exc}",
                     finished_at=time.time(),
@@ -980,6 +981,7 @@ class JobManager:
                             "email": job.email,
                             "combo": job.combo,
                             "mail_mode": job.mail_mode,
+                            "reg_mode": job.reg_mode,
                             "mail_order_id": job.mail_order_id,
                             "mail_service": job.mail_service,
                             "status": job.status,
@@ -1031,6 +1033,7 @@ class JobManager:
                         "email": job.email,
                         "combo": job.combo,
                         "mail_mode": job.mail_mode,
+                        "reg_mode": job.reg_mode,
                         "mail_order_id": job.mail_order_id,
                         "mail_service": job.mail_service,
                         "status": job.status,
@@ -1088,6 +1091,7 @@ class JobManager:
                         "email": job.email,
                         "combo": job.combo,
                         "mail_mode": job.mail_mode,
+                        "reg_mode": job.reg_mode,
                         "mail_order_id": None,
                         "mail_service": None,
                         "status": job.status,
@@ -2366,12 +2370,17 @@ def get_manager(
                     except (json.JSONDecodeError, ValueError):
                         pass
 
+                _reg_mode = row.get("reg_mode", "browser")
+                if _reg_mode not in ("browser", "gpmlogin", "pure_request"):
+                    _reg_mode = "browser"
+
                 if is_recovered:
                     job = Job(
                         id=row["id"],
                         email=row["email"],
                         combo=row["combo"],
                         mail_mode=row.get("mail_mode", "outlook"),
+                        reg_mode=_reg_mode,
                         mail_order_id=row.get("mail_order_id"),
                         mail_service=row.get("mail_service"),
                         status="queued",
@@ -2401,6 +2410,7 @@ def get_manager(
                         email=row["email"],
                         combo=row["combo"],
                         mail_mode=row.get("mail_mode", "outlook"),
+                        reg_mode=_reg_mode,
                         mail_order_id=row.get("mail_order_id"),
                         mail_service=row.get("mail_service"),
                         status=row["status"],

@@ -1252,12 +1252,12 @@ class JobRepository:
                 conn.execute(
                     """
                     INSERT INTO jobs (
-                        id, email, combo, mail_mode, status, error, password,
+                        id, email, combo, mail_mode, reg_mode, status, error, password,
                         secret, first_code, user_id, session_path, payment_link,
                         region, mail_order_id, mail_service,
                         created_at, started_at, finished_at, job_type
                     ) VALUES (
-                        :id, :email, :combo, :mail_mode, :status, :error, :password,
+                        :id, :email, :combo, :mail_mode, :reg_mode, :status, :error, :password,
                         :secret, :first_code, :user_id, :session_path, :payment_link,
                         :region, :mail_order_id, :mail_service,
                         :created_at, :started_at, :finished_at, :job_type
@@ -1268,6 +1268,7 @@ class JobRepository:
                         "email": job_data["email"],
                         "combo": job_data["combo"],
                         "mail_mode": job_data.get("mail_mode", "outlook"),
+                        "reg_mode": job_data.get("reg_mode", "browser"),
                         "status": job_data.get("status", "queued"),
                         "error": job_data.get("error"),
                         "password": job_data.get("password"),
