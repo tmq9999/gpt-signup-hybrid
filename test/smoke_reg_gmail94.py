@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import os
 import re
 import sys
 from datetime import datetime
@@ -30,6 +31,11 @@ def log(msg: str) -> None:
 
 
 def _proxy_url(scheme: str | None = None) -> str:
+    override = os.environ.get("SMOKE_PROXY")  # host:port:user:pass (có thể chứa {sid}), ưu tiên hơn .env
+    if override:
+        from web.proxy_format import materialize_proxy
+        raw = materialize_proxy(override)
+        return f"{scheme}://" + raw.split("://", 1)[1] if scheme else raw
     for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
         m = re.match(r"^\s*PROXY\s*=(.*)$", line)
         if m:

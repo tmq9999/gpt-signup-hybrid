@@ -138,6 +138,10 @@ class FakeBrowser:
     async def close(self) -> None:
         pass
 
+    async def new_context(self, **kwargs):
+        self.new_context_kwargs = kwargs
+        return "new-ctx"
+
 
 class FakePlaywright:
     connect_error: Exception | None = None
@@ -320,7 +324,7 @@ class LifecycleTest(Base):
 
         async def run():
             async with self.open_ctx(logs) as (ctx, pid):
-                self.assertEqual((ctx, pid), ("ctx", "prof-1"))
+                self.assertEqual((ctx, pid), ("new-ctx", "prof-1"))  # PROXY_URL là http có auth
         asyncio.run(run())
         launcher = FakeClient.last.launcher
         self.assertEqual(launcher.stop_calls, ["prof-1"])
@@ -597,6 +601,52 @@ class SecretHygieneTest(Base):
     def test_missing_token_error_clean(self) -> None:
         err = self.code_of(mi.preflight(make_config(token=""), request_proxy=PROXY_URL))
         assert_clean(self, chain_text(err))
+
+
+class HttpProxyCredentialsTest(Base):
+    """Playwright chặn 407 của context mặc định -> HTTP proxy có auth cần context kèm http_credentials."""
+
+    def _connect(self, proxy):
+        state = mi._LaunchState()
+        state.playwright = FakePlaywright()
+        conn = SimpleNamespace(port=1234, id="prof-1")
+
+        async def run():
+            state.browser = FakeBrowser()
+            state.playwright.chromium.connect_over_cdp = lambda endpoint: _ret(state.browser)
+            return await mi._connect_cdp(state, conn, proxy)
+
+        async def _ret(value):
+            return value
+
+        async def starter():
+            return await run()
+
+        orig = mi.async_playwright
+        mi.async_playwright = lambda: SimpleNamespace(start=lambda: _ret(state.playwright))
+        try:
+            return asyncio.run(starter()), state
+        finally:
+            mi.async_playwright = orig
+
+    def test_http_proxy_with_auth_uses_new_context(self) -> None:
+        proxy = mi.parse_custom_proxy("http://user:pass@host.example:5959")
+        ctx, state = self._connect(proxy)
+        self.assertEqual(ctx, "new-ctx")
+        self.assertEqual(
+            state.browser.new_context_kwargs,
+            {"http_credentials": {"username": "user", "password": "pass"}},
+        )
+
+    def test_socks5_and_no_proxy_use_default_context(self) -> None:
+        for proxy in (mi.parse_custom_proxy("socks5://user:pass@host.example:1080"), None):
+            ctx, state = self._connect(proxy)
+            self.assertEqual(ctx, "ctx")
+            self.assertFalse(hasattr(state.browser, "new_context_kwargs"))
+
+    def test_http_proxy_without_auth_uses_default_context(self) -> None:
+        ctx, _ = self._connect(mi.parse_custom_proxy("http://host.example:8080"))
+        self.assertEqual(ctx, "ctx")
 
 
 if __name__ == "__main__":

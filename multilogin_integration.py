@@ -464,8 +464,17 @@ async def _start_quick_profile(
         raise map_sdk_error(exc, stage="start") from None
 
 
+def _needs_http_credentials(proxy: Proxy | None) -> bool:
+    """HTTP/HTTPS proxy có auth: trình duyệt nhận 407 qua CDP và Playwright phải trả credential."""
+    return (
+        proxy is not None
+        and proxy.type in ("http", "https")
+        and bool(proxy.username or proxy.password)
+    )
+
+
 async def _connect_cdp(
-    state: _LaunchState, connection: BrowserConnection
+    state: _LaunchState, connection: BrowserConnection, proxy: Proxy | None = None
 ) -> BrowserContext:
     endpoint = f"http://127.0.0.1:{connection.port}"
     state.playwright = await async_playwright().start()
@@ -489,6 +498,12 @@ async def _connect_cdp(
             "cdp_context_missing",
             "Profile Multilogin không có browser context.",
             connection.id,
+        )
+    if _needs_http_credentials(proxy):
+        # Playwright chặn bước xác thực proxy (407) của context mặc định nhưng không có
+        # credential -> ERR_INVALID_AUTH_CREDENTIALS. Context mới kèm http_credentials trả lời được.
+        return await state.browser.new_context(
+            http_credentials={"username": proxy.username, "password": proxy.password}
         )
     return state.browser.contexts[0]
 
@@ -560,7 +575,7 @@ async def open_multilogin_signup_context(
         _log_proxy_mode(config, resolved, log)
         connection = await _start_quick_profile(client, resolved)
         state.profile_id = connection.id
-        context = await _connect_cdp(state, connection)
+        context = await _connect_cdp(state, connection, resolved)
         yield context, connection.id
     finally:
         await _shielded_cleanup(client, state, log)
