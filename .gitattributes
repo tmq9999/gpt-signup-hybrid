@@ -1,0 +1,2 @@
+# Shell script phải giữ LF (bash lỗi với CRLF), kể cả khi checkout trên Windows.
+*.sh text eol=lf
