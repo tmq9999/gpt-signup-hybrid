@@ -85,7 +85,8 @@ async def main() -> int:
         f"post_link={manager.post_reg_get_link} job_timeout={manager.job_timeout}")
 
     pre_jobs = set(manager.jobs)
-    (job,) = manager.add_gmail94_jobs(1, reg_mode="pure_request")
+    reg_mode = "multilogin" if "multilogin" in sys.argv[2:] else "pure_request"
+    (job,) = manager.add_gmail94_jobs(1, reg_mode=reg_mode)
     assert job.id not in pre_jobs
     out(f"job {job.id} queued (mail_mode={job.mail_mode} reg_mode={job.reg_mode})")
 

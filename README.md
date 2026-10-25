@@ -310,6 +310,8 @@ Token được lưu trong Settings Store (SQLite, key `multilogin.token`), khôn
 | Multilogin Residential | Sinh proxy `gate.multilogin.com` mới cho mỗi job, tính vào traffic của gói; country/protocol/session cấu hình được. |
 | Multilogin ISP | Chọn từ danh sách ISP proxy của workspace; mỗi ISP chỉ chạy một job tại một thời điểm. Chưa kiểm thử thật. |
 
+Proxy tự dùng với Multilogin nên có dạng `socks5://user:pass@host:port` khi nhà cung cấp hỗ trợ, vì HTTP proxy có xác thực có thể bị trình duyệt Multilogin từ chối với `ERR_INVALID_AUTH_CREDENTIALS`.
+
 **Vòng đời:** mỗi job mở một Quick Profile tạm thời (không tạo/xóa profile) và luôn stop khi job kết thúc, lỗi hoặc bị hủy. Chế độ headless bị bỏ qua vì ChatGPT chặn.
 
 **Lỗi preflight** (kiểm tra trước khi queue job và trước khi Gmail94 mua mail):

@@ -1583,6 +1583,20 @@ async def _drive_signup_in_context(
 # Main entry point
 # ─────────────────────────────────────────────────────────────────────
 
+def _browser_proxy_kwargs(request: SignupRequest, settings: Settings, log) -> dict[str, Any]:
+    """Proxy kwargs cho Camoufox/Chromium; multilogin để Multilogin tự áp dụng proxy.
+
+    Với reg_mode='multilogin' proxy được ``multilogin_integration`` validate
+    (``parse_custom_proxy``) và gán vào Mimic profile, nên không parse kiểu
+    Playwright (sẽ từ chối SOCKS5 có xác thực) và không cần GeoIP cache.
+    """
+    if request.reg_mode == "multilogin" or not request.proxy:
+        return {}
+    kwargs: dict[str, Any] = {"proxy": _parse_proxy(request.proxy)}
+    _ensure_geoip_cache(settings.runtime_dir, log=log)
+    return kwargs
+
+
 async def run_browser_phase(
     *,
     request: SignupRequest,
@@ -1647,10 +1661,7 @@ async def run_browser_phase(
     w, h = settings.browser_viewport_width, settings.browser_viewport_height
     viewport = {"width": w, "height": h}
 
-    proxy_kwargs: dict[str, Any] = {}
-    if request.proxy:
-        proxy_kwargs["proxy"] = _parse_proxy(request.proxy)
-        _ensure_geoip_cache(settings.runtime_dir, log=log)
+    proxy_kwargs = _browser_proxy_kwargs(request, settings, log)
 
     state_param: str | None = None
     handoff_cookies: list[dict[str, Any]] = []
