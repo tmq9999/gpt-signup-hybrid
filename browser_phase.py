@@ -1924,20 +1924,24 @@ async def run_browser_phase(
     engine = settings.browser_engine or "chrome"
     job_id = f"hybrid_{uuid.uuid4().hex[:10]}"
 
-    # Profile
-    if engine == "camoufox":
-        profile_dir = settings.profiles_dir / f"camoufox_{job_id}"
-        template_dir = settings.browser_camoufox_profile_dir
+    # Profile cục bộ chỉ cho Camoufox/Chromium; Multilogin tự quản profile (Quick Profile).
+    profile_dir: Path | None = None
+    template_dir: Path | None = None
+    if request.reg_mode != "multilogin":
+        if engine == "camoufox":
+            profile_dir = settings.profiles_dir / f"camoufox_{job_id}"
+            template_dir = settings.browser_camoufox_profile_dir
+        else:
+            profile_dir = settings.profile_dir_for(job_id)
+            template_dir = settings.browser_profile_template_dir
+        ensure_runtime_dirs(settings, extra=(profile_dir,))
+        prepare_profile_dir(
+            profile_dir=profile_dir,
+            template_dir=template_dir,
+            use_template=request.profile_template,
+        )
     else:
-        profile_dir = settings.profile_dir_for(job_id)
-        template_dir = settings.browser_profile_template_dir
-
-    ensure_runtime_dirs(settings, extra=(profile_dir,))
-    prepare_profile_dir(
-        profile_dir=profile_dir,
-        template_dir=template_dir,
-        use_template=request.profile_template,
-    )
+        ensure_runtime_dirs(settings)
 
     # HAR capture
     har_kwargs: dict[str, Any] = {}
@@ -2233,15 +2237,16 @@ async def run_browser_phase(
                 )
                 if attempt >= launch_attempts:
                     break
-                shutil.rmtree(profile_dir, ignore_errors=True)
-                prepare_profile_dir(
-                    profile_dir=profile_dir,
-                    template_dir=template_dir,
-                    use_template=request.profile_template,
-                )
+                if profile_dir is not None:
+                    shutil.rmtree(profile_dir, ignore_errors=True)
+                    prepare_profile_dir(
+                        profile_dir=profile_dir,
+                        template_dir=template_dir,
+                        use_template=request.profile_template,
+                    )
                 await asyncio.sleep(_LAUNCH_RETRY_BACKOFF)
     finally:
-        if not (request.keep_browser_open and not request.headless):
+        if profile_dir is not None and not (request.keep_browser_open and not request.headless):
             shutil.rmtree(profile_dir, ignore_errors=True)
 
     if not success:

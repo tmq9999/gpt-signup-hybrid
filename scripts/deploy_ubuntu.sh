@@ -37,6 +37,7 @@ phase_app() {
   for d in profiles/template profiles/camoufox_template sessions outlook_state outlook_pool har_hybrid; do
     install -d -m 750 "$APP/runtime/$d"
   done
+  chown -R "$SVC_USER:$SVC_USER" "$APP/runtime"  # install -d tạo thư mục cha bằng root
   if [ ! -f "$APP/runtime/data.db" ]; then install -m 600 "$SRC/data.db" "$APP/runtime/data.db"; log "data.db copied"; else log "data.db exists, keep"; fi
   if [ ! -f "$APP/.env" ]; then install -m 600 "$SRC/env" "$APP/.env"; log ".env copied"; else log ".env exists, keep"; fi
 
