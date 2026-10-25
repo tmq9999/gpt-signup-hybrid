@@ -1801,6 +1801,7 @@ async def _drive_signup_in_context(
     on_checkpoint,
     mark_otp_started,
     enroll_2fa_inline,
+    fetch_session_inline,
 ) -> tuple[str, float, str, list[dict[str, Any]]]:
     """Drive the shared signup sequence inside an already-open context."""
     callback_holder: dict[str, str] = {}
@@ -1865,6 +1866,7 @@ async def _drive_signup_in_context(
             or await _extract_state_from_url(page, log=log)
         )
         cookies = await ctx.cookies()
+        await fetch_session_inline(page)
         await enroll_2fa_inline(page)
         return callback_url, otp_seconds, state or "", cookies
     finally:
@@ -1973,6 +1975,21 @@ async def run_browser_phase(
     # sau khi login OK, trước khi đóng browser. NEVER raise để không phá flow
     # (account đã create — phải trả cookies cho fallback Phase 2).
     mfa_holder: dict[str, Any] = {}
+    session_holder: dict[str, Any] = {}
+
+    async def _fetch_session_inline(page) -> None:
+        """Lấy access_token trong page (CF-clean, đúng IP proxy). Không raise; lỗi -> Phase 2 curl_cffi."""
+        from mfa_phase import fetch_auth_session_in_page
+        try:
+            data = await fetch_auth_session_in_page(page, log=log)
+        except Exception as exc:
+            log(f"[browser] access_token trong page lỗi bất ngờ (fallback Phase 2): {type(exc).__name__}: {exc}")
+            return
+        if data:
+            session_holder.update(data)
+            log("[browser] access_token lấy trong page OK")
+        else:
+            log("[browser] không lấy được access_token trong page (fallback Phase 2)")
 
     async def _enroll_2fa_inline(page) -> None:
         """Enroll 2FA bằng page đang login. Ghi kết quả vào mfa_holder, không raise."""
@@ -2054,6 +2071,7 @@ async def run_browser_phase(
                 on_checkpoint=on_checkpoint,
                 mark_otp_started=_mark_otp_started,
                 enroll_2fa_inline=_enroll_2fa_inline,
+                fetch_session_inline=_fetch_session_inline,
             )
         except BaseException as exc:
             # Plan D: log health snapshot trước khi propagate để debug được
@@ -2107,6 +2125,7 @@ async def run_browser_phase(
                 on_checkpoint=on_checkpoint,
                 mark_otp_started=_mark_otp_started,
                 enroll_2fa_inline=_enroll_2fa_inline,
+                fetch_session_inline=_fetch_session_inline,
             )
             if not (request.keep_browser_open and not request.headless):
                 await ctx.close()
@@ -2157,6 +2176,7 @@ async def run_browser_phase(
                     on_checkpoint=on_checkpoint,
                     mark_otp_started=_mark_otp_started,
                     enroll_2fa_inline=_enroll_2fa_inline,
+                    fetch_session_inline=_fetch_session_inline,
                 )
         except BaseException as exc:
             try:
@@ -2279,6 +2299,8 @@ async def run_browser_phase(
             device_id=device_id,
             auth_session_logging_id=logging_id,
             callback_url=callback_url,
+            access_token=session_holder.get("access_token"),
+            user_id=session_holder.get("user_id"),
             two_factor=mfa_holder.get("two_factor"),
             two_factor_partial=mfa_holder.get("two_factor_partial"),
         ),

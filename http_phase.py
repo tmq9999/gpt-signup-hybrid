@@ -169,6 +169,9 @@ async def run_http_phase(
     def _sync() -> dict[str, Any]:
         result = _extract_session_from_handoff(handoff)
         log(f"[http] session-token from handoff ({len(result['session_token'])} bytes)")
+        if handoff.access_token:
+            log("[http] access_token từ browser (bỏ qua curl_cffi)")
+            return {**result, "access_token": handoff.access_token, "user_id": handoff.user_id}
         session = _build_session(request=request)
         try:
             for c in result["cookies"]:

@@ -143,6 +143,10 @@ class BrowserHandoff(BaseModel):
         description="Full callback URL (kèm code + state) trả về từ create_account, dùng cho Phase 2.",
     )
 
+    # access_token lấy bằng fetch trong page (đã qua Cloudflare, đúng IP). None -> Phase 2 gọi curl_cffi.
+    access_token: str | None = Field(default=None, description="accessToken từ /api/auth/session trong page.")
+    user_id: str | None = Field(default=None, description="user.id từ /api/auth/session trong page.")
+
     # Kết quả enroll 2FA inline (browser page còn sống — CF-clean). None nếu
     # mfa_inline tắt hoặc enroll fail (caller fallback enable_2fa Phase 2).
     two_factor: dict[str, Any] | None = Field(

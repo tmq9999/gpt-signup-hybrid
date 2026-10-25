@@ -773,6 +773,35 @@ async def _page_access_token(page, *, log) -> str | None:
         return None
 
 
+async def fetch_auth_session_in_page(page, *, log, attempts: int = 2) -> dict[str, Any] | None:
+    """GET /api/auth/session bằng fetch trong page (đã qua Cloudflare, đúng IP proxy).
+
+    Trả ``{"access_token", "user_id"}`` hoặc None. GET không đổi state server nên thử lại an toàn.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            status, text = await _page_request(
+                page, method="GET", path="/api/auth/session", body=None, token=None,
+            )
+        except Exception as exc:
+            log(f"[browser] /api/auth/session trong page lỗi ({attempt}/{attempts}): {type(exc).__name__}: {exc}")
+            continue
+        if status != 200:
+            log(f"[browser] /api/auth/session trong page HTTP {status} ({attempt}/{attempts})")
+            continue
+        try:
+            data = json.loads(text)
+        except ValueError:
+            log(f"[browser] /api/auth/session trong page trả không phải JSON ({attempt}/{attempts})")
+            continue
+        token = data.get("accessToken")
+        if not token:
+            log(f"[browser] /api/auth/session trong page thiếu accessToken ({attempt}/{attempts})")
+            continue
+        user = data.get("user") or {}
+        return {"access_token": token, "user_id": user.get("id")}
+    return None
+
 async def enable_2fa_in_page(
     page,
     *,
