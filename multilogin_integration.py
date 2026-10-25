@@ -22,6 +22,7 @@ from multilogin_sdk.models.auth import ExpirationPeriod
 from multilogin_sdk.models.launcher import BrowserConnection, QuickProfileV3Request
 from multilogin_sdk.models.profiles import Flags, ProfileParameters, Proxy
 from multilogin_sdk.models.proxies import ProxyGenerateRequest
+from auth_proxy_forwarder import AuthProxyForwarder
 from playwright.async_api import Browser, BrowserContext, Playwright, async_playwright
 from pydantic import SecretStr
 
@@ -455,6 +456,7 @@ class _LaunchState:
         self.profile_id: str | None = None
         self.playwright: Playwright | None = None
         self.browser: Browser | None = None
+        self.forwarder: AuthProxyForwarder | None = None
 
 
 async def _start_quick_profile(
@@ -474,17 +476,8 @@ async def _start_quick_profile(
         raise map_sdk_error(exc, stage="start") from None
 
 
-def _needs_http_credentials(proxy: Proxy | None) -> bool:
-    """HTTP/HTTPS proxy có auth: trình duyệt nhận 407 qua CDP và Playwright phải trả credential."""
-    return (
-        proxy is not None
-        and proxy.type in ("http", "https")
-        and bool(proxy.username or proxy.password)
-    )
-
-
 async def _connect_cdp(
-    state: _LaunchState, connection: BrowserConnection, proxy: Proxy | None = None
+    state: _LaunchState, connection: BrowserConnection
 ) -> BrowserContext:
     endpoint = f"http://127.0.0.1:{connection.port}"
     state.playwright = await async_playwright().start()
@@ -508,12 +501,6 @@ async def _connect_cdp(
             "cdp_context_missing",
             "Profile Multilogin không có browser context.",
             connection.id,
-        )
-    if _needs_http_credentials(proxy):
-        # Playwright chặn bước xác thực proxy (407) của context mặc định nhưng không có
-        # credential -> ERR_INVALID_AUTH_CREDENTIALS. Context mới kèm http_credentials trả lời được.
-        return await state.browser.new_context(
-            http_credentials={"username": proxy.username, "password": proxy.password}
         )
     return state.browser.contexts[0]
 
@@ -540,6 +527,8 @@ async def _cleanup(
         await _warn_on_failure(
             "profile stop", lambda: client.launcher.stop(profile_id), log
         )
+    if state.forwarder is not None:
+        await _warn_on_failure("proxy forwarder stop", state.forwarder.stop, log)
     await _warn_on_failure("client close", client.aclose, log)
 
 
@@ -583,9 +572,21 @@ async def open_multilogin_signup_context(
         log(f"{_LOG_PREFIX} quick profile headless=True")
         resolved = await resolve_proxy(client, config, proxy)
         _log_proxy_mode(config, resolved, log)
+        if resolved is not None and resolved.type == "http" and (resolved.username or resolved.password):
+            # Mimic + Playwright CDP làm hỏng xác thực 407 của HTTP proxy -> trỏ trình duyệt vào
+            # forwarder cục bộ không auth, forwarder tự thêm Proxy-Authorization.
+            state.forwarder = AuthProxyForwarder(
+                host=resolved.host,
+                port=resolved.port,
+                username=resolved.username,
+                password=resolved.password,
+            )
+            local_port = await state.forwarder.start()
+            resolved = Proxy(host="127.0.0.1", type="http", port=local_port)
+            log(f"{_LOG_PREFIX} HTTP proxy có auth: dùng forwarder cục bộ 127.0.0.1:{local_port}")
         connection = await _start_quick_profile(client, resolved)
         state.profile_id = connection.id
-        context = await _connect_cdp(state, connection, resolved)
+        context = await _connect_cdp(state, connection)
         yield context, connection.id
     finally:
         await _shielded_cleanup(client, state, log)

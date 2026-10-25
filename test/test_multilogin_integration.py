@@ -138,10 +138,6 @@ class FakeBrowser:
     async def close(self) -> None:
         pass
 
-    async def new_context(self, **kwargs):
-        self.new_context_kwargs = kwargs
-        return "new-ctx"
-
 
 class FakePlaywright:
     connect_error: Exception | None = None
@@ -258,12 +254,13 @@ class ParseCustomProxyTest(Base):
 class ResolveProxyTest(Base):
     def test_custom_payload_sent_to_quick(self) -> None:
         async def run():
-            async with self.open_ctx([]):
+            async with self.open_ctx([], proxy=f"socks5://{PUSER}:{PPASS}@10.0.0.1:1080"):
                 pass
         asyncio.run(run())
         req = FakeClient.last.launcher.quick_calls[0]
         self.assertEqual(req.parameters.proxy.host, "10.0.0.1")
-        self.assertEqual(req.parameters.proxy.port, 8080)
+        self.assertEqual(req.parameters.proxy.port, 1080)
+        self.assertEqual(req.parameters.proxy.type, "socks5")
         self.assertEqual(req.parameters.flags.proxy_masking, "custom")
         self.assertFalse(FakeClient.last.proxies.generate_calls)
 
@@ -324,7 +321,7 @@ class LifecycleTest(Base):
 
         async def run():
             async with self.open_ctx(logs) as (ctx, pid):
-                self.assertEqual((ctx, pid), ("new-ctx", "prof-1"))  # PROXY_URL là http có auth
+                self.assertEqual((ctx, pid), ("ctx", "prof-1"))
         asyncio.run(run())
         launcher = FakeClient.last.launcher
         self.assertEqual(launcher.stop_calls, ["prof-1"])
@@ -603,51 +600,32 @@ class SecretHygieneTest(Base):
         assert_clean(self, chain_text(err))
 
 
-class HttpProxyCredentialsTest(Base):
-    """Playwright chặn 407 của context mặc định -> HTTP proxy có auth cần context kèm http_credentials."""
+class HttpProxyForwarderTest(Base):
+    """HTTP proxy có auth đi qua forwarder cục bộ không auth (Mimic + Playwright lỗi 407)."""
 
-    def _connect(self, proxy):
-        state = mi._LaunchState()
-        state.playwright = FakePlaywright()
-        conn = SimpleNamespace(port=1234, id="prof-1")
-
+    def _quick_proxy(self, proxy_url: str):
         async def run():
-            state.browser = FakeBrowser()
-            state.playwright.chromium.connect_over_cdp = lambda endpoint: _ret(state.browser)
-            return await mi._connect_cdp(state, conn, proxy)
+            async with self.open_ctx([], proxy=proxy_url):
+                pass
+        asyncio.run(run())
+        request = FakeClient.last.launcher.quick_calls[0]
+        return request.to_wire()["parameters"].get("proxy")
 
-        async def _ret(value):
-            return value
+    def test_http_proxy_with_auth_is_replaced_by_local_forwarder(self) -> None:
+        wire = self._quick_proxy(PROXY_URL)
+        self.assertEqual(wire["host"], "127.0.0.1")
+        self.assertEqual(wire["type"], "http")
+        self.assertNotEqual(wire["port"], 8080)
+        self.assertEqual((wire.get("username", ""), wire.get("password", "")), ("", ""))
+        assert_clean(self, str(wire))
 
-        async def starter():
-            return await run()
-
-        orig = mi.async_playwright
-        mi.async_playwright = lambda: SimpleNamespace(start=lambda: _ret(state.playwright))
-        try:
-            return asyncio.run(starter()), state
-        finally:
-            mi.async_playwright = orig
-
-    def test_http_proxy_with_auth_uses_new_context(self) -> None:
-        proxy = mi.parse_custom_proxy("http://user:pass@host.example:5959")
-        ctx, state = self._connect(proxy)
-        self.assertEqual(ctx, "new-ctx")
-        self.assertEqual(
-            state.browser.new_context_kwargs,
-            {"http_credentials": {"username": "user", "password": "pass"}},
-        )
-
-    def test_socks5_and_no_proxy_use_default_context(self) -> None:
-        for proxy in (mi.parse_custom_proxy("socks5://user:pass@host.example:1080"), None):
-            ctx, state = self._connect(proxy)
-            self.assertEqual(ctx, "ctx")
-            self.assertFalse(hasattr(state.browser, "new_context_kwargs"))
-
-    def test_http_proxy_without_auth_uses_default_context(self) -> None:
-        ctx, _ = self._connect(mi.parse_custom_proxy("http://host.example:8080"))
-        self.assertEqual(ctx, "ctx")
-
+    def test_socks5_and_http_without_auth_are_passed_through(self) -> None:
+        for url, host in (
+            (f"socks5://{PUSER}:{PPASS}@10.0.0.1:1080", "10.0.0.1"),
+            ("http://10.0.0.1:8080", "10.0.0.1"),
+        ):
+            wire = self._quick_proxy(url)
+            self.assertEqual(wire["host"], host)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
