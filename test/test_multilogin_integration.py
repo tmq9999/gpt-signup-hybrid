@@ -600,32 +600,20 @@ class SecretHygieneTest(Base):
         assert_clean(self, chain_text(err))
 
 
-class HttpProxyForwarderTest(Base):
-    """HTTP proxy có auth đi qua forwarder cục bộ không auth (Mimic + Playwright lỗi 407)."""
+class ProxyPassThroughTest(Base):
+    """Proxy gửi nguyên cho Multilogin (HTTP có auth không qua trung gian nào)."""
 
     def _quick_proxy(self, proxy_url: str):
         async def run():
             async with self.open_ctx([], proxy=proxy_url):
                 pass
         asyncio.run(run())
-        request = FakeClient.last.launcher.quick_calls[0]
-        return request.to_wire()["parameters"].get("proxy")
+        return FakeClient.last.launcher.quick_calls[0].to_wire()["parameters"].get("proxy")
 
-    def test_http_proxy_with_auth_is_replaced_by_local_forwarder(self) -> None:
+    def test_http_proxy_with_auth_is_sent_as_is(self) -> None:
         wire = self._quick_proxy(PROXY_URL)
-        self.assertEqual(wire["host"], "127.0.0.1")
-        self.assertEqual(wire["type"], "http")
-        self.assertNotEqual(wire["port"], 8080)
-        self.assertEqual((wire.get("username", ""), wire.get("password", "")), ("", ""))
-        assert_clean(self, str(wire))
-
-    def test_socks5_and_http_without_auth_are_passed_through(self) -> None:
-        for url, host in (
-            (f"socks5://{PUSER}:{PPASS}@10.0.0.1:1080", "10.0.0.1"),
-            ("http://10.0.0.1:8080", "10.0.0.1"),
-        ):
-            wire = self._quick_proxy(url)
-            self.assertEqual(wire["host"], host)
+        self.assertEqual((wire["host"], wire["port"], wire["type"]), ("10.0.0.1", 8080, "http"))
+        self.assertEqual((wire["username"], wire["password"]), (PUSER, PPASS))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

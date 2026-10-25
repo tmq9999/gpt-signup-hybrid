@@ -1733,6 +1733,29 @@ async def _extract_state_from_url(page, *, log) -> str | None:
     return None
 
 
+_PROXY_AUTH_RETRY_ATTEMPTS = 3
+
+
+async def _goto_first_page(page, url: str, *, log) -> None:
+    """Điều hướng đầu tiên sau khi mở trình duyệt.
+
+    Mimic qua HTTP proxy có auth: lần mở đầu tiên đôi khi trả ERR_INVALID_AUTH_CREDENTIALS
+    (lỗi khởi động của trình duyệt), điều hướng lại là hết. Chỉ thử lại đúng lỗi này.
+    """
+    for attempt in range(1, _PROXY_AUTH_RETRY_ATTEMPTS + 1):
+        try:
+            await page.goto(url, wait_until="domcontentloaded")
+            return
+        except Exception as exc:
+            if "ERR_INVALID_AUTH_CREDENTIALS" not in str(exc) or attempt == _PROXY_AUTH_RETRY_ATTEMPTS:
+                raise
+            log(
+                f"[browser] lần mở đầu bị ERR_INVALID_AUTH_CREDENTIALS (proxy auth chưa sẵn sàng), "
+                f"điều hướng lại {attempt}/{_PROXY_AUTH_RETRY_ATTEMPTS - 1}"
+            )
+            await asyncio.sleep(1.0)
+
+
 async def _drive_signup_in_context(
     *,
     ctx,
@@ -1778,7 +1801,7 @@ async def _drive_signup_in_context(
     ctx.on("requestfailed", _log_failed)
     try:
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-        await page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
+        await _goto_first_page(page, "https://chatgpt.com/", log=log)
         log("[browser] chatgpt.com loaded")
         authorize_url = await _bootstrap_oauth_url(
             page,
