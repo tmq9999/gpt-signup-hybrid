@@ -35,10 +35,13 @@ class _FakeCookie:
     def __init__(self, name: str, value: str) -> None:
         self.name = name
         self.value = value
+        self.domain = ".chatgpt.com"
+        self.path = "/"
+        self.secure = True
 
 
 class _FakeJar:
-    """Mimic curl_cffi Cookies: .get(name, default) + iterable of Cookie objs."""
+    """Mimic curl_cffi Cookies: iter() trả TÊN (str); Cookie objs qua ``.jar``."""
 
     def __init__(self) -> None:
         self._d: dict[str, str] = {}
@@ -49,9 +52,12 @@ class _FakeJar:
     def set(self, name: str, value: str) -> None:
         self._d[name] = value
 
+    @property
+    def jar(self):
+        return [_FakeCookie(n, v) for n, v in self._d.items()]
+
     def __iter__(self):
-        for n, v in self._d.items():
-            yield _FakeCookie(n, v)
+        return iter(self._d)
 
 
 class _FakeResp:

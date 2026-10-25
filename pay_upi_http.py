@@ -19,7 +19,7 @@ Phạm vi pure-HTTP:
           Script vẫn submit best-effort; nếu Stripe reject sẽ log đầy đủ.
     ✓  POST chatgpt.com/backend-api/payments/checkout/approve
 
-UA + TLS persona: import từ ``user_agent_profile`` (Windows Chrome 145) để
+UA + TLS persona: import từ ``user_agent_profile`` (Windows Chrome, major theo CURL_IMPERSONATE_PRIMARY) để
 đồng bộ với reg flow + sentinel — cùng device persona xuyên suốt 1 account.
 
 Cách chạy:

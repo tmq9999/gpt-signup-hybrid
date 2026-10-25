@@ -42,6 +42,7 @@ from user_agent_profile import (
     SEC_CH_UA_MOBILE,
     SEC_CH_UA_PLATFORM,
     WINDOWS_USER_AGENT,
+    high_entropy_client_hints,
 )
 
 logger = logging.getLogger(__name__)
@@ -130,8 +131,14 @@ def _is_cloudflare_block_error(exc: BaseException) -> bool:
     Chrome 142 / 136 (chain ``_IMPERSONATE_CANDIDATES``) thường bypass được.
     Pattern này paralle với ``_is_tls_error`` — cùng trigger rotation chain
     trong ``_bootstrap_with_tls_rotation`` / ``session_phase._do_bootstrap``.
+
+    Ngoài ra nhận ``authorize failed`` (``_step_oauth_init`` hết retry mà
+    GET /oauth/authorize vẫn bị challenge / thiếu cookie auth-session-minimized)
+    → rotate sang TLS token kế tiếp.
     """
     msg = str(exc).lower()
+    if "authorize failed" in msg:
+        return True
     if "http 403" not in msg:
         return False
     # Restrict marker để 403 từ endpoint khác (vd Stripe, OAuth) KHÔNG nhầm
@@ -179,6 +186,26 @@ def _get_sentinel_token(session, device_id: str, flow: str, log: Callable, worke
     return _pow_token(session, device_id, flow=flow)
 
 
+_CREATE_ACCOUNT_SENTINEL_FLOW = "oauth_create_account"
+_OTP_VALIDATE_SENTINEL_FLOW = "email_otp_validate"
+
+
+def _get_sentinel_so_token(session, device_id: str, flow: str, log: Callable, worker=None) -> str | None:
+    """Session-observer token for header ``Openai-Sentinel-So-Token``.
+
+    Returns None (header omitted) when QuickJS is disabled, the server does not
+    require a session observer for ``flow``, or the SDK VM fails (logged by
+    sentinel_quickjs). No fallback: the token only exists via the SDK VM.
+    """
+    if os.getenv("OPENAI_SENTINEL_DISABLE_QUICKJS", "0").lower() in ("1", "true", "yes"):
+        log("[sentinel-so] QuickJS disabled → no So-Token")
+        return None
+    from sentinel_quickjs import get_session_observer_token_via_quickjs
+    return get_session_observer_token_via_quickjs(
+        session, device_id, flow=flow, log=log, worker=worker,
+    )
+
+
 # ─── Common headers ──────────────────────────────────────────────────
 
 
@@ -203,12 +230,35 @@ def _common_headers(referer: str = "https://chatgpt.com/") -> dict[str, str]:
         "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
         "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
     }
+    # High-entropy hints chỉ có trên traffic authenticated chatgpt.com (backend-api,
+    # api/auth). Traffic thật tới auth.openai.com không mang chúng → không thêm.
+    if urlparse(origin).hostname == "chatgpt.com":
+        headers.update(high_entropy_client_hints())
     headers.update(_datadog_trace_headers())
     return headers
 
 
 # ─── Auth state machine steps ─────────────────────────────────────────
 
+
+_CF_RETRY_ATTEMPTS = 6
+_CF_RETRY_DELAY_MIN_S = 1.5
+_CF_RETRY_DELAY_MAX_S = 3.0
+
+
+def _get_retrying_cloudflare_403(session, url: str, log: Callable, *, tag: str, **kwargs):
+    """GET ``url``; khi 403 thì retry cùng session/token tối đa ``_CF_RETRY_ATTEMPTS``
+    lần, nghỉ ngẫu nhiên ``_CF_RETRY_DELAY_MIN_S``-``_CF_RETRY_DELAY_MAX_S`` giây.
+    Trả response cuối (caller tự kiểm tra status)."""
+    resp = None
+    for attempt in range(_CF_RETRY_ATTEMPTS):
+        resp = session.get(url, **kwargs)
+        if resp.status_code != 403 or attempt == _CF_RETRY_ATTEMPTS - 1:
+            break
+        wait = random.uniform(_CF_RETRY_DELAY_MIN_S, _CF_RETRY_DELAY_MAX_S)
+        log(f"[request] {tag} 403, retrying in {wait:.1f}s ({attempt + 1}/{_CF_RETRY_ATTEMPTS})...")
+        time.sleep(wait)
+    return resp
 
 def _prime_chatgpt_session(session, log: Callable) -> None:
     """Prime chatgpt.com session bằng GET /auth/login (HTML SSR page).
@@ -259,24 +309,12 @@ def _prime_chatgpt_session(session, log: Callable) -> None:
         "Upgrade-Insecure-Requests": "1",
         "Connection": "keep-alive",
     }
-    # Retry up to 3x on Cloudflare 403 (transient bot-management challenge),
-    # backoff 5s/10s — đồng bộ pattern `_step_csrf`. Cùng host (chatgpt.com)
-    # → cùng kiểu lỗi: CF middleware đôi khi trả 403 trước khi cấp __cf_bm,
-    # retry với jar warm sau 5-10s thường pass.
-    resp = None
-    for attempt in range(3):
-        resp = session.get(
-            "https://chatgpt.com/auth/login",
-            headers=headers,
-            timeout=30,
-            allow_redirects=True,
-        )
-        if resp.status_code == 403 and attempt < 2:
-            wait = (attempt + 1) * 5
-            log(f"[request] prime 403, retrying in {wait}s ({attempt + 1}/3)...")
-            time.sleep(wait)
-            continue
-        break
+    # 403 của Cloudflare ngẫu nhiên theo request (không gắn với 1 token TLS):
+    # retry cùng token với delay ngắn trước khi caller đổi token.
+    resp = _get_retrying_cloudflare_403(
+        session, "https://chatgpt.com/auth/login", log, tag="prime",
+        headers=headers, timeout=30, allow_redirects=True,
+    )
     if resp is None or resp.status_code >= 400:
         raise RequestPhaseError(
             f"prime chatgpt session failed: HTTP {resp.status_code if resp else '?'}"
@@ -290,24 +328,15 @@ def _step_csrf(session, log: Callable) -> str:
     NextAuth set cookie ``__Host-next-auth.csrf-token`` cho lần POST
     ``/api/auth/signin/openai`` kế tiếp (xem docstring _prime_chatgpt_session).
 
-    Retry up to 3x on Cloudflare 403 (transient rate-limit), backoff 5s/10s.
+    Retry cùng token ``_CF_RETRY_ATTEMPTS`` lần khi Cloudflare 403 (delay ngắn).
     """
     _prime_chatgpt_session(session, log)
     log("[request] [1/9] Fetching CSRF token...")
     headers = _common_headers("https://chatgpt.com/auth/login")
-    resp = None
-    for attempt in range(3):
-        resp = session.get(
-            "https://chatgpt.com/api/auth/csrf",
-            headers=headers,
-            timeout=30,
-        )
-        if resp.status_code == 403 and attempt < 2:
-            wait = (attempt + 1) * 5
-            log(f"[request] Cloudflare 403, retrying in {wait}s ({attempt + 1}/3)...")
-            time.sleep(wait)
-            continue
-        break
+    resp = _get_retrying_cloudflare_403(
+        session, "https://chatgpt.com/api/auth/csrf", log, tag="Cloudflare",
+        headers=headers, timeout=30,
+    )
     if resp is None or resp.status_code != 200:
         raise RequestPhaseError(f"CSRF fetch failed: HTTP {resp.status_code if resp else '?'}")
     csrf = resp.json().get("csrfToken", "")
@@ -327,7 +356,7 @@ def _bootstrap_with_tls_rotation(
 
     On TLS handshake error, rotates curl_cffi impersonate fingerprint
     qua các candidate trong ``_IMPERSONATE_CANDIDATES`` (chain Chrome desktop
-    Windows: chrome145 → chrome142 → chrome136 — đồng bộ với
+    Windows: chrome146 → chrome145 → chrome142 → chrome136 — đồng bộ với
     ``user_agent_profile.WINDOWS_USER_AGENT``).
     Bootstrap steps carry no critical session state yet, so restarting is safe.
 
@@ -447,8 +476,36 @@ def _step_auth_url(session, csrf_token: str, log: Callable, device_id: str = "",
     return auth_url
 
 
+# Cloudflare thỉnh thoảng trả 403 (cf-mitigated: challenge) cho GET /oauth/authorize;
+# re-GET cùng session thường qua sau 1-4 lần.
+_AUTHORIZE_MAX_ATTEMPTS = 6
+_AUTHORIZE_RETRY_DELAY = 3.0
+_AUTH_SESSION_COOKIE = "auth-session-minimized"
+_AUTH_HOST_SUFFIXES = ("auth.openai.com",)
+_OPENAI_DOMAIN_SUFFIXES = ("openai.com",)
+
+
+def _jar_cookie_value(session, name: str, domain_suffixes: tuple[str, ...]) -> str:
+    """Giá trị cookie ``name`` có domain thuộc ``domain_suffixes`` ("" nếu không có).
+
+    Duyệt jar trực tiếp thay vì ``session.cookies.get`` (raise CookieConflict
+    khi cùng tên tồn tại ở nhiều domain).
+    """
+    for cookie in session.cookies.jar:
+        if cookie.name != name or not cookie.value:
+            continue
+        domain = (cookie.domain or "").lstrip(".").lower()
+        if any(domain == s or domain.endswith("." + s) for s in domain_suffixes):
+            return cookie.value
+    return ""
+
+
 def _step_oauth_init(session, auth_url: str, log: Callable) -> str:
-    """Step 3: Follow authorize URL → extract device_id from oai-did cookie."""
+    """Step 3: Follow authorize URL → extract device_id from oai-did cookie.
+
+    Retry khi Cloudflare challenge (403); fail-fast nếu thiếu cookie
+    ``auth-session-minimized`` (nếu không ``user/register`` sẽ trả 409 invalid_state).
+    """
     log("[request] [3/9] OAuth init...")
     headers = {
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -459,14 +516,25 @@ def _step_oauth_init(session, auth_url: str, log: Callable) -> str:
         "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
         "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
     }
-    session.get(auth_url, headers=headers, timeout=30, allow_redirects=True)
+    resp = None
+    for attempt in range(1, _AUTHORIZE_MAX_ATTEMPTS + 1):
+        resp = session.get(auth_url, headers=headers, timeout=30, allow_redirects=True)
+        if resp.status_code != 403:
+            break
+        if attempt < _AUTHORIZE_MAX_ATTEMPTS:
+            log(
+                f"[request] authorize HTTP 403 (Cloudflare challenge), retry "
+                f"{attempt}/{_AUTHORIZE_MAX_ATTEMPTS - 1} sau {_AUTHORIZE_RETRY_DELAY:g}s"
+            )
+            time.sleep(_AUTHORIZE_RETRY_DELAY)
 
-    # Extract device_id from cookies
-    device_id = ""
-    try:
-        device_id = session.cookies.get("oai-did", "")
-    except Exception:
-        pass
+    has_auth_session = _jar_cookie_value(session, _AUTH_SESSION_COOKIE, _AUTH_HOST_SUFFIXES) != ""
+    if resp.status_code >= 400 or not has_auth_session:
+        reason = "" if has_auth_session else f" (no {_AUTH_SESSION_COOKIE} cookie)"
+        raise RequestPhaseError(f"authorize failed: HTTP {resp.status_code}{reason}")
+
+    # Extract device_id from cookies (lọc theo domain, tránh CookieConflict)
+    device_id = _jar_cookie_value(session, "oai-did", _OPENAI_DOMAIN_SUFFIXES)
     if not device_id:
         device_id = str(uuid.uuid4())
         log(f"[request] Generated device_id: {device_id}")
@@ -511,36 +579,6 @@ def _step_authorize_continue(
         return resp.json()
     except Exception:
         return {}
-
-
-def _step_signup(session, email: str, sentinel_token: str, device_id: str, log: Callable) -> bool:
-    """Step 4: Submit email → detect new vs existing account.
-
-    Returns True for new account, False for existing.
-    """
-    log("[request] [4/9] Submitting email...")
-    data = _step_authorize_continue(
-        session, email, sentinel_token,
-        screen_hint="signup",
-        referer="https://auth.openai.com/create-account",
-        device_id=device_id,
-        log=log,
-    )
-
-    page = data.get("page", {}) if isinstance(data, dict) else {}
-    page_type = (page.get("type") or "").strip()
-    continue_url = (data.get("continue_url") or "").strip()
-
-    if page_type == "create_account_password" or "/create-account/password" in continue_url:
-        log("[request] New account detected")
-        return True
-
-    if page_type in ("email_otp_verification", "login_password"):
-        log(f"[request] Existing account detected (page_type={page_type})")
-        return False
-
-    log(f"[request] Unknown page_type={page_type!r}, treating as existing")
-    return False
 
 
 def _step_register_password(session, email: str, password: str, device_id: str, log: Callable) -> bool:
@@ -630,17 +668,32 @@ def _step_resend_otp(session, device_id: str, log: Callable) -> bool:
 
 def _step_verify_otp(
     session, otp_code: str, device_id: str, log: Callable,
-    *, raise_on_fail: bool = True,
+    *, raise_on_fail: bool = True, worker=None,
 ) -> dict:
     """Step 7: Verify OTP code.
 
     raise_on_fail=True (mặc định, cho session_phase): raise RequestPhaseError nếu
     HTTP != 200. raise_on_fail=False (cho retry ở request_phase): trả dict kèm
     metadata ``_ok`` / ``_status`` / ``_body`` để caller tự quyết định retry.
+
+    Browser traffic gửi ``Openai-Sentinel-Token`` (flow ``email_otp_validate``)
+    và ``Openai-Sentinel-So-Token`` kèm request này. ``worker``: sentinel worker
+    persistent (None → one-shot).
     """
     log("[request] [7/9] Verifying OTP...")
+    sentinel = _get_sentinel_token(
+        session, device_id, _OTP_VALIDATE_SENTINEL_FLOW, log, worker=worker,
+    )
+    so_token = _get_sentinel_so_token(
+        session, device_id, _OTP_VALIDATE_SENTINEL_FLOW, log, worker=worker,
+    )
+
     headers = _common_headers("https://auth.openai.com/email-verification")
     headers["Content-Type"] = "application/json"
+    if sentinel:
+        headers["openai-sentinel-token"] = sentinel
+    if so_token:
+        headers["openai-sentinel-so-token"] = so_token
     if device_id:
         headers["oai-device-id"] = device_id
 
@@ -680,15 +733,20 @@ def _step_create_account(
     """
     log("[request] [8/9] Creating account...")
 
-    # Refresh sentinel for create_account flow (dùng token pre-computed nếu có)
+    # Browser traffic uses flow "oauth_create_account" for this endpoint.
     sentinel = sentinel_token or _get_sentinel_token(
-        session, device_id, "create_account", log, worker=worker,
+        session, device_id, _CREATE_ACCOUNT_SENTINEL_FLOW, log, worker=worker,
+    )
+    so_token = _get_sentinel_so_token(
+        session, device_id, _CREATE_ACCOUNT_SENTINEL_FLOW, log, worker=worker,
     )
 
     headers = _common_headers("https://auth.openai.com/about-you")
     headers["Content-Type"] = "application/json"
     if sentinel:
         headers["openai-sentinel-token"] = sentinel
+    if so_token:
+        headers["openai-sentinel-so-token"] = so_token
     if device_id:
         headers["oai-device-id"] = device_id
 
@@ -821,28 +879,54 @@ def _read_session_token_cookie(session) -> str:
     Mirror logic ``http_phase._extract_session_from_handoff``: ưu tiên cookie
     tên gốc; nếu không có thì ghép các chunk ``.N`` theo thứ tự index tăng dần.
     """
-    base = session.cookies.get("__Secure-next-auth.session-token", "") or ""
+    # curl_cffi: ``iter(session.cookies)`` trả TÊN (str), không phải Cookie →
+    # phải duyệt ``.jar``. Lọc domain chatgpt.com, tránh CookieConflict của get().
+    base_name = "__Secure-next-auth.session-token"
+    prefix = base_name + "."
+    base = ""
+    chunks: dict[int, str] = {}
+    for cookie in _chatgpt_jar_cookies(session):
+        if not cookie.value:
+            continue
+        if cookie.name == base_name:
+            base = cookie.value
+        elif cookie.name.startswith(prefix):
+            try:
+                chunks[int(cookie.name[len(prefix):])] = cookie.value
+            except ValueError:
+                continue
+
     if base:
         return base
-
-    chunks: dict[int, str] = {}
-    prefix = "__Secure-next-auth.session-token."
-    try:
-        for cookie in session.cookies:
-            name = getattr(cookie, "name", "") or ""
-            value = getattr(cookie, "value", "") or ""
-            if name.startswith(prefix) and value:
-                suffix = name[len(prefix):]
-                try:
-                    chunks[int(suffix)] = value
-                except ValueError:
-                    continue
-    except Exception:
-        return ""
-
-    if not chunks:
-        return ""
     return "".join(chunks[k] for k in sorted(chunks))
+
+
+_CHATGPT_DOMAIN_SUFFIXES = ("chatgpt.com",)
+
+
+def _chatgpt_jar_cookies(session) -> list:
+    """Cookie objects trong jar thuộc domain chatgpt.com (kể cả subdomain)."""
+    out = []
+    for cookie in session.cookies.jar:
+        domain = (cookie.domain or "").lstrip(".").lower()
+        if any(domain == s or domain.endswith("." + s) for s in _CHATGPT_DOMAIN_SUFFIXES):
+            out.append(cookie)
+    return out
+
+
+def _export_chatgpt_cookies(session) -> list[dict]:
+    """Xuất cookie chatgpt.com thành list {name,value,domain,path,secure}."""
+    return [
+        {
+            "name": c.name,
+            "value": c.value,
+            "domain": c.domain,
+            "path": c.path or "/",
+            "secure": bool(c.secure),
+        }
+        for c in _chatgpt_jar_cookies(session)
+        if c.name and c.value
+    ]
 
 
 def _get_session_tokens(session, log: Callable) -> tuple[str, str, str]:
@@ -1322,7 +1406,8 @@ def _run_request_phase_sync(
                 )
                 tried_codes.add(otp_code)
                 otp_resp = _step_verify_otp(
-                    session, otp_code, device_id, log, raise_on_fail=False,
+                    session, otp_code, device_id, log,
+                    raise_on_fail=False, worker=worker,
                 )
                 if otp_resp.get("_ok"):
                     verified = True
@@ -1390,19 +1475,10 @@ def _run_request_phase_sync(
             )
 
         # Extract all cookies for result
-        cookies = []
-        try:
-            for cookie in session.cookies:
-                name = getattr(cookie, "name", "") or ""
-                value = getattr(cookie, "value", "") or ""
-                domain = getattr(cookie, "domain", "") or ""
-                if name and value:
-                    cookies.append({
-                        "name": name, "value": value,
-                        "domain": domain, "path": "/", "secure": True,
-                    })
-        except Exception:
-            pass
+        cookies = _export_chatgpt_cookies(session)
+        if not session_token:
+            log("[request] WARNING: callback xong nhưng không đọc được "
+                "session-token cookie từ jar chatgpt.com (chỉ có access_token)")
 
         # ── Inline 2FA enroll (CF-clean) — tái dùng session vừa pass CF ──
         # Session này vừa create_account thành công nên còn cf_clearance fresh

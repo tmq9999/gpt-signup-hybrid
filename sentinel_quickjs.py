@@ -445,6 +445,82 @@ def _fetch_sentinel_challenge(
     return payload
 
 
+def get_session_observer_token_via_quickjs(
+    session: Any,
+    device_id: str,
+    *,
+    flow: str,
+    timeout_ms: int = 45000,
+    log: Optional[Callable[[str], None]] = None,
+    worker: Optional["SentinelNodeWorker"] = None,
+) -> Optional[str]:
+    """Session-observer token (header ``Openai-Sentinel-So-Token``) via sdk.js.
+
+    Mirrors ``SentinelSDK.sessionObserverToken(flow)``: fetches a fresh
+    /sentinel/req challenge for ``flow`` and, when the server marks
+    ``so.required``, runs the SDK's collector/snapshot VMs.
+
+    Returns the SDK's serialized token (JSON string) or None when the server
+    does not require a session-observer for ``flow`` or the QuickJS path fails
+    (reason is logged). There is no Python fallback: the token cannot be
+    produced without the SDK VM.
+    """
+    log = log or (lambda m: logger.info(m))
+    quickjs_script = _quickjs_script_path()
+    if not quickjs_script.exists():
+        log(f"[sentinel-so] QuickJS script not found: {quickjs_script}")
+        return None
+
+    did = str(device_id or uuid.uuid4())
+    nav_payload = _navigator_payload()
+    try:
+        sdk_file = _ensure_sdk_file(session, timeout_ms)
+
+        def _action(action: str, payload: dict) -> dict:
+            if worker is not None:
+                return worker.run_action(
+                    action=action, sdk_file=sdk_file, payload=payload, timeout_ms=timeout_ms,
+                )
+            return _run_quickjs_action(
+                action=action, sdk_file=sdk_file, quickjs_script=quickjs_script,
+                payload=payload, timeout_ms=timeout_ms,
+            )
+
+        requirements = _action("requirements", {"device_id": did, **nav_payload})
+        request_p = str(requirements.get("request_p") or "").strip()
+        if not request_p:
+            log("[sentinel-so] QuickJS requirements did not return request_p")
+            return None
+
+        challenge = _fetch_sentinel_challenge(
+            session, device_id=did, flow=flow, request_p=request_p, timeout_ms=timeout_ms,
+        )
+        so = challenge.get("so")
+        if not (isinstance(so, dict) and so.get("required") is True):
+            log(f"[sentinel-so] server does not require session observer for flow={flow}")
+            return None
+
+        result = _action(
+            "so_token",
+            {
+                "device_id": did,
+                "flow": flow,
+                "request_p": request_p,
+                "challenge": challenge,
+                **nav_payload,
+            },
+        )
+        so_token = str(result.get("so_token") or "").strip()
+        if not so_token:
+            log("[sentinel-so] QuickJS so_token returned empty")
+            return None
+        log(f"[sentinel-so] QuickJS OK (flow={flow} len={len(so_token)})")
+        return so_token
+    except Exception as e:
+        log(f"[sentinel-so] QuickJS error: {e}")
+        return None
+
+
 def get_sentinel_token_via_quickjs(
     session: Any,
     device_id: str,

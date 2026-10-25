@@ -1,10 +1,11 @@
 """Enable 2FA (TOTP) cho account đã đăng ký — kiến trúc fail-safe.
 
 Flow theo HAR:
-    1. POST /backend-api/accounts/mfa/enroll body {"factor_type":"totp"}
+    1. POST /backend-api/accounts/mfa/enroll body {"factor_type":"totp","source":"settings"}
        → trả {secret, session_id, factor: {id, factor_type:"totp", ...}}
     2. POST /backend-api/accounts/mfa/user/activate_enrollment
-       body {"factor_id":..., "session_id":..., "code":"<6-digit TOTP>"}
+       body {"factor_type":"totp","session_id":...,"code":"<6-digit TOTP>",
+             "source":"settings"}  (KHÔNG gửi factor_id)
        → confirm enrollment, mfa_enabled=true.
 
 Secret base32 tương thích Google Authenticator. Lưu để gen code mỗi lần login.
@@ -203,6 +204,21 @@ async def _refresh_access_token(
         return None
 
 
+def _enroll_body() -> dict[str, str]:
+    """Body POST mfa/enroll — schema theo traffic thật (3 transport dùng chung)."""
+    return {"factor_type": "totp", "source": "settings"}
+
+
+def _activate_body(session_id: str, code: str) -> dict[str, str]:
+    """Body POST mfa/user/activate_enrollment — theo traffic thật (KHÔNG có factor_id)."""
+    return {
+        "factor_type": "totp",
+        "session_id": session_id,
+        "code": code,
+        "source": "settings",
+    }
+
+
 async def _post_with_retry(
     session: AsyncSession, *, url: str, headers: dict, body: dict, log, label: str,
 ):
@@ -248,7 +264,7 @@ async def _enroll_totp(
     }
     log("[mfa] POST mfa/enroll factor_type=totp")
     r = await _post_with_retry(
-        session, url=url, headers=headers, body={"factor_type": "totp"},
+        session, url=url, headers=headers, body=_enroll_body(),
         log=log, label="enroll",
     )
 
@@ -263,7 +279,7 @@ async def _enroll_totp(
                 headers["Authorization"] = f"Bearer {access_token}"
                 await asyncio.sleep(2.0)  # small delay cho server propagate
                 r = await _post_with_retry(
-                    session, url=url, headers=headers, body={"factor_type": "totp"},
+                    session, url=url, headers=headers, body=_enroll_body(),
                     log=log, label="enroll-retry",
                 )
             else:
@@ -292,7 +308,7 @@ async def _enroll_totp(
             headers["Authorization"] = f"Bearer {access_token}"
             await asyncio.sleep(3.0)  # cho CF propagate cookie mới
             r = await _post_with_retry(
-                session, url=url, headers=headers, body={"factor_type": "totp"},
+                session, url=url, headers=headers, body=_enroll_body(),
                 log=log, label="enroll-cf-retry",
             )
         else:
@@ -407,12 +423,7 @@ async def _activate_enrollment(
         "Authorization": f"Bearer {access_token}",
         "Content-Type": "application/json",
     }
-    body = {
-        "factor_id": factor_id,
-        "factor_type": "totp",
-        "session_id": session_id,
-        "code": code,
-    }
+    body = _activate_body(session_id, code)
     log(f"[mfa] POST activate_enrollment factor_id={factor_id[:20]} code={code}")
     r = await _post_with_retry(
         session, url=url, headers=headers, body=body, log=log, label="activate",
@@ -481,7 +492,7 @@ async def enable_2fa(
         user_agent: UA cho curl_cffi. None → dùng ``WINDOWS_USER_AGENT`` từ
             user_agent_profile (đồng bộ với reg flow).
         impersonate: TLS fingerprint preset của curl_cffi. None → dùng
-            ``CURL_IMPERSONATE_PRIMARY`` (chrome145) — KHÔNG dùng firefox135 nữa
+            ``CURL_IMPERSONATE_PRIMARY`` (chrome146) — KHÔNG dùng firefox135 nữa
             vì làm UA(Chrome) ↔ TLS(Firefox) mismatch.
         proxy: HTTP/HTTPS proxy.
         activate: True = gọi activate_enrollment với code TOTP đầu tiên (bật 2FA luôn).
@@ -516,6 +527,7 @@ async def enable_2fa(
         SEC_CH_UA_MOBILE,
         SEC_CH_UA_PLATFORM,
         WINDOWS_USER_AGENT,
+        high_entropy_client_hints,
     )
 
     if user_agent is None:
@@ -533,6 +545,7 @@ async def enable_2fa(
         "sec-ch-ua": SEC_CH_UA,
         "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
         "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **high_entropy_client_hints(),
         # Sec-Fetch hints — browser thật luôn gửi 3 header này khi POST
         # /backend-api từ origin chatgpt.com. Thiếu → CF/WAF coi là bot.
         "sec-fetch-dest": "empty",
@@ -774,7 +787,7 @@ async def enable_2fa_in_page(
         try:
             status, text = await _page_request(
                 page, method="POST", path="/backend-api/accounts/mfa/enroll",
-                body={"factor_type": "totp"}, token=access_token,
+                body=_enroll_body(), token=access_token,
             )
         except Exception as exc:
             last_err = f"page.evaluate lỗi: {exc}"
@@ -816,10 +829,7 @@ async def enable_2fa_in_page(
         status, text = await _page_request(
             page, method="POST",
             path="/backend-api/accounts/mfa/user/activate_enrollment",
-            body={
-                "factor_id": factor_id, "factor_type": "totp",
-                "session_id": session_id, "code": first_code,
-            },
+            body=_activate_body(session_id, first_code),
             token=access_token,
         )
     except Exception as exc:
@@ -845,7 +855,12 @@ async def enable_2fa_in_page(
 
 def _backend_headers_sync(access_token: str, user_agent: str) -> dict[str, str]:
     """Headers cho POST /backend-api từ curl session (đồng bộ browser thật)."""
-    from user_agent_profile import SEC_CH_UA, SEC_CH_UA_MOBILE, SEC_CH_UA_PLATFORM
+    from user_agent_profile import (
+        SEC_CH_UA,
+        SEC_CH_UA_MOBILE,
+        SEC_CH_UA_PLATFORM,
+        high_entropy_client_hints,
+    )
     return {
         "Authorization": f"Bearer {access_token}",
         "Content-Type": "application/json",
@@ -857,6 +872,7 @@ def _backend_headers_sync(access_token: str, user_agent: str) -> dict[str, str]:
         "sec-ch-ua": SEC_CH_UA,
         "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
         "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **high_entropy_client_hints(),
         "sec-fetch-dest": "empty",
         "sec-fetch-mode": "cors",
         "sec-fetch-site": "same-origin",
@@ -894,7 +910,7 @@ def enable_2fa_in_session(
         try:
             r = session.post(
                 enroll_url, headers=headers,
-                data=json.dumps({"factor_type": "totp"}), timeout=_HTTP_TIMEOUT,
+                data=json.dumps(_enroll_body()), timeout=_HTTP_TIMEOUT,
             )
             status = r.status_code
             text = r.text if hasattr(r, "text") else ""
@@ -937,10 +953,7 @@ def enable_2fa_in_session(
         r = session.post(
             f"{_BASE}/accounts/mfa/user/activate_enrollment",
             headers=headers,
-            data=json.dumps({
-                "factor_id": factor_id, "factor_type": "totp",
-                "session_id": session_id, "code": first_code,
-            }),
+            data=json.dumps(_activate_body(session_id, first_code)),
             timeout=_HTTP_TIMEOUT,
         )
         status = r.status_code

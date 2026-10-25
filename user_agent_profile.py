@@ -10,13 +10,13 @@ Mục đích:
     reg, anti-bot OpenAI có thể flag (biểu hiện: 200 OK nhưng OTP không gửi).
 
 Quy tắc khi nâng version:
-    1. Sửa CHROME_MAJOR (string).
-    2. Đảm bảo curl_cffi hiện hành có ``chrome{MAJOR}`` impersonate token
-       (kiểm tra: ``BrowserType`` enum trong curl_cffi.requests.impersonate).
-       Nếu không có → giữ MAJOR mới nhất mà curl_cffi support, fallback về
-       version cũ hơn cùng family.
-    3. KHÔNG hardcode ngoài file này. Tất cả module khác phải import.
-
+    UA đi THEO token TLS, không ngược lại (UA lệch TLS là tín hiệu bot).
+    1. Nâng curl_cffi lên bản có token Chrome mới hơn.
+    2. Chỉ sửa ``CURL_IMPERSONATE_PRIMARY`` (vd "chrome146" → "chrome150");
+       ``CHROME_MAJOR`` và mọi giá trị dẫn xuất (UA, sec-ch-ua, sentinel) tự theo.
+    3. Port tay sang ``rust_upi_bot/src/user_agent.rs`` và default trong
+       ``openai_sentinel_quickjs.js`` (không import được từ Python).
+    4. KHÔNG hardcode ngoài file này. Tất cả module khác phải import.
 Tham khảo:
     - sec-ch-ua format: https://wicg.github.io/ua-client-hints/
     - curl_cffi browser impersonation: https://github.com/lexiforest/curl_cffi
@@ -25,12 +25,27 @@ Tham khảo:
 """
 from __future__ import annotations
 
-# ─── Chrome version (single knob) ─────────────────────────────────────
+import re
 
-CHROME_MAJOR = "145"
-"""Chrome major version. Chrome stable Windows desktop phổ biến (≥30% desktop
-traffic). Đồng bộ giữa UA, sec-ch-ua, sentinel sdk emulation, và TLS fingerprint."""
+# ─── Chrome version (single knob = TLS token) ─────────────────────────
 
+CURL_IMPERSONATE_PRIMARY = "chrome146"
+"""Token impersonate chính = Chrome mới nhất mà curl_cffi hiện hành có
+(curl_cffi 0.15.0: chrome146). Đây là NGUỒN DUY NHẤT của Chrome version: UA /
+sec-ch-ua suy ra từ token này. Traffic thật từng thấy Chrome 155 nhưng
+curl_cffi chưa có token đó; gửi UA 155 trên TLS 146 là mismatch nên UA theo 146."""
+
+
+def _chrome_major_from_token(token: str) -> str:
+    match = re.fullmatch(r"chrome(\d+)", token)
+    if match is None:
+        raise ValueError(f"CURL_IMPERSONATE_PRIMARY phải có dạng 'chromeNNN', nhận {token!r}")
+    return match.group(1)
+
+
+CHROME_MAJOR = _chrome_major_from_token(CURL_IMPERSONATE_PRIMARY)
+"""Chrome major version, suy ra từ ``CURL_IMPERSONATE_PRIMARY``. Đồng bộ giữa UA,
+sec-ch-ua, sentinel sdk emulation và TLS fingerprint."""
 CHROME_FULL = f"{CHROME_MAJOR}.0.0.0"
 """Chrome full version theo format Mozilla UA. Chrome luôn dùng patch=0.0.0
 trong UA string (greaseing) — không reveal patch level."""
@@ -54,7 +69,7 @@ Win11) → match >95% Windows desktop trên thực tế."""
 SEC_CH_UA = (
     f'"Chromium";v="{CHROME_MAJOR}", '
     f'"Google Chrome";v="{CHROME_MAJOR}", '
-    f'"Not_A Brand";v="24"'
+    f'"Not(A:Brand";v="24"'
 )
 """sec-ch-ua header — brand list theo GREASE spec.
 
@@ -74,12 +89,26 @@ SEC_CH_UA_MOBILE = "?0"
 SEC_CH_UA_PLATFORM = '"Windows"'
 """Platform name. Phải bọc trong dấu nháy kép theo spec sec-ch-ua."""
 
-SEC_CH_UA_PLATFORM_VERSION = '"15.0.0"'
-"""Platform version cho Windows 11. Win10=10.0.0, Win11=15.0.0 (ư cầu API
-GetHighEntropyValues — Microsoft map Win11 thành major 15+).
+SEC_CH_UA_PLATFORM_VERSION = '"19.0.0"'
+"""Platform version Windows 11 24H2+ theo traffic thật chatgpt.com
+(``Sec-Ch-Ua-Platform-Version: "19.0.0"``). Traffic capture là source of truth."""
 
-Chỉ dùng khi server gửi Accept-CH yêu cầu sec-ch-ua-platform-version (low
-entropy hint, browser tự gửi nếu site có Critical-CH header)."""
+SEC_CH_UA_ARCH = '"x86"'
+"""CPU architecture hint (sec-ch-ua-arch). Windows desktop x64 → ``"x86"``."""
+
+SEC_CH_UA_BITNESS = '"64"'
+"""CPU bitness hint (sec-ch-ua-bitness). Win64 → ``"64"``."""
+
+
+def high_entropy_client_hints() -> dict[str, str]:
+    """High-entropy Client Hints mà Chrome gửi trên request authenticated
+    tới chatgpt.com (backend-api, api/auth). Header name lower-case.
+    """
+    return {
+        "sec-ch-ua-platform-version": SEC_CH_UA_PLATFORM_VERSION,
+        "sec-ch-ua-arch": SEC_CH_UA_ARCH,
+        "sec-ch-ua-bitness": SEC_CH_UA_BITNESS,
+    }
 
 
 def common_chrome_headers(*, referer: str = "https://chatgpt.com/") -> dict[str, str]:
@@ -105,18 +134,18 @@ def common_chrome_headers(*, referer: str = "https://chatgpt.com/") -> dict[str,
     }
 
 
-# ─── curl_cffi TLS fingerprint ────────────────────────────────────────
+# ─── curl_cffi TLS fallback chain ─────────────────────────────────────
 
-CURL_IMPERSONATE_PRIMARY = "chrome145"
-"""Token impersonate chính. TLS hello + HTTP/2 settings + header order khớp
-Chrome 145 trên Windows."""
-
-CURL_IMPERSONATE_FALLBACK: tuple[str, ...] = ("chrome142", "chrome136")
+CURL_IMPERSONATE_FALLBACK: tuple[str, ...] = ("chrome145", "chrome142", "chrome136")
 """Fallback chain khi TLS handshake error (curl: 35/56/7/handshake).
 
 Thứ tự: cùng family Chrome, version giảm dần. Phải tồn tại trong curl_cffi
 ``BrowserType`` enum. KHÔNG fallback sang firefox/safari — sẽ làm UA ↔ TLS
-mismatch."""
+mismatch.
+
+Lưu ý: khi xoay sang token fallback, UA/sec-ch-ua vẫn là CHROME_MAJOR (các
+module gửi header từ hằng số module-level) nên lệch major so với TLS trên lần
+xoay đó. Chấp nhận vì giữ nguyên token chính là đường chạy thường."""
 
 CURL_IMPERSONATE_CANDIDATES: tuple[str, ...] = (
     CURL_IMPERSONATE_PRIMARY,
@@ -191,9 +220,9 @@ def sentinel_navigator_payload() -> dict[str, object]:
         "sec_ch_ua_brands": _parse_brands_from_sec_ch_ua(SEC_CH_UA),
         "sec_ch_ua_mobile": False,  # SEC_CH_UA_MOBILE = "?0"
         "sec_ch_ua_platform": "Windows",
-        "sec_ch_ua_platform_version": "15.0.0",
-        "sec_ch_ua_arch": "x86",
-        "sec_ch_ua_bitness": "64",
+        "sec_ch_ua_platform_version": SEC_CH_UA_PLATFORM_VERSION.strip('"'),
+        "sec_ch_ua_arch": SEC_CH_UA_ARCH.strip('"'),
+        "sec_ch_ua_bitness": SEC_CH_UA_BITNESS.strip('"'),
         "sec_ch_ua_model": "",
     }
 
@@ -206,6 +235,9 @@ __all__ = [
     "SEC_CH_UA_MOBILE",
     "SEC_CH_UA_PLATFORM",
     "SEC_CH_UA_PLATFORM_VERSION",
+    "SEC_CH_UA_ARCH",
+    "SEC_CH_UA_BITNESS",
+    "high_entropy_client_hints",
     "common_chrome_headers",
     "CURL_IMPERSONATE_PRIMARY",
     "CURL_IMPERSONATE_FALLBACK",

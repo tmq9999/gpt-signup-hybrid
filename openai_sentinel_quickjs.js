@@ -1,6 +1,6 @@
 const EXPOSE_PATCH = "return o?r?.[n(63)]?ce({so:o,c:r[n(63)]},t):o:null},t.token=ye,t}({});";
 const EXPOSE_REPLACEMENT =
-  "return o?r?.[n(63)]?ce({so:o,c:r[n(63)]},t):o:null},t.token=ye,t.__debug_n=_n,t.__debug_bindProof=D,t}({});";
+  "return o?r?.[n(63)]?ce({so:o,c:r[n(63)]},t):o:null},t.token=ye,t.__debug_n=_n,t.__debug_bindProof=D,t.__debug_se=se,t}({});";
 const INSTANCE_PATCH = "var P=new _;";
 const INSTANCE_REPLACEMENT = "var P=new _;globalThis.__debugP=P;";
 const SDK_GLOBAL_PATCH = "var SentinelSDK=";
@@ -228,11 +228,11 @@ function installRuntime(payload) {
     let brands = Array.isArray(payload.sec_ch_ua_brands) ? payload.sec_ch_ua_brands : null;
     if (!brands || !brands.length) {
       const m = ua.match(/Chrome\/(\d+)/);
-      const major = m ? m[1] : "145";
+      const major = m ? m[1] : "146";
       brands = [
         { brand: "Chromium", version: major },
         { brand: "Google Chrome", version: major },
-        { brand: "Not_A Brand", version: "24" },
+        { brand: "Not(A:Brand", version: "24" },
       ];
     }
     const platform = String(payload.sec_ch_ua_platform || "Windows");
@@ -241,7 +241,7 @@ function installRuntime(payload) {
     const archStr = String(payload.sec_ch_ua_arch || "x86");
     const bitness = String(payload.sec_ch_ua_bitness || "64");
     const model = String(payload.sec_ch_ua_model || "");
-    const fullVersion = ((brands.find(b => b.brand === "Google Chrome") || {}).version || "145") + ".0.0.0";
+    const fullVersion = ((brands.find(b => b.brand === "Google Chrome") || {}).version || "146") + ".0.0.0";
     return {
       userAgent: ua,
       language: String(payload.language || "en-US"),
@@ -297,7 +297,11 @@ function installRuntime(payload) {
   globalThis.__sentinel_init_pending = [];
   globalThis.__sentinel_token_pending = [];
 
-  globalThis.setTimeout = (cb) => {
+  // Timers run synchronously, except watchdog timers (>= 60s, e.g. the SDK's
+  // session-observer VM timeout) which must not fire: the host enforces the
+  // real deadline.
+  globalThis.setTimeout = (cb, ms) => {
+    if (Number(ms) >= 60000) return 1;
     if (typeof cb === "function") cb();
     return 1;
   };
@@ -426,6 +430,21 @@ async function run(payload, sdkSource) {
     const dx = challenge && challenge.turnstile ? challenge.turnstile.dx : null;
     const tValue = dx ? await globalThis.SentinelSDK.__debug_n(challenge, dx) : null;
     return { final_p: finalP, t: tValue };
+  }
+
+  if (payload.action === "so_token") {
+    const flow = String(payload.flow || "").trim();
+    if (!flow) throw new Error("missing flow");
+    const challenge = payload.challenge || {};
+    const requestP = String(payload.request_p || "").trim();
+    if (!requestP) throw new Error("missing request_p");
+    // The collector/snapshot VM programs are XOR-keyed with the request_p that
+    // produced this challenge. Bind it, register the /sentinel/req response
+    // (carries `so`) as the SDK does after its own fetch, then run the VMs.
+    globalThis.SentinelSDK.__debug_bindProof(challenge, requestP);
+    globalThis.SentinelSDK.__debug_se(flow, challenge);
+    const soToken = await globalThis.SentinelSDK.sessionObserverToken(flow);
+    return { so_token: soToken };
   }
 
   throw new Error(`unsupported action: ${payload.action}`);

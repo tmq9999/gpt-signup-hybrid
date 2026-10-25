@@ -42,11 +42,8 @@ def _acquire_sem(n: int) -> asyncio.Semaphore:
 
 
 def _impersonate() -> str:
-    try:
-        from user_agent_profile import CURL_IMPERSONATE_PRIMARY
-        return CURL_IMPERSONATE_PRIMARY
-    except Exception:  # noqa: BLE001
-        return "chrome145"
+    from user_agent_profile import CURL_IMPERSONATE_PRIMARY
+    return CURL_IMPERSONATE_PRIMARY
 
 
 def _log(log, msg: str) -> None:

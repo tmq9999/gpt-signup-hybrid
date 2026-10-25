@@ -7,7 +7,7 @@ Flow:
     3. Nếu không → POST api.stripe.com/v1/payment_pages/{session_id}/init
        → stripe_hosted_url → replace host → return
 
-UA + TLS persona: import từ ``user_agent_profile`` (Windows Chrome 145) — đồng
+UA + TLS persona: import từ ``user_agent_profile`` (Windows Chrome, major theo CURL_IMPERSONATE_PRIMARY) — đồng
 bộ với reg + UPI flow để cùng device persona xuyên suốt 1 account.
 """
 from __future__ import annotations

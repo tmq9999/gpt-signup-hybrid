@@ -86,6 +86,7 @@ def _fetch_access_token(
         SEC_CH_UA,
         SEC_CH_UA_MOBILE,
         SEC_CH_UA_PLATFORM,
+        high_entropy_client_hints,
     )
     headers = {
         "User-Agent": request.user_agent,
@@ -95,6 +96,7 @@ def _fetch_access_token(
         "sec-ch-ua": SEC_CH_UA,
         "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
         "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **high_entropy_client_hints(),
     }
     try:
         response = _request_with_retry(

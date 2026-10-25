@@ -669,6 +669,7 @@ async def fetch_session_via_http(
         SEC_CH_UA_MOBILE,
         SEC_CH_UA_PLATFORM,
         WINDOWS_USER_AGENT,
+        high_entropy_client_hints,
     )
 
     if impersonate is None:
@@ -688,6 +689,7 @@ async def fetch_session_via_http(
         "sec-ch-ua": SEC_CH_UA,
         "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
         "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **high_entropy_client_hints(),
     }
 
     async with AsyncSession(impersonate=impersonate, proxies=proxies) as sess:
@@ -824,6 +826,7 @@ async def fetch_account_entitlement(
         SEC_CH_UA_MOBILE,
         SEC_CH_UA_PLATFORM,
         WINDOWS_USER_AGENT,
+        high_entropy_client_hints,
     )
 
     if not isinstance(access_token, str) or not access_token.strip():
@@ -844,6 +847,7 @@ async def fetch_account_entitlement(
         "sec-ch-ua": SEC_CH_UA,
         "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
         "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **high_entropy_client_hints(),
         "x-openai-target-path": target,
         "x-openai-target-route": target,
         "OAI-Language": "en-IN",
