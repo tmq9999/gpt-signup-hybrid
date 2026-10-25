@@ -263,7 +263,7 @@ class BrowserPasswordBeforeOtpTests(unittest.IsolatedAsyncioTestCase):
                 await browser_phase._register_with_password(
                     page, email="new@example.com", password="ValidPassword123!", log=lambda _m: None
                 )
-        self.assertEqual(page.clicks, browser_phase._REGISTER_CLICK_ATTEMPTS)
+        self.assertEqual(page.clicks, browser_phase._REGISTER_CLICK_ATTEMPTS * browser_phase._REGISTER_FORM_LOADS)
 
     async def test_register_http_error_blocks_otp_send(self) -> None:
         """Catches treating a rejected password registration as success."""

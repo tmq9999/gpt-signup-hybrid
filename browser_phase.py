@@ -30,6 +30,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
 
 from config import Settings, ensure_runtime_dirs, prepare_profile_dir
 from mail_providers import MailProvider, OutlookComboError
@@ -204,7 +206,10 @@ async def _navigate_authorize(ctx, authorize_url: str, *, log):
 # Proxy residential chậm có thể làm frontend mất >3s mới tự gọi email-otp/send; goto thủ công
 # lúc đó gây lần gọi thứ hai -> auth.openai.com/error invalid_state.
 _FRONTEND_OTP_WAIT_SECONDS = 12.0
+_FRONTEND_OTP_INFLIGHT_WAIT_SECONDS = 40.0
+_WATCHED_NET_HOSTS = frozenset({"auth.openai.com", "chatgpt.com", "sentinel.openai.com"})
 _REGISTER_CLICK_ATTEMPTS = 3
+_REGISTER_FORM_LOADS = 2
 _REGISTER_CLICK_WINDOW_SECONDS = 10.0
 _REGISTER_RESPONSE_TIMEOUT_SECONDS = 30.0
 
@@ -213,7 +218,7 @@ async def _register_timeout_detail(page) -> str:
     """Trạng thái trang khi POST /user/register không có phản hồi (chỉ metadata, không nội dung nhạy cảm)."""
     try:
         info = await page.evaluate(
-            """() => {
+            r"""() => {
                 const btn = document.querySelector('button[type="submit"]');
                 const alert = document.querySelector('[role="alert"], [class*="error" i]');
                 return {
@@ -221,6 +226,10 @@ async def _register_timeout_detail(page) -> str:
                     btnDisabled: btn ? btn.disabled : null,
                     alert: alert ? (alert.textContent || '').trim().slice(0, 120) : null,
                     cfFrame: !!document.querySelector('iframe[src*="challenges.cloudflare.com"]'),
+                    sentinelSdk: typeof window.SentinelSDK,
+                    title: document.title,
+                    buttons: [...document.querySelectorAll('button')].map(b => (b.textContent || '').trim().slice(0, 30)).slice(0, 6),
+                    body: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 200),
                 };
             }"""
         )
@@ -229,10 +238,10 @@ async def _register_timeout_detail(page) -> str:
     return json.dumps(info, ensure_ascii=False)
 
 
-async def _register_with_password(page, *, email: str, password: str, log) -> None:
-    """Submit password form and require server acceptance before OTP."""
+async def _open_password_form(page, *, password: str, log, force_load: bool):
+    """Mở form tạo mật khẩu (nếu chưa ở đó hoặc force_load), điền mật khẩu, trả nút submit."""
     password_url = "https://auth.openai.com/create-account/password"
-    if urlparse(page.url).path != "/create-account/password":
+    if force_load or urlparse(page.url).path != "/create-account/password":
         log("[browser] forcing password registration page before OTP")
         password_page = await page.goto(
             password_url,
@@ -256,10 +265,23 @@ async def _register_with_password(page, *, email: str, password: str, log) -> No
         raise BrowserPhaseError(
             f"password page has no visible password input. URL: {page.url}"
         )
+    await password_input.fill(password)
+    return page.locator('button[type="submit"], button:has-text("Continue")').first
 
-    submit_button = page.locator(
-        'button[type="submit"], button:has-text("Continue")'
-    ).first
+
+async def _register_with_password(page, *, email: str, password: str, log) -> None:
+    """Submit password form and require server acceptance before OTP."""
+    cleanups: list = []
+    try:
+        await _register_with_password_inner(
+            page, email=email, password=password, log=log, cleanups=cleanups
+        )
+    finally:
+        for cleanup in cleanups:
+            cleanup()
+
+
+async def _register_with_password_inner(page, *, email: str, password: str, log, cleanups: list) -> None:
 
     def is_register_response(response) -> bool:
         parsed = urlparse(response.url)
@@ -271,17 +293,18 @@ async def _register_with_password(page, *, email: str, password: str, log) -> No
             and parsed.path == "/api/accounts/user/register"
         )
 
-    await password_input.fill(password)
-    log(f"[browser] submitting password form (email={email})")
     net_trace: list[str] = []
     register_seen = False
+    otp_send_seen = False
     register_done: asyncio.Future = asyncio.get_running_loop().create_future()
 
     def on_request(request) -> None:
-        nonlocal register_seen
+        nonlocal register_seen, otp_send_seen
         parsed = urlparse(request.url)
         net_trace.append(f"req {parsed.netloc}{parsed.path}")
         del net_trace[:-12]
+        if parsed.netloc == "auth.openai.com" and parsed.path == "/api/accounts/email-otp/send":
+            otp_send_seen = True
         if (
             str(request.method).upper() == "POST"
             and parsed.netloc == "auth.openai.com"
@@ -299,21 +322,44 @@ async def _register_with_password(page, *, email: str, password: str, log) -> No
             register_done.set_result(response)
 
     page.on("request", on_request)
+    cleanups.append(lambda: page.remove_listener("request", on_request))
     page.on("requestfailed", on_failed)
     page.on("response", on_response)
     try:
-        # Trang proxy chậm: form chưa hydrate thì click không gửi request nào. Chưa thấy request
-        # thì click lại (an toàn, chưa gì được gửi); đã gửi rồi thì chỉ chờ, không gửi lần hai.
-        for click_no in range(1, _REGISTER_CLICK_ATTEMPTS + 1):
-            await submit_button.click(timeout=5_000)
-            window_end = time.monotonic() + _REGISTER_CLICK_WINDOW_SECONDS
-            while time.monotonic() < window_end and not register_done.done():
-                if register_seen:
+        # Trang proxy chậm: form chưa hydrate / script Sentinel chưa nạp thì click không phát sinh
+        # request nào. Chưa thấy request thì click lại, rồi nạp lại form (an toàn: chưa gì được gửi).
+        # Đã gửi request thì chỉ chờ phản hồi, không gửi lần hai.
+        for load_no in range(1, _REGISTER_FORM_LOADS + 1):
+            submit_button = await _open_password_form(
+                page, password=password, log=log, force_load=load_no > 1
+            )
+            log(f"[browser] submitting password form (email={email})")
+            left_form = False
+            for click_no in range(1, _REGISTER_CLICK_ATTEMPTS + 1):
+                if click_no > 1 and urlparse(page.url).path != "/create-account/password":
+                    log(f"[browser] register: trang đã rời form mật khẩu ({urlparse(page.url).path}), không click lại")
+                    left_form = True
                     break
-                await asyncio.sleep(0.2)
-            if register_done.done() or register_seen:
+                try:
+                    await submit_button.click(timeout=5_000)
+                except PlaywrightTimeoutError:
+                    if click_no == 1:
+                        raise
+                    log("[browser] register: nút Continue biến mất sau click trước, không click lại")
+                    left_form = True
+                    break
+                window_end = time.monotonic() + _REGISTER_CLICK_WINDOW_SECONDS
+                while time.monotonic() < window_end and not register_done.done():
+                    if register_seen:
+                        break
+                    await asyncio.sleep(0.2)
+                if register_done.done() or register_seen:
+                    break
+                log(f"[browser] register: click #{click_no} chưa phát sinh request")
+            if register_done.done() or register_seen or left_form:
                 break
-            log(f"[browser] register: click #{click_no} chưa phát sinh request, thử lại")
+            if load_no < _REGISTER_FORM_LOADS:
+                log("[browser] register: form không gửi request sau mọi lần click, nạp lại trang mật khẩu")
         try:
             register_response = await asyncio.wait_for(
                 asyncio.shield(register_done), timeout=_REGISTER_RESPONSE_TIMEOUT_SECONDS
@@ -325,7 +371,6 @@ async def _register_with_password(page, *, email: str, password: str, log) -> No
                 f"net={net_trace[-8:]})"
             ) from exc
     finally:
-        page.remove_listener("request", on_request)
         page.remove_listener("requestfailed", on_failed)
         page.remove_listener("response", on_response)
     register_status = register_response.status
@@ -364,6 +409,21 @@ async def _register_with_password(page, *, email: str, password: str, log) -> No
             log("[browser] register OK → frontend opened OTP page")
             return
         await asyncio.sleep(0.1)
+
+    if otp_send_seen:
+        # Frontend đã tự gửi email-otp/send nhưng chưa xong (proxy chậm). Gửi lần hai sẽ bị
+        # invalid_state vì state đã bị lần đầu dùng -> chỉ chờ thêm.
+        log("[browser] frontend đã gửi email-otp/send, chờ thêm (không gửi lần hai)")
+        inflight_deadline = time.monotonic() + _FRONTEND_OTP_INFLIGHT_WAIT_SECONDS
+        while time.monotonic() < inflight_deadline:
+            if urlparse(page.url).path in ("/email-verification", "/email-otp"):
+                log("[browser] register OK → frontend opened OTP page (chậm)")
+                return
+            await asyncio.sleep(0.2)
+        raise BrowserPhaseError(
+            f"frontend đã gửi email-otp/send nhưng chưa tới trang OTP sau "
+            f"{_FRONTEND_OTP_WAIT_SECONDS + _FRONTEND_OTP_INFLIGHT_WAIT_SECONDS:.0f}s. URL: {page.url}"
+        )
 
     send_response = await page.goto(
         continue_url,
@@ -1693,7 +1753,22 @@ async def _drive_signup_in_context(
         if "chatgpt.com/api/auth/callback/openai" in url and "code=" in url:
             callback_holder.setdefault("url", url)
 
+    failed_logged = 0
+
+    def _log_failed(req) -> None:
+        # Lỗi mạng (proxy rớt, tunnel fail, reset) là nguyên nhân hay gặp nhưng bị ẩn sau
+        # chrome-error://; chỉ log host+path+mã lỗi, tối đa 25 dòng/job.
+        nonlocal failed_logged
+        parsed = urlparse(req.url)
+        if failed_logged >= 25 or parsed.netloc not in _WATCHED_NET_HOSTS:
+            return
+        if "/cdn-cgi/" in parsed.path:
+            return
+        failed_logged += 1
+        log(f"[net] request failed {req.method} {parsed.netloc}{parsed.path}: {req.failure}")
+
     ctx.on("request", _capture_callback)
+    ctx.on("requestfailed", _log_failed)
     try:
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
         await page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
@@ -1730,10 +1805,11 @@ async def _drive_signup_in_context(
         await enroll_2fa_inline(page)
         return callback_url, otp_seconds, state or "", cookies
     finally:
-        try:
-            ctx.remove_listener("request", _capture_callback)
-        except Exception:
-            pass
+        for event, handler in (("request", _capture_callback), ("requestfailed", _log_failed)):
+            try:
+                ctx.remove_listener(event, handler)
+            except Exception:
+                pass
 
 
 # ─────────────────────────────────────────────────────────────────────
