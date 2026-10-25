@@ -1734,26 +1734,31 @@ async def _extract_state_from_url(page, *, log) -> str | None:
 
 
 _PROXY_AUTH_RETRY_ATTEMPTS = 3
+# Lỗi mạng thoáng qua ở lần mở chatgpt.com đầu tiên. Bước này chưa gửi gì lên OpenAI nên
+# điều hướng lại là an toàn; các bước sau (register, OTP) không dùng danh sách này.
+_FIRST_PAGE_RETRY_MARKERS = (
+    "ERR_INVALID_AUTH_CREDENTIALS",  # Mimic + HTTP proxy có auth: lỗi khởi động lần đầu
+    "ERR_CONNECTION_CLOSED",
+    "ERR_CONNECTION_RESET",
+    "ERR_EMPTY_RESPONSE",
+)
 
 
 async def _goto_first_page(page, url: str, *, log) -> None:
-    """Điều hướng đầu tiên sau khi mở trình duyệt.
-
-    Mimic qua HTTP proxy có auth: lần mở đầu tiên đôi khi trả ERR_INVALID_AUTH_CREDENTIALS
-    (lỗi khởi động của trình duyệt), điều hướng lại là hết. Chỉ thử lại đúng lỗi này.
-    """
+    """Điều hướng đầu tiên sau khi mở trình duyệt, thử lại lỗi mạng thoáng qua."""
     for attempt in range(1, _PROXY_AUTH_RETRY_ATTEMPTS + 1):
         try:
             await page.goto(url, wait_until="domcontentloaded")
             return
         except Exception as exc:
-            if "ERR_INVALID_AUTH_CREDENTIALS" not in str(exc) or attempt == _PROXY_AUTH_RETRY_ATTEMPTS:
+            marker = next((m for m in _FIRST_PAGE_RETRY_MARKERS if m in str(exc)), None)
+            if marker is None or attempt == _PROXY_AUTH_RETRY_ATTEMPTS:
                 raise
             log(
-                f"[browser] lần mở đầu bị ERR_INVALID_AUTH_CREDENTIALS (proxy auth chưa sẵn sàng), "
-                f"điều hướng lại {attempt}/{_PROXY_AUTH_RETRY_ATTEMPTS - 1}"
+                f"[browser] lần mở đầu bị {marker}, điều hướng lại "
+                f"{attempt}/{_PROXY_AUTH_RETRY_ATTEMPTS - 1}"
             )
-            await asyncio.sleep(1.0)
+            await asyncio.sleep(2.0)
 
 
 async def _drive_signup_in_context(

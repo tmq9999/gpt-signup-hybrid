@@ -713,15 +713,25 @@ def _build_mfa_result(
 
 # ── Browser transport (page.evaluate fetch, same-origin chatgpt.com) ──
 
+# fetch() trong page không có timeout mặc định: proxy treo kết nối thì evaluate chờ mãi tới khi
+# watchdog job giết (mất cả account đã tạo). AbortController cắt ở JS, wait_for chặn phía Python.
+_PAGE_FETCH_TIMEOUT_SECONDS = 30.0
+
 _PAGE_FETCH_JS = """
-async ({method, path, body, token}) => {
+async ({method, path, body, token, timeoutMs}) => {
   const headers = {'Content-Type': 'application/json'};
   if (token) headers['Authorization'] = 'Bearer ' + token;
-  const opt = {method: method, headers: headers, credentials: 'include'};
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const opt = {method: method, headers: headers, credentials: 'include', signal: ctrl.signal};
   if (body !== null && body !== undefined) opt.body = JSON.stringify(body);
-  const resp = await fetch(path, opt);
-  const text = await resp.text();
-  return {status: resp.status, text: text};
+  try {
+    const resp = await fetch(path, opt);
+    const text = await resp.text();
+    return {status: resp.status, text: text};
+  } finally {
+    clearTimeout(timer);
+  }
 }
 """
 
@@ -729,10 +739,16 @@ async ({method, path, body, token}) => {
 async def _page_request(
     page, *, method: str, path: str, body: dict | None, token: str | None,
 ) -> tuple[int, str]:
-    """Gọi fetch() trong page context → (status, text)."""
-    res = await page.evaluate(
-        _PAGE_FETCH_JS,
-        {"method": method, "path": path, "body": body, "token": token},
+    """Gọi fetch() trong page context → (status, text). Quá hạn → asyncio.TimeoutError / lỗi abort."""
+    res = await asyncio.wait_for(
+        page.evaluate(
+            _PAGE_FETCH_JS,
+            {
+                "method": method, "path": path, "body": body, "token": token,
+                "timeoutMs": int(_PAGE_FETCH_TIMEOUT_SECONDS * 1000),
+            },
+        ),
+        timeout=_PAGE_FETCH_TIMEOUT_SECONDS + 5.0,
     )
     return int(res["status"]), str(res.get("text") or "")
 
@@ -774,6 +790,7 @@ async def enable_2fa_in_page(
             session_id khi enroll OK nhưng activate fail (caller persist + retry
             activate-only, không enroll lại).
     """
+    log("[mfa-inline] start: lấy accessToken trong page")
     access_token = await _page_access_token(page, log=log)
     if not access_token:
         raise MfaError("enroll-in-page: không lấy được accessToken từ page")

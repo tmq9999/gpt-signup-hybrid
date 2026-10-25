@@ -53,9 +53,14 @@ class GotoFirstPageTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(outcome, AUTH_ERR)
         self.assertEqual(page.calls, browser_phase._PROXY_AUTH_RETRY_ATTEMPTS)
 
+    async def test_connection_closed_is_retried(self) -> None:
+        page, _, outcome = await self.run_goto([AUTH_ERR, "Page.goto: net::ERR_CONNECTION_CLOSED at x"])
+        self.assertIsNone(outcome)
+        self.assertEqual(page.calls, 3)
+
     async def test_other_errors_are_not_retried(self) -> None:
-        page, _, outcome = await self.run_goto(["Page.goto: net::ERR_CONNECTION_RESET"])
-        self.assertEqual(outcome, "Page.goto: net::ERR_CONNECTION_RESET")
+        page, _, outcome = await self.run_goto(["Page.goto: net::ERR_NAME_NOT_RESOLVED"])
+        self.assertEqual(outcome, "Page.goto: net::ERR_NAME_NOT_RESOLVED")
         self.assertEqual(page.calls, 1)
 
 
