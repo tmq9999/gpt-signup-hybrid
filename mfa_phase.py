@@ -716,6 +716,8 @@ def _build_mfa_result(
 # fetch() trong page không có timeout mặc định: proxy treo kết nối thì evaluate chờ mãi tới khi
 # watchdog job giết (mất cả account đã tạo). AbortController cắt ở JS, wait_for chặn phía Python.
 _PAGE_FETCH_TIMEOUT_SECONDS = 30.0
+_PAGE_ACTIVATE_ATTEMPTS = 3
+_PAGE_ACTIVATE_BACKOFF = (8.0, 15.0)
 _PAGE_TOKEN_ATTEMPTS = 2
 
 _PAGE_FETCH_JS = """
@@ -877,31 +879,48 @@ async def enable_2fa_in_page(
         )
 
     # ── activate ──
-    try:
-        status, text = await _page_request(
-            page, method="POST",
-            path="/backend-api/accounts/mfa/user/activate_enrollment",
-            body=_activate_body(session_id, first_code),
-            token=access_token,
-        )
-    except Exception as exc:
-        raise MfaError(
-            f"activate-in-page transport lỗi: {exc}",
-            partial_state={"secret": secret, "factor_id": factor_id, "session_id": session_id},
-        )
+    # Cloudflare đôi khi chặn POST activate (HTTP 403 trang HTML) dù enroll vừa qua.
+    # Thử lại với accessToken mới + mã TOTP mới; activate lặp lại an toàn nhờ nhánh idempotent.
+    partial = {"secret": secret, "factor_id": factor_id, "session_id": session_id}
+    last_err = ""
+    for attempt in range(1, _PAGE_ACTIVATE_ATTEMPTS + 1):
+        if attempt > 1:
+            delay = _PAGE_ACTIVATE_BACKOFF[min(attempt - 2, len(_PAGE_ACTIVATE_BACKOFF) - 1)]
+            log(f"[mfa-inline] activate thử lại {attempt}/{_PAGE_ACTIVATE_ATTEMPTS} sau {delay:.0f}s")
+            await asyncio.sleep(delay)
+            fresh_token = await _page_access_token(page, log=log)
+            if fresh_token:
+                access_token = fresh_token
+            first_code = generate_code(secret)
+        try:
+            status, text = await _page_request(
+                page, method="POST",
+                path="/backend-api/accounts/mfa/user/activate_enrollment",
+                body=_activate_body(session_id, first_code),
+                token=access_token,
+            )
+        except Exception as exc:
+            last_err = f"transport lỗi: {type(exc).__name__}: {exc}"
+            log(f"[mfa-inline] activate {attempt}/{_PAGE_ACTIVATE_ATTEMPTS} {last_err}")
+            continue
 
-    if status == 200 or _is_activate_idempotent_response(status, text):
-        log(f"[mfa-inline] activate OK (HTTP {status})")
-        return _build_mfa_result(
-            secret=secret, factor_id=factor_id, session_id=session_id,
-            first_code=first_code, activated=True, mfa_info={},
-        )
+        if status == 200 or _is_activate_idempotent_response(status, text):
+            log(f"[mfa-inline] activate OK (HTTP {status})")
+            return _build_mfa_result(
+                secret=secret, factor_id=factor_id, session_id=session_id,
+                first_code=first_code, activated=True, mfa_info={},
+            )
+        last_err = f"HTTP {status}: {text[:300]}"
+        if not _is_cf_block(status, text):
+            break
+        log(f"[mfa-inline] activate {attempt}/{_PAGE_ACTIVATE_ATTEMPTS} bị Cloudflare chặn (HTTP {status})")
 
-    raise MfaError(
-        f"activate-in-page failed HTTP {status}: {text[:300]}",
-        partial_state={"secret": secret, "factor_id": factor_id, "session_id": session_id},
-    )
+    raise MfaError(f"activate-in-page failed {last_err}", partial_state=partial)
 
+
+def _is_cf_block(status: int, text: str) -> bool:
+    """403/429/503 kèm trang HTML = Cloudflare chặn (tạm thời), khác lỗi nghiệp vụ JSON."""
+    return status in (403, 429, 503) and text.lstrip()[:1] == "<"
 
 # ── Sync curl transport (tái dùng session pure_request còn sống) ──
 
