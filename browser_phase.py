@@ -1764,6 +1764,12 @@ async def _drive_signup_in_context(
             return
         if "/cdn-cgi/" in parsed.path:
             return
+        # ERR_ABORTED của telemetry (unauth-mweb, ces, rum, connectivity-probe) là bình thường khi
+        # trang điều hướng; chỉ giữ ERR_ABORTED của API đăng ký và Sentinel.
+        if "ERR_ABORTED" in str(req.failure) and not (
+            parsed.path.startswith("/api/accounts/") or "sentinel" in parsed.path
+        ):
+            return
         failed_logged += 1
         log(f"[net] request failed {req.method} {parsed.netloc}{parsed.path}: {req.failure}")
 
