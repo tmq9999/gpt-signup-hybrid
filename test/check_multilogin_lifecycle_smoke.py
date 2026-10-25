@@ -82,19 +82,19 @@ CONFIG = mi.MultiloginConfig(
 )
 
 
-def open_ctx(logs: list[str], headless: bool = False):
+def open_ctx(logs: list[str]):
     return mi.open_multilogin_signup_context(
-        config=CONFIG, proxy=PROXY, headless=headless, viewport=(1280, 800), log=logs.append
+        config=CONFIG, proxy=PROXY, viewport=(1280, 800), log=logs.append
     )
 
 
 async def case_success() -> None:
     logs: list[str] = []
-    async with open_ctx(logs, headless=True) as (ctx, pid):
+    async with open_ctx(logs) as (ctx, pid):
         assert (ctx, pid) == ("ctx", "prof-1")
     launcher = FakeClient.last.launcher
     assert launcher.stop_calls == ["prof-1"] and launcher.quick_calls == 1
-    assert any("headless" in line for line in logs)
+    assert any("headless=True" in line for line in logs)
     joined = "\n".join(logs)
     assert TOKEN not in joined and "proxypass" not in joined and "proxyuser" not in joined
 

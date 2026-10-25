@@ -455,7 +455,7 @@ async def _start_quick_profile(
         browser_type="mimic",
         os_type="windows",
         automation="playwright",
-        is_headless=False,
+        is_headless=True,
         parameters=build_profile_parameters(proxy),
     )
     try:
@@ -544,20 +544,18 @@ async def open_multilogin_signup_context(
     *,
     config: MultiloginConfig,
     proxy: str | None,
-    headless: bool,
     viewport: tuple[int, int],
     log: Callable[[str], None],
 ) -> AsyncIterator[tuple[BrowserContext, str]]:
     """Mở Quick Profile, kết nối Playwright qua CDP, yield (context, profile_id).
 
     viewport do fingerprint Mimic quyết định nên không được áp dụng ở đây.
-    Luôn chạy headed: headless=True chỉ ghi cảnh báo.
+    Quick Profile luôn chạy ẩn (is_headless=True), không phụ thuộc request.headless.
     """
-    if headless:
-        log(f"{_LOG_PREFIX} Warning: headless không được hỗ trợ, mở browser có giao diện.")
     client = _build_client(config)
     state = _LaunchState()
     try:
+        log(f"{_LOG_PREFIX} quick profile headless=True")
         resolved = await resolve_proxy(client, config, proxy)
         _log_proxy_mode(config, resolved, log)
         connection = await _start_quick_profile(client, resolved)

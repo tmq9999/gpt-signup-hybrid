@@ -12,7 +12,7 @@ from multilogin_integration import build_profile_parameters, parse_custom_proxy 
 
 proxy = parse_custom_proxy("http://USER-NAME:PASS-WORD@host.example:5959")
 req = QuickProfileV3Request(
-    browser_type="mimic", os_type="windows", automation="playwright", is_headless=False,
+    browser_type="mimic", os_type="windows", automation="playwright", is_headless=True,
     parameters=build_profile_parameters(proxy),
 )
 wire = req.to_wire()

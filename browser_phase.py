@@ -1841,7 +1841,6 @@ async def run_browser_phase(
             async with open_multilogin_signup_context(
                 config=multilogin_config,
                 proxy=request.proxy,
-                headless=request.headless,
                 viewport=(w, h),
                 log=log,
             ) as (ctx, profile_id):

@@ -205,9 +205,9 @@ class Base(unittest.TestCase):
         mi.AsyncMultiloginClient, mi.async_playwright, mi._CDP_CONNECT_BACKOFF = self._orig
         logging.getLogger().removeHandler(self.handler)
 
-    def open_ctx(self, logs, *, config=None, proxy=PROXY_URL, headless=False):
+    def open_ctx(self, logs, *, config=None, proxy=PROXY_URL):
         return mi.open_multilogin_signup_context(
-            config=config or make_config(), proxy=proxy, headless=headless,
+            config=config or make_config(), proxy=proxy,
             viewport=(1280, 800), log=logs.append,
         )
 
@@ -379,15 +379,19 @@ class LifecycleTest(Base):
         self.assertEqual(FakeClient.last.launcher.stop_calls, ["prof-1"])
         self.assertEqual(len(FakeClient.last.launcher.quick_calls), 1)
 
-    def test_headless_warns_but_not_headless(self) -> None:
-        logs: list[str] = []
+    def test_quick_profile_always_headless(self) -> None:
+        FakeClient.generate_urls = ['socks5://gu:gp@gen.host:1080']
+        for mode in mi.ProxyMode:
+            with self.subTest(mode=mode):
+                logs: list[str] = []
 
-        async def run():
-            async with self.open_ctx(logs, headless=True):
-                pass
-        asyncio.run(run())
-        self.assertTrue(any("headless" in line and "Warning" in line for line in logs))
-        self.assertIs(FakeClient.last.launcher.quick_calls[0].is_headless, False)
+                async def run():
+                    async with self.open_ctx(logs, config=make_config(mode, isp_id='isp-1')):
+                        pass
+                asyncio.run(run())
+                self.assertIs(FakeClient.last.launcher.quick_calls[0].is_headless, True)
+                self.assertTrue(any('quick profile headless=True' in line for line in logs))
+                self.assertFalse(any('Warning: headless' in line for line in logs))
 
     def test_token_missing_before_any_client(self) -> None:
         async def run():
@@ -550,7 +554,7 @@ class SecretHygieneTest(Base):
         FakePlaywright.connect_error = RuntimeError("refused")
 
         async def fail_cdp():
-            async with self.open_ctx(logs, headless=True):
+            async with self.open_ctx(logs):
                 pass
         self.code_of(fail_cdp())
         FakePlaywright.connect_error = None

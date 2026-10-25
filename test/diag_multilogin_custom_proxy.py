@@ -53,7 +53,7 @@ async def main() -> int:
     config = dataclasses.replace(base, proxy_mode=ProxyMode.CUSTOM)
     try:
         async with open_multilogin_signup_context(
-            config=config, proxy=raw, headless=False, viewport=(1280, 800), log=lambda m: print("  " + m),
+            config=config, proxy=raw, viewport=(1280, 800), log=lambda m: print("  " + m),
         ) as (ctx, pid):
             page = ctx.pages[0] if ctx.pages else await ctx.new_page()
             try:

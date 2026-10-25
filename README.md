@@ -312,7 +312,7 @@ Token được lưu trong Settings Store (SQLite, key `multilogin.token`), khôn
 
 Proxy tự dùng với Multilogin nên có dạng `socks5://user:pass@host:port` khi nhà cung cấp hỗ trợ, vì HTTP proxy có xác thực có thể bị trình duyệt Multilogin từ chối với `ERR_INVALID_AUTH_CREDENTIALS`.
 
-**Vòng đời:** mỗi job mở một Quick Profile tạm thời (không tạo/xóa profile) và luôn stop khi job kết thúc, lỗi hoặc bị hủy. Chế độ headless bị bỏ qua vì ChatGPT chặn.
+**Vòng đời:** mỗi job mở một Quick Profile tạm thời (không tạo/xóa profile) và luôn stop khi job kết thúc, lỗi hoặc bị hủy. Quick Profile luôn chạy ẩn (`is_headless=True`), không phụ thuộc cấu hình headless của job.
 
 **Lỗi preflight** (kiểm tra trước khi queue job và trước khi Gmail94 mua mail):
 
