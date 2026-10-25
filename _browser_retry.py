@@ -68,6 +68,16 @@ NETWORK_ERROR_MARKERS: tuple[str, ...] = (
 )
 
 
+NAVIGATION_ABORT_MARKERS: tuple[str, ...] = (
+    # Firefox/Camoufox may cancel the authorize navigation while its auth
+    # redirect replaces the document/frame. Chromium reports the equivalent
+    # condition as net::ERR_ABORTED.
+    "NS_BINDING_ABORTED",
+    "net::ERR_ABORTED",
+    "maybe frame was detached",
+)
+
+
 def is_driver_dead_error(exc: BaseException | None) -> bool:
     """Return True nếu exc là lỗi driver/browser pipe chết (transient)."""
     if exc is None:
@@ -82,6 +92,17 @@ def is_network_error(exc: BaseException | None) -> bool:
         return False
     msg = str(exc)
     return any(marker in msg for marker in NETWORK_ERROR_MARKERS)
+
+
+def is_navigation_abort_error(exc: BaseException | None) -> bool:
+    """Return True for transient Page.goto aborts during auth redirects."""
+    if exc is None:
+        return False
+    msg = str(exc)
+    if "Page.goto" not in msg:
+        return False
+    normalized = msg.casefold()
+    return any(marker.casefold() in normalized for marker in NAVIGATION_ABORT_MARKERS)
 
 
 def is_navigation_timeout(exc: BaseException | None) -> bool:
