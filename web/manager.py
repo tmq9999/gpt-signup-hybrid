@@ -29,6 +29,7 @@ from signup import (
 from _browser_retry import NETWORK_ERROR_MARKERS
 from .mail_modes import MailModeParseError, ParsedLine, get_spec
 from .proxy_health import _acquire_kwargs, _load_proxy_knobs, acquire_live_proxy
+from .proxy_format import has_template
 from .proxy_pool import get_proxy_pool
 
 if TYPE_CHECKING:
@@ -130,6 +131,10 @@ _DEFAULT_PROXY = _env("HYBRID_OUTLOOK_PROXY", "") or None
 # tracked qua outlook_combos table. Cả "outlook" (cascade Microsoft+DongVanFB) và
 # "dongvanfb" (direct DongVanFB) đều cần mark_success/mark_failure.
 _OUTLOOK_COMBO_MODES = frozenset({"outlook", "dongvanfb"})
+
+
+class ProxyUnavailableError(RuntimeError):
+    """Pool proxy có cấu hình nhưng không còn proxy dùng được; job không được chạy direct."""
 
 
 def _mask_proxy(proxy: str | None) -> str:
@@ -651,9 +656,16 @@ class JobManager:
         return url
 
     def _note_proxy_failure(self, job: "Job", exc_or_msg) -> None:
-        """Mark proxy line chết nếu lỗi network → key = raw line (_active_proxy_line, F-J)."""
+        """Mark proxy line chết nếu lỗi network → key = raw line (_active_proxy_line, F-J).
+
+        Line có template ``{SID}`` KHÔNG bị loại: mỗi job tạo SID mới = IP mới nên một lỗi mạng
+        không nói gì về cả line (loại nó làm pool 1 dòng chết hẳn và các job sau chạy direct).
+        """
         line = getattr(job, "_active_proxy_line", None)
         if line and _is_proxy_network_error(exc_or_msg):
+            if has_template(line):
+                self._job_log(job, f"[proxy] {_mask_proxy(line)} lỗi network — template SID, giữ trong pool")
+                return
             if get_proxy_pool().mark_dead(line):
                 self._job_log(
                     job, f"[proxy] {_mask_proxy(line)} lỗi network — loại khỏi pool"
@@ -733,6 +745,18 @@ class JobManager:
         url, line = await _resolve_job_proxy(
             log, knobs=getattr(job, "_proxy_knobs", None)
         )
+        if url is None:
+            pool = get_proxy_pool()
+            if pool.size:
+                # Có cấu hình proxy mà không còn proxy dùng được: dừng job thay vì lặng lẽ chạy direct
+                # (lộ IP thật, và OpenAI/Cloudflare chặn khác hẳn).
+                raise ProxyUnavailableError(
+                    f"Proxy pool có {pool.size} dòng nhưng không lấy được proxy dùng được "
+                    f"({len(pool.live_entries())} live). Kiểm tra proxy hoặc reset trạng thái chết "
+                    f"trong Settings > Proxy; tắt `use proxy` nếu muốn chạy direct."
+                )
+            if log:
+                log("[proxy] pool rỗng — chạy direct (no proxy)")
         job._active_proxy = url  # type: ignore[attr-defined]
         job._active_proxy_line = line  # type: ignore[attr-defined]
         return url, line

@@ -24,6 +24,7 @@ import json
 import re
 import shutil
 import time
+import traceback
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -2107,7 +2108,12 @@ async def run_browser_phase(
                     health = _browser_health(ctx, page)
             except Exception as health_exc:
                 health = f"health-snapshot-failed: {type(health_exc).__name__}: {health_exc}"
-            log(f"[browser] Multilogin runner exception: {type(exc).__name__}: {exc} ({health})")
+            where = ""
+            if isinstance(exc, asyncio.CancelledError) and exc.__traceback__ is not None:
+                # CancelledError không có message: ghi chỗ nó nổ ra để biết ai hủy task.
+                frames = traceback.extract_tb(exc.__traceback__)
+                where = " @ " + " > ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-3:])
+            log(f"[browser] Multilogin runner exception: {type(exc).__name__}: {exc} ({health}){where}")
             if isinstance(exc, MultiloginIntegrationError):
                 raise BrowserPhaseError(f"Multilogin [{exc.code}]: {exc}") from exc
             raise
