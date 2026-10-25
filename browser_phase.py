@@ -1160,12 +1160,83 @@ async def _log_about_you_dom(page, *, log) -> None:
                     text: (el.textContent || '').trim().substring(0, 40),
                     type: el.type || '', disabled: el.disabled,
                 }));
-                return {inputs, buttons};
+                return {inputs, buttons, html: form.outerHTML.substring(0, 3500)};
             }
         """)
-        log(f"[browser] /about-you DOM snapshot: {json.dumps(snapshot, ensure_ascii=False)[:500]}")
+        log(f"[browser] /about-you DOM snapshot: {json.dumps(snapshot, ensure_ascii=False)[:4500]}")
     except Exception as exc:
         log(f"[browser] /about-you DOM snapshot failed: {exc}")
+
+
+# Biến thể /about-you hiển thị ô ngày sinh định dạng MM/DD/YYYY (A/B test, thay cho ô tuổi):
+#   - "segments": react-aria DateField, các [data-type=month|day|year] role=spinbutton
+#   - "text"    : input text có placeholder MM/DD/YYYY hoặc name/aria-label chứa "birth"
+_BIRTHDAY_PROBE_JS = r"""
+() => {
+    const month = document.querySelector('[data-type="month"]');
+    if (month) return {kind: 'segments'};
+    const cand = [...document.querySelectorAll('input')].find(el => {
+        if (el.type === 'hidden' || el.type === 'date' || el.type === 'checkbox') return false;
+        const ph = (el.placeholder || '').toLowerCase();
+        const id = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
+        return /mm\s*\/\s*dd/.test(ph) || /birth/.test(id);
+    });
+    if (!cand) return null;
+    cand.setAttribute('data-bd-probe', '1');
+    return {kind: 'text', placeholder: cand.placeholder || ''};
+}
+"""
+
+_BIRTHDAY_SEGMENTS_READ_JS = r"""
+() => {
+    const out = {};
+    for (const t of ['month', 'day', 'year']) {
+        const el = document.querySelector(`[data-type="${t}"]`);
+        out[t] = el ? (el.getAttribute('aria-valuenow') || (el.textContent || '').trim()) : null;
+    }
+    return out;
+}
+"""
+
+
+async def _fill_birthday_mmddyyyy(page, birthdate: str, *, log) -> bool:
+    """Điền ô ngày sinh MM/DD/YYYY nếu form có; trả False nếu không phải biến thể này.
+
+    Fail-fast: đã nhận diện ô ngày sinh mà giá trị đọc lại không khớp -> BrowserPhaseError.
+    """
+    probe = await page.evaluate(_BIRTHDAY_PROBE_JS)
+    if not probe:
+        return False
+    year, month, day = birthdate.split("-")
+    digits = f"{month}{day}{year}"
+    if probe["kind"] == "segments":
+        seg = page.locator('[data-type="month"]').first
+        await seg.click(force=True, timeout=3000)
+        await page.keyboard.type(digits, delay=90)
+        await asyncio.sleep(0.3)
+        got = await page.evaluate(_BIRTHDAY_SEGMENTS_READ_JS)
+        try:
+            ok = (int(got["month"]), int(got["day"]), int(got["year"])) == (int(month), int(day), int(year))
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            raise BrowserPhaseError(f"birthday segments không khớp sau khi gõ: {got} != {month}/{day}/{year}")
+        log(f"[browser] filled birthday segments={month}/{day}/{year}")
+        return True
+
+    field = page.locator('input[data-bd-probe="1"]').first
+    formatted = f"{month}/{day}/{year}"
+    for attempt_text in (formatted, digits):  # slash trước: input thường cần, input có mask tự bỏ qua
+        await field.click(force=True, timeout=3000)
+        await page.keyboard.press("Control+A")
+        await page.keyboard.press("Delete")
+        await page.keyboard.type(attempt_text, delay=90)
+        await asyncio.sleep(0.3)
+        value = await field.input_value()
+        if re.sub(r"\D", "", value) == digits:
+            log(f"[browser] filled birthday text={value!r} (typed {attempt_text!r})")
+            return True
+    raise BrowserPhaseError(f"birthday input không nhận giá trị {formatted} (đọc lại: {value!r})")
 
 
 async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: float, log) -> str:
@@ -1241,6 +1312,9 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
         except ValueError as exc:
             raise BrowserPhaseError(f"birthdate format sai: {birthdate}") from exc
 
+        # Ô ngày sinh MM/DD/YYYY (biến thể mới) -> điền đủ; không có thì rơi xuống date/age như cũ
+        birthday_done = await _fill_birthday_mmddyyyy(page, birthdate, log=log)
+
         # Try date input first, fallback to age number input
         date_input = None
         try:
@@ -1248,7 +1322,9 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
         except Exception:
             pass
 
-        if date_input:
+        if birthday_done:
+            pass
+        elif date_input:
             await page.fill('input[type="date"]', birthdate)
             log(f"[browser] filled birthday={birthdate}")
         else:
