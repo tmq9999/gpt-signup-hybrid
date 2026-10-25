@@ -41,25 +41,6 @@ class _FakeResponse:
         return self._body
 
 
-class _ExpectedResponse:
-    def __init__(self, response: _FakeResponse) -> None:
-        self.response = response
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, exc_type, exc, traceback):
-        del exc_type, exc, traceback
-        return False
-
-    @property
-    def value(self):
-        async def resolve():
-            return self.response
-
-        return resolve()
-
-
 class _FakeLocator:
     def __init__(self, page: "_PasswordFormPage", selector: str) -> None:
         self.page = page
@@ -78,6 +59,7 @@ class _FakeLocator:
 
     async def click(self, **_kwargs) -> None:
         self.page.events.append(("click", self.selector))
+        self.page.on_click()
 
 
 class _NavigationResponse:
@@ -93,6 +75,7 @@ class _PasswordFormPage:
         register_status: int = 200,
         register_body=None,
         otp_send_status: int = 200,
+        silent_clicks: int = 0,
     ) -> None:
         self.url = "https://auth.openai.com/email-verification"
         self.events: list[tuple] = []
@@ -102,15 +85,28 @@ class _PasswordFormPage:
             body=register_body,
         )
         self.otp_send_status = otp_send_status
+        self.silent_clicks = silent_clicks
+        self.clicks = 0
+        self.listeners: dict[str, list] = {}
+
+    def on(self, event: str, handler) -> None:
+        self.listeners.setdefault(event, []).append(handler)
+
+    def remove_listener(self, event: str, handler) -> None:
+        self.listeners[event].remove(handler)
+
+    def on_click(self) -> None:
+        self.clicks += 1
+        if self.clicks <= self.silent_clicks:
+            return  # form chưa hydrate: click không phát sinh request
+        request = SimpleNamespace(url=self.register_response.url, method="POST")
+        for handler in list(self.listeners.get("request", [])):
+            handler(request)
+        for handler in list(self.listeners.get("response", [])):
+            handler(self.register_response)
 
     def locator(self, selector: str) -> _FakeLocator:
         return _FakeLocator(self, selector)
-
-    def expect_response(self, predicate, *, timeout: int):
-        del timeout
-        if not predicate(self.register_response):
-            raise AssertionError("register response predicate did not match")
-        return _ExpectedResponse(self.register_response)
 
     async def wait_for_url(self, *_args, **_kwargs) -> None:
         raise TimeoutError("frontend did not follow continuation in fake")
@@ -167,6 +163,11 @@ class _LoginPage:
 
 
 class BrowserPasswordBeforeOtpTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        patcher = patch.object(browser_phase, "_FRONTEND_OTP_WAIT_SECONDS", 0.1)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     async def test_direct_otp_registers_password_before_mailbox_poll(self) -> None:
         """Catches a direct /email-verification branch that skips password."""
         events: list[str] = []
@@ -237,6 +238,32 @@ class BrowserPasswordBeforeOtpTests(unittest.IsolatedAsyncioTestCase):
             page.events[-1],
             ("goto", "https://auth.openai.com/api/accounts/email-otp/send"),
         )
+
+    async def test_register_reclicks_when_form_not_hydrated(self) -> None:
+        """Click đầu không phát sinh request (form chưa hydrate) -> click lại, không đăng ký hai lần."""
+        page = _PasswordFormPage(
+            register_body={"continue_url": "https://auth.openai.com/api/accounts/email-otp/send"},
+            silent_clicks=1,
+        )
+        logs: list[str] = []
+        with patch.object(browser_phase, "_REGISTER_CLICK_WINDOW_SECONDS", 0.3):
+            await browser_phase._register_with_password(
+                page, email="new@example.com", password="ValidPassword123!", log=logs.append
+            )
+        self.assertEqual(page.clicks, 2)
+        self.assertTrue(any("click #1" in line for line in logs))
+
+    async def test_register_no_request_after_all_clicks_fails_with_detail(self) -> None:
+        page = _PasswordFormPage(silent_clicks=99)
+        with (
+            patch.object(browser_phase, "_REGISTER_CLICK_WINDOW_SECONDS", 0.2),
+            patch.object(browser_phase, "_REGISTER_RESPONSE_TIMEOUT_SECONDS", 0.2),
+        ):
+            with self.assertRaisesRegex(browser_phase.BrowserPhaseError, "request_sent=False"):
+                await browser_phase._register_with_password(
+                    page, email="new@example.com", password="ValidPassword123!", log=lambda _m: None
+                )
+        self.assertEqual(page.clicks, browser_phase._REGISTER_CLICK_ATTEMPTS)
 
     async def test_register_http_error_blocks_otp_send(self) -> None:
         """Catches treating a rejected password registration as success."""

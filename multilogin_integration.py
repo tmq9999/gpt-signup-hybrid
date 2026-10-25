@@ -227,8 +227,18 @@ def map_sdk_error(
         return MultiloginIntegrationError(
             "inspect_failed", "Không đọc được dữ liệu từ Multilogin."
         )
+    detail = ", ".join(
+        part
+        for part in (
+            type(exc).__name__,
+            f"HTTP {exc.status_code}" if exc.status_code is not None else "",
+            f"code={exc.api_error_code}" if exc.api_error_code else "",
+            f"op={exc.operation}" if exc.operation else "",
+        )
+        if part
+    )
     return MultiloginIntegrationError(
-        "profile_start_failed", "Không khởi động được profile Multilogin."
+        "profile_start_failed", f"Không khởi động được profile Multilogin ({detail})."
     )
 
 

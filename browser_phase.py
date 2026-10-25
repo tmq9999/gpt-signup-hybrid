@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+
 from config import Settings, ensure_runtime_dirs, prepare_profile_dir
 from mail_providers import MailProvider, OutlookComboError
 from models import BrowserHandoff, SignupRequest
@@ -200,6 +201,34 @@ async def _navigate_authorize(ctx, authorize_url: str, *, log):
     return page
 
 
+# Proxy residential chậm có thể làm frontend mất >3s mới tự gọi email-otp/send; goto thủ công
+# lúc đó gây lần gọi thứ hai -> auth.openai.com/error invalid_state.
+_FRONTEND_OTP_WAIT_SECONDS = 12.0
+_REGISTER_CLICK_ATTEMPTS = 3
+_REGISTER_CLICK_WINDOW_SECONDS = 10.0
+_REGISTER_RESPONSE_TIMEOUT_SECONDS = 30.0
+
+
+async def _register_timeout_detail(page) -> str:
+    """Trạng thái trang khi POST /user/register không có phản hồi (chỉ metadata, không nội dung nhạy cảm)."""
+    try:
+        info = await page.evaluate(
+            """() => {
+                const btn = document.querySelector('button[type="submit"]');
+                const alert = document.querySelector('[role="alert"], [class*="error" i]');
+                return {
+                    path: location.pathname,
+                    btnDisabled: btn ? btn.disabled : null,
+                    alert: alert ? (alert.textContent || '').trim().slice(0, 120) : null,
+                    cfFrame: !!document.querySelector('iframe[src*="challenges.cloudflare.com"]'),
+                };
+            }"""
+        )
+    except Exception as exc:
+        return f"page-state-unavailable: {type(exc).__name__}"
+    return json.dumps(info, ensure_ascii=False)
+
+
 async def _register_with_password(page, *, email: str, password: str, log) -> None:
     """Submit password form and require server acceptance before OTP."""
     password_url = "https://auth.openai.com/create-account/password"
@@ -244,9 +273,61 @@ async def _register_with_password(page, *, email: str, password: str, log) -> No
 
     await password_input.fill(password)
     log(f"[browser] submitting password form (email={email})")
-    async with page.expect_response(is_register_response, timeout=30_000) as response_info:
-        await submit_button.click(timeout=5_000)
-    register_response = await response_info.value
+    net_trace: list[str] = []
+    register_seen = False
+    register_done: asyncio.Future = asyncio.get_running_loop().create_future()
+
+    def on_request(request) -> None:
+        nonlocal register_seen
+        parsed = urlparse(request.url)
+        net_trace.append(f"req {parsed.netloc}{parsed.path}")
+        del net_trace[:-12]
+        if (
+            str(request.method).upper() == "POST"
+            and parsed.netloc == "auth.openai.com"
+            and parsed.path == "/api/accounts/user/register"
+        ):
+            register_seen = True
+
+    def on_failed(request) -> None:
+        parsed = urlparse(request.url)
+        net_trace.append(f"failed {parsed.netloc}{parsed.path}")
+        del net_trace[:-12]
+
+    def on_response(response) -> None:
+        if is_register_response(response) and not register_done.done():
+            register_done.set_result(response)
+
+    page.on("request", on_request)
+    page.on("requestfailed", on_failed)
+    page.on("response", on_response)
+    try:
+        # Trang proxy chậm: form chưa hydrate thì click không gửi request nào. Chưa thấy request
+        # thì click lại (an toàn, chưa gì được gửi); đã gửi rồi thì chỉ chờ, không gửi lần hai.
+        for click_no in range(1, _REGISTER_CLICK_ATTEMPTS + 1):
+            await submit_button.click(timeout=5_000)
+            window_end = time.monotonic() + _REGISTER_CLICK_WINDOW_SECONDS
+            while time.monotonic() < window_end and not register_done.done():
+                if register_seen:
+                    break
+                await asyncio.sleep(0.2)
+            if register_done.done() or register_seen:
+                break
+            log(f"[browser] register: click #{click_no} chưa phát sinh request, thử lại")
+        try:
+            register_response = await asyncio.wait_for(
+                asyncio.shield(register_done), timeout=_REGISTER_RESPONSE_TIMEOUT_SECONDS
+            )
+        except asyncio.TimeoutError as exc:
+            raise BrowserPhaseError(
+                f"register: không có phản hồi POST /user/register "
+                f"(request_sent={register_seen}; {await _register_timeout_detail(page)}; "
+                f"net={net_trace[-8:]})"
+            ) from exc
+    finally:
+        page.remove_listener("request", on_request)
+        page.remove_listener("requestfailed", on_failed)
+        page.remove_listener("response", on_response)
     register_status = register_response.status
     try:
         register_body = await register_response.json()
@@ -276,7 +357,7 @@ async def _register_with_password(page, *, email: str, password: str, log) -> No
 
     # Give the frontend a short chance to consume continue_url itself. This
     # avoids sending a second OTP when the native form handler already did it.
-    frontend_deadline = time.monotonic() + 3.0
+    frontend_deadline = time.monotonic() + _FRONTEND_OTP_WAIT_SECONDS
     while time.monotonic() < frontend_deadline:
         current_path = urlparse(page.url).path
         if current_path in ("/email-verification", "/email-otp"):
