@@ -5,12 +5,12 @@ import asyncio
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from .auth import get_token, require_token  # token-based auth
 from .manager import get_manager, get_session_manager, get_link_manager, get_upi_manager, set_sse_mux
@@ -18,7 +18,14 @@ from .mail_modes import get_registry, serialize_for_api
 from .sse_mux import SseMux
 from payment_link import REGION_BILLING
 from gmail94_integration import Gmail94Gateway, Gmail94IntegrationError
-from gpmlogin_integration import GPMLoginIntegrationError, inspect_gpmlogin
+from multilogin_integration import (
+    MultiloginConfig,
+    MultiloginIntegrationError,
+    ProxyMode,
+    inspect_multilogin,
+    load_multilogin_config,
+    preflight as preflight_multilogin,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -49,7 +56,9 @@ app = FastAPI(title="gpt_signup_hybrid web UI", version="0.1.0")
 # Module-level engine reference for graceful shutdown
 _engine = None
 _gmail94_gateway_factory = Gmail94Gateway
-_gpmlogin_inspector = inspect_gpmlogin
+# Hook cho test: thay bằng fake để không gọi Multilogin thật.
+_multilogin_inspector = inspect_multilogin
+_multilogin_preflight = preflight_multilogin
 
 # Track whether server is bound to loopback (safe to embed token in HTML)
 _is_loopback_bind: bool = True
@@ -278,7 +287,7 @@ class AddJobsRequest(BaseModel):
     )
     reg_mode: str = Field(
         default="pure_request",
-        description="Registration mode: 'pure_request' (default, HTTP only) or 'browser' (anti-detect).",
+        description="Registration mode: 'pure_request' (default, HTTP only), 'browser' (anti-detect) or 'multilogin'.",
     )
     email_logs_url: str | None = Field(
         default=None,
@@ -360,30 +369,21 @@ async def add_jobs(payload: AddJobsRequest) -> JSONResponse:
     if payload.mail_mode not in get_registry():
         raise HTTPException(422, f"unknown mail_mode: {payload.mail_mode}")
 
-    if payload.reg_mode not in ("browser", "gpmlogin", "pure_request"):
+    if payload.reg_mode not in ("browser", "multilogin", "pure_request"):
         raise HTTPException(422, f"unknown reg_mode: {payload.reg_mode}")
 
-    # GPM is checked before queue creation and before Gmail94 preflight/purchase.
-    if payload.reg_mode == "gpmlogin":
-        repo = _get_settings_repo()
-        stored_port = repo.get("gpm.api_port")
-        port = stored_port if isinstance(stored_port, int) and not isinstance(stored_port, bool) else 9495
-        stored_group = repo.get("gpm.group_id")
-        group_id = stored_group.strip() if isinstance(stored_group, str) else ""
-        if not group_id:
-            raise HTTPException(
-                422,
-                {"code": "not_configured", "message": "Hãy chọn group GPMLogin trong Settings."},
-            )
-        try:
-            await _gpmlogin_inspector(port, group_id)
-        except GPMLoginIntegrationError as exc:
-            raise HTTPException(
-                _gpmlogin_error_status(exc),
-                {"code": exc.code, "message": str(exc)},
-            ) from None
-
     manager = get_manager()
+
+    # Multilogin được kiểm tra trước khi tạo queue và trước Gmail94 preflight/purchase.
+    if payload.reg_mode == "multilogin":
+        try:
+            config = load_multilogin_config(_get_settings_repo())
+            await _multilogin_preflight(
+                config, request_proxy=_multilogin_request_proxy(manager, config)
+            )
+        except MultiloginIntegrationError as exc:
+            raise _multilogin_http_error(exc) from None
+
     if payload.mail_mode == "gmail94":
         if payload.gmail94_count is None:
             raise HTTPException(422, "gmail94_count is required for gmail94 mode")
@@ -1353,101 +1353,195 @@ async def test_gmail94_config() -> JSONResponse:
     return JSONResponse(status.to_api_dict())
 
 
-class TestGPMLoginRequest(BaseModel):
-    port: int = Field(default=9495, ge=1, le=65535, strict=True)
-    group_id: str | None = Field(default=None, max_length=128)
+_MULTILOGIN_STATUS_BY_CODE = {
+    "token_missing": 422,
+    "invalid_config": 422,
+    "invalid_proxy": 422,
+    "proxy_not_found": 422,
+    "proxy_expired": 422,
+    "proxy_in_use": 409,
+    "proxy_traffic_exhausted": 422,
+    # 401 sẽ bị UI hiểu nhầm là lỗi xác thực web → trả 422 với code "unauthorized".
+    "unauthorized": 422,
+    "launcher_unavailable": 503,
+    "connection_failed": 503,
+}
+_MULTILOGIN_TOKEN_MASK_MIN_LEN = 12
+_MULTILOGIN_TOKEN_MASK_TAIL = 4
 
 
-class SetGPMLoginConfigRequest(BaseModel):
-    port: int = Field(default=9495, ge=1, le=65535, strict=True)
-    group_id: str = Field(min_length=1, max_length=128)
+def _multilogin_http_error(exc: MultiloginIntegrationError) -> HTTPException:
+    """Ánh xạ lỗi Multilogin sang HTTP; message do gateway tạo, không chứa bí mật."""
+    status = _MULTILOGIN_STATUS_BY_CODE.get(exc.code, 502)
+    return HTTPException(status, {"code": exc.code, "message": str(exc)})
 
 
-def _gpmlogin_error_status(exc: GPMLoginIntegrationError) -> int:
+def _multilogin_request_proxy(manager, config: MultiloginConfig) -> str | None:
+    """Proxy mà job sẽ dùng ở chế độ custom (dòng live đầu tiên của pool); mode khác -> None."""
+    from .proxy_format import materialize_proxy
+    from .proxy_pool import get_proxy_pool
+
+    if config.proxy_mode is not ProxyMode.CUSTOM or not manager.use_proxy:
+        return None
+    live = get_proxy_pool().live_entries()
+    if not live:
+        return None
+    try:
+        return materialize_proxy(live[0])
+    except ValueError:
+        raise MultiloginIntegrationError(
+            "invalid_proxy", "Proxy trong pool không đúng định dạng."
+        ) from None
+
+
+def _multilogin_status_payload(status) -> dict[str, Any]:
     return {
-        "not_configured": 422,
-        "group_not_found": 422,
-        "connection_failed": 503,
-    }.get(exc.code, 502)
-
-
-def _gpmlogin_status_payload(status) -> dict[str, Any]:
-    return {
-        "port": status.port,
-        "sender": status.sender,
-        "groups": [{"id": group.id, "name": group.name} for group in status.groups],
+        "launcher_version": status.launcher_version,
+        "traffic_bytes": status.traffic_bytes,
+        "isp_proxies": [{"id": p.id, "label": p.label} for p in status.isp_proxies],
     }
 
 
-@app.get("/api/gpmlogin/config")
-async def get_gpmlogin_config() -> JSONResponse:
-    repo = _get_settings_repo()
-    stored_port = repo.get("gpm.api_port")
-    port = stored_port if isinstance(stored_port, int) and not isinstance(stored_port, bool) else 9495
-    stored_group = repo.get("gpm.group_id")
-    group_id = stored_group.strip() if isinstance(stored_group, str) and stored_group.strip() else None
-    group_name = None
-    if group_id:
-        try:
-            status = await _gpmlogin_inspector(port, group_id)
-            group_name = next(
-                (group.name for group in status.groups if group.id == group_id),
-                None,
-            )
-        except GPMLoginIntegrationError:
-            pass
-    return JSONResponse({
-        "port": port,
-        "group_id": group_id,
-        "group_name": group_name,
-        "configured": group_id is not None,
-    })
+def _multilogin_config_payload(repo) -> dict[str, Any]:
+    """Cấu hình đã lưu cho UI; token chỉ lộ cờ đã cấu hình + 4 ký tự cuối (nếu đủ dài)."""
+    token = repo.get("multilogin.token")
+    has_token = isinstance(token, str) and bool(token)
+    show_tail = has_token and len(token) >= _MULTILOGIN_TOKEN_MASK_MIN_LEN
+    return {
+        "token_configured": has_token,
+        "token_last4": token[-_MULTILOGIN_TOKEN_MASK_TAIL:] if show_tail else None,
+        "launcher_url": repo.get("multilogin.launcher_url"),
+        "proxy_mode": repo.get("multilogin.proxy_mode") or ProxyMode.CUSTOM.value,
+        "proxy_country": repo.get("multilogin.proxy_country") or "us",
+        "proxy_protocol": repo.get("multilogin.proxy_protocol") or "socks5",
+        "proxy_session": repo.get("multilogin.proxy_session") or "sticky",
+        "isp_proxy_id": repo.get("multilogin.isp_proxy_id"),
+    }
 
 
-@app.post("/api/gpmlogin/test")
-async def test_gpmlogin_config(payload: TestGPMLoginRequest) -> JSONResponse:
-    group_id = payload.group_id.strip() if payload.group_id else None
+def _validated_multilogin_setting(key: str, value: Any) -> Any:
+    from db.repositories import RepositoryError, _validate_type_constraint
+
     try:
-        status = await _gpmlogin_inspector(payload.port, group_id)
-    except GPMLoginIntegrationError as exc:
-        raise HTTPException(
-            _gpmlogin_error_status(exc),
-            {"code": exc.code, "message": str(exc)},
-        ) from None
-    return JSONResponse(_gpmlogin_status_payload(status))
+        _validate_type_constraint(key, value)
+    except RepositoryError as exc:
+        raise HTTPException(422, {"code": "invalid_config", "message": str(exc)}) from None
+    return value
 
 
-@app.post("/api/gpmlogin/config")
-async def set_gpmlogin_config(payload: SetGPMLoginConfigRequest) -> JSONResponse:
+def _inspection_config(repo, token: str | None, launcher_url: str | None) -> MultiloginConfig:
+    """Config chỉ để inspect: token/launcher_url từ request (nếu có) hoặc từ Settings Store."""
+    effective_token = token.strip() if token else ""
+    if effective_token:
+        _validated_multilogin_setting("multilogin.token", effective_token)
+    else:
+        stored = repo.get("multilogin.token")
+        effective_token = stored if isinstance(stored, str) else ""
+    if not effective_token:
+        raise MultiloginIntegrationError("token_missing", "Chưa cấu hình token Multilogin.")
+    url = launcher_url.strip() if launcher_url and launcher_url.strip() else None
+    if url is not None:
+        _validated_multilogin_setting("multilogin.launcher_url", url)
+    elif launcher_url is None:
+        url = repo.get("multilogin.launcher_url")
+    return MultiloginConfig(
+        token=SecretStr(effective_token),
+        launcher_url=url,
+        proxy_mode=ProxyMode.CUSTOM,
+        country="us",
+        protocol="socks5",
+        session_type="sticky",
+        isp_proxy_id=None,
+    )
+
+
+class MultiloginTestRequest(BaseModel):
+    """Test kết nối Multilogin. token/launcher_url tùy chọn để thử TRƯỚC khi lưu;
+    bỏ trống thì dùng giá trị đã lưu."""
+
+    token: str | None = Field(default=None, max_length=4096)
+    launcher_url: str | None = Field(default=None, max_length=512)
+
+
+class SetMultiloginConfigRequest(BaseModel):
+    """Lưu cấu hình Multilogin.
+
+    token rỗng/bỏ trống = GIỮ token đã lưu (lỗi token_missing nếu chưa có token nào);
+    muốn xóa token dùng PUT/DELETE /api/settings. Khi gửi token mới, server inspect
+    Multilogin trước và chỉ lưu nếu thành công. Token không bao giờ được trả lại.
+    """
+
+    token: str = Field(default="", max_length=4096)
+    launcher_url: str | None = Field(default=None, max_length=512)
+    proxy_mode: Literal["custom", "multilogin_residential", "multilogin_isp"]
+    proxy_country: str = Field(pattern=r"^[A-Za-z]{2}$")
+    proxy_protocol: Literal["socks5", "http"]
+    proxy_session: Literal["sticky", "rotating"]
+    isp_proxy_id: str | None = Field(default=None, max_length=256)
+
+    @model_validator(mode="after")
+    def _isp_mode_needs_proxy(self) -> "SetMultiloginConfigRequest":
+        if self.proxy_mode == "multilogin_isp" and not (self.isp_proxy_id or "").strip():
+            raise ValueError("isp_proxy_id is required when proxy_mode is multilogin_isp")
+        return self
+
+
+@app.get("/api/multilogin/config")
+async def get_multilogin_config() -> JSONResponse:
+    return JSONResponse(_multilogin_config_payload(_get_settings_repo()))
+
+
+@app.post("/api/multilogin/test")
+async def test_multilogin_config(payload: MultiloginTestRequest) -> JSONResponse:
+    try:
+        config = _inspection_config(
+            _get_settings_repo(), payload.token, payload.launcher_url
+        )
+        status = await _multilogin_inspector(config)
+    except MultiloginIntegrationError as exc:
+        raise _multilogin_http_error(exc) from None
+    return JSONResponse(_multilogin_status_payload(status))
+
+
+@app.post("/api/multilogin/config")
+async def set_multilogin_config(payload: SetMultiloginConfigRequest) -> JSONResponse:
     from db.repositories import RepositoryError
 
-    group_id = payload.group_id.strip()
-    if not group_id:
-        raise HTTPException(422, "group_id must not be empty")
+    repo = _get_settings_repo()
+    token = payload.token.strip()
+    isp_proxy_id = (payload.isp_proxy_id or "").strip() or None
+    launcher_url = (payload.launcher_url or "").strip() or None
+    items: dict[str, Any] = {
+        "multilogin.launcher_url": _validated_multilogin_setting(
+            "multilogin.launcher_url", launcher_url
+        ),
+        "multilogin.proxy_mode": payload.proxy_mode,
+        "multilogin.proxy_country": payload.proxy_country.lower(),
+        "multilogin.proxy_protocol": payload.proxy_protocol,
+        "multilogin.proxy_session": payload.proxy_session,
+        "multilogin.isp_proxy_id": isp_proxy_id,
+    }
     try:
-        status = await _gpmlogin_inspector(payload.port, group_id)
-        group_name = next(
-            (group.name for group in status.groups if group.id == group_id),
-            None,
-        )
-        if group_name is None:
-            raise GPMLoginIntegrationError(
-                "group_not_found", "Nhóm GPMLogin đã chọn không còn tồn tại."
+        if token:
+            config = _inspection_config(repo, token, launcher_url)
+            status = await _multilogin_inspector(config)
+            if payload.proxy_mode == "multilogin_isp" and isp_proxy_id not in {
+                p.id for p in status.isp_proxies
+            }:
+                raise MultiloginIntegrationError(
+                    "proxy_not_found", "ISP proxy đã chọn không tồn tại trong workspace."
+                )
+            items["multilogin.token"] = token
+        elif not isinstance(repo.get("multilogin.token"), str) or not repo.get("multilogin.token"):
+            raise MultiloginIntegrationError(
+                "token_missing", "Chưa cấu hình token Multilogin."
             )
-        _get_settings_repo().bulk_set({
-            "gpm.api_port": payload.port,
-            "gpm.group_id": group_id,
-        })
-    except GPMLoginIntegrationError as exc:
-        raise HTTPException(
-            _gpmlogin_error_status(exc),
-            {"code": exc.code, "message": str(exc)},
-        ) from None
+        repo.bulk_set(items)
+    except MultiloginIntegrationError as exc:
+        raise _multilogin_http_error(exc) from None
     except RepositoryError as exc:
-        raise HTTPException(422, str(exc)) from None
-    response = _gpmlogin_status_payload(status)
-    response.update({"group_id": group_id, "group_name": group_name, "configured": True})
-    return JSONResponse(response)
+        raise HTTPException(422, {"code": "invalid_config", "message": str(exc)}) from None
+    return JSONResponse(_multilogin_config_payload(repo))
 
 
 class BulkSetRequest(BaseModel):
@@ -1470,6 +1564,14 @@ async def list_settings(request: Request) -> JSONResponse:
 @app.get("/api/settings/{key:path}")
 async def get_setting(key: str) -> JSONResponse:
     """R5.2: Get single setting by key. 404 if not found."""
+    from db.repositories import _WRITE_ONLY_KEYS
+    if key in _WRITE_ONLY_KEYS:
+        # Secret write-only: không trả giá trị, chỉ báo đã cấu hình hay chưa.
+        stored = _get_settings_repo().get(key)
+        return JSONResponse({
+            "key": key, "value": None,
+            "configured": isinstance(stored, str) and bool(stored),
+        })
     repo = _get_settings_repo()
     value = repo.get(key)
     if value is None:
@@ -1486,12 +1588,14 @@ async def get_setting(key: str) -> JSONResponse:
 @app.put("/api/settings/{key:path}")
 async def set_setting(key: str, payload: SetValueRequest) -> JSONResponse:
     """R5.3: Set a single setting. 422 on validation/whitelist error."""
-    from db.repositories import RepositoryError
+    from db.repositories import RepositoryError, _WRITE_ONLY_KEYS
     repo = _get_settings_repo()
     try:
         repo.set(key, payload.value)
     except RepositoryError as exc:
         raise HTTPException(422, str(exc))
+    if key in _WRITE_ONLY_KEYS:
+        return JSONResponse({"key": key, "value": None, "configured": bool(payload.value)})
     return JSONResponse({"key": key, "value": payload.value})
 
 

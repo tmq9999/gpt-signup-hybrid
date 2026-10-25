@@ -60,23 +60,27 @@ if not exist "!GMAIL94_SRC!\pyproject.toml" (
 "!VENV_PY!" -m pip install -q -e "!GMAIL94_SRC!"
 "!VENV_PY!" scripts\check_gmail94_sdk.py || exit /b 1
 
-REM GPMLogin SDK: env override first, otherwise sibling repository.
-if defined GPMLOGIN_SDK_PATH (
-    set "GPMLOGIN_SRC=%GPMLOGIN_SDK_PATH%"
+REM Multilogin SDK (Python >= 3.11): env override first, otherwise local MultiloginSDK folder.
+if defined MULTILOGIN_SDK_PATH (
+    set "MULTILOGIN_SRC=%MULTILOGIN_SDK_PATH%"
 ) else (
-    set "GPMLOGIN_SRC=%ROOT_DIR%\..\..\GPMLoginAPI"
+    set "MULTILOGIN_SRC=%ROOT_DIR%\MultiloginSDK"
 )
-if not exist "!GPMLOGIN_SRC!\pyproject.toml" (
-    echo ERROR: GPMLogin SDK not found at !GPMLOGIN_SRC!
-    echo Set GPMLOGIN_SDK_PATH to the GPMLoginAPI repository.
+if not exist "!MULTILOGIN_SRC!\pyproject.toml" (
+    echo ERROR: Multilogin SDK not found at !MULTILOGIN_SRC!
+    echo Set MULTILOGIN_SDK_PATH to the MultiloginSDK repository.
     exit /b 1
 )
-"!VENV_PY!" -m pip install -q -e "!GPMLOGIN_SRC![playwright]"
-"!VENV_PY!" scripts\check_gpmlogin_sdk.py || exit /b 1
+"!VENV_PY!" -m pip install -q -e "!MULTILOGIN_SRC!"
+if errorlevel 1 (
+    echo ERROR: pip install Multilogin SDK failed from !MULTILOGIN_SRC!
+    exit /b 1
+)
+"!VENV_PY!" scripts\check_multilogin_sdk.py || exit /b 1
 
 REM 3. Shim dir + junction + .pth để import package bất kể tên folder
 echo [3/6] Wiring package import via shim junction...
-for /f "delims=" %%i in ('"!VENV_PY!" -c "import site; print(site.getsitepackages()[0])" 2^>nul') do set "SITE_PKG=%%i"
+set "SITE_PKG=%VENV_DIR%\Lib\site-packages"
 if defined SITE_PKG (
     set "SHIM_DIR=%SITE_PKG%\_gpt_signup_hybrid_shim"
     if not exist "!SHIM_DIR!" mkdir "!SHIM_DIR!"

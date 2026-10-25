@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Callable, Literal
 from config import load_settings, proxy_env_defaults, runtime_session_dir
 from mail_providers import OutlookCombo, OutlookComboError
 from gmail94_integration import Gmail94Gateway, Gmail94MailProvider, Gmail94Purchase
+from multilogin_integration import load_multilogin_config
 from mfa_phase import MfaError, enable_2fa
 from models import SignupRequest, SignupResult
 from signup import (
@@ -783,10 +784,10 @@ class JobManager:
         """
         if not self._auto_retry:
             return False
-        if job.reg_mode == "gpmlogin" and not (job.session_path and not job.secret):
+        if job.reg_mode == "multilogin" and not (job.session_path and not job.secret):
             self._job_log(
                 job,
-                "[auto-retry] GPMLogin profile đã được tạo — cần retry thủ công",
+                "[auto-retry] [Multilogin] tài khoản đã được tạo — cần retry thủ công",
             )
             return False
         if job.mail_mode == "gmail94" and getattr(job, "_gmail94_purchase_suppressed", False):
@@ -950,7 +951,7 @@ class JobManager:
 
     def add_jobs(self, combos: list[str], *, default_password: str | None = None, mail_mode: str = "outlook", worker_config: dict[str, str] | None = None, reg_mode: str = "browser") -> list[Job]:
         """Thêm jobs từ list combo/email strings. Skip đã có trong list (dedup theo email)."""
-        if reg_mode not in ("browser", "gpmlogin", "pure_request"):
+        if reg_mode not in ("browser", "multilogin", "pure_request"):
             raise ValueError("reg_mode không hợp lệ")
         spec = get_spec(mail_mode)  # KeyError nếu mode lạ — server chặn trước
         existing_emails = {j.email.lower() for j in self.jobs.values() if j.status != "cancelled"}
@@ -1067,7 +1068,7 @@ class JobManager:
         """Create durable placeholders; no Gmail94 purchase happens here."""
         if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 200:
             raise ValueError("gmail94 count phải là số nguyên trong [1, 200]")
-        if reg_mode not in ("browser", "gpmlogin", "pure_request"):
+        if reg_mode not in ("browser", "multilogin", "pure_request"):
             raise ValueError("reg_mode không hợp lệ")
 
         out: list[Job] = []
@@ -1956,21 +1957,17 @@ class JobManager:
             )
             # Hydrate mfa_inline từ Settings Store (single source of truth).
             request.mfa_inline = self._mfa_inline
-            if job.reg_mode == "gpmlogin":
-                gpm_port = self._settings_repo.get("gpm.api_port") if self._settings_repo else None
-                gpm_group = self._settings_repo.get("gpm.group_id") if self._settings_repo else None
-                if not isinstance(gpm_port, int) or isinstance(gpm_port, bool):
-                    gpm_port = 9495
-                if not isinstance(gpm_group, str) or not gpm_group.strip():
-                    raise RuntimeError("GPMLogin group chưa được cấu hình")
-                request = request.model_copy(update={
-                    "gpm_api_port": gpm_port,
-                    "gpm_group_id": gpm_group.strip(),
-                })
+            multilogin_config = None
+            if job.reg_mode == "multilogin":
+                if self._settings_repo is None:
+                    raise RuntimeError("[Multilogin] Settings Store chưa sẵn sàng")
+                # Token chỉ đi qua tham số run_signup, không nằm trong SignupRequest.
+                multilogin_config = load_multilogin_config(self._settings_repo)
             result: SignupResult = await run_signup(
                 request, log=log, combo_repo=self._combo_repo,
                 on_checkpoint=getattr(job, "_on_checkpoint", None),
                 mail_provider_override=gmail94_provider,
+                multilogin_config=multilogin_config,
             )
 
             # Update job email nếu đã resolve từ API (URL-only gmail_advanced)
@@ -2371,7 +2368,7 @@ def get_manager(
                         pass
 
                 _reg_mode = row.get("reg_mode", "browser")
-                if _reg_mode not in ("browser", "gpmlogin", "pure_request"):
+                if _reg_mode not in ("browser", "multilogin", "pure_request"):
                     _reg_mode = "browser"
 
                 if is_recovered:

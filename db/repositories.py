@@ -11,6 +11,7 @@ import re
 import time
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from .engine import DatabaseError
 
@@ -65,7 +66,9 @@ _EXACT_KEYS: frozenset[str] = frozenset([
     "proxy.sid_len", "proxy.sid_retry_per_line", "proxy.probe_concurrency",
     "mail_mode.current", "mail_mode.worker_config", "mail_mode.gmail94_api_key",
     "reg_mode.current",
-    "gpm.api_port", "gpm.group_id",
+    "multilogin.token", "multilogin.launcher_url", "multilogin.proxy_mode",
+    "multilogin.proxy_country", "multilogin.proxy_protocol",
+    "multilogin.proxy_session", "multilogin.isp_proxy_id",
     "hme.runner.action", "hme.runner.count_per_cycle",
     "hme.runner.retry_interval", "hme.runner.label", "hme.runner.note",
     "hme.privacy_mask",
@@ -90,7 +93,12 @@ _SENSITIVE_KEYS: frozenset[str] = frozenset([
     "mail_mode.worker_config", "mail_mode.gmail94_api_key",
     "telegram.bot_token",
     "web.auth_token",
+    "multilogin.token",
 ])
+
+# Write-only keys — không bao giờ trả về qua SettingsRepository.list/bulk_get
+# (và do đó không lộ qua generic /api/settings). Đọc nội bộ bằng get().
+_WRITE_ONLY_KEYS: frozenset[str] = frozenset(["multilogin.token"])
 
 
 # --- Type constraint validators (design §3, R3.6) ---
@@ -101,24 +109,92 @@ def _validate_type_constraint(key: str, value: Any) -> None:
     Raise RepositoryError nếu value không thoả ràng buộc kiểu/range.
     Không validate key thuộc whitelist (caller phải check trước).
     """
-    # --- GPMLogin namespace ---
-    if key == "gpm.api_port":
-        if not isinstance(value, int) or isinstance(value, bool):
+    # --- Multilogin namespace ---
+    if key == "multilogin.token":
+        # Giống mail_mode.gmail94_api_key: '' = xoá token. Không whitespace nào
+        # (chống header injection / token dán thừa khoảng trắng).
+        if not isinstance(value, str):
             raise RepositoryError(
-                "set", TypeError(f"{key}: must be int, got {type(value).__name__}")
+                "set", TypeError(f"{key}: must be str, got {type(value).__name__}")
             )
-        if not (1 <= value <= 65535):
+        if len(value) > 4096:
             raise RepositoryError(
-                "set", ValueError(f"{key}: must be in [1, 65535], got {value}")
+                "set", ValueError(f"{key}: must be at most 4096 characters")
+            )
+        if re.search(r"\s", value):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must not contain whitespace")
             )
         return
 
-    if key == "gpm.group_id":
+    if key == "multilogin.launcher_url":
+        if value is None:
+            return
+        if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be null or a URL string (max 2048)")
+            )
+        try:
+            parts = urlsplit(value)
+            hostname = parts.hostname
+            parts.port  # noqa: B018 — raise ValueError nếu port sai
+        except ValueError as exc:
+            raise RepositoryError("set", ValueError(f"{key}: invalid URL ({exc})")) from None
+        if parts.username is not None or parts.password is not None or "@" in parts.netloc:
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must not contain credentials")
+            )
+        if parts.query or parts.fragment or "?" in value or "#" in value:
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must not contain query or fragment")
+            )
+        if not hostname:
+            raise RepositoryError("set", ValueError(f"{key}: missing host"))
+        scheme = parts.scheme.lower()
+        if scheme == "https":
+            return
+        if scheme == "http" and hostname.lower() in ("localhost", "127.0.0.1"):
+            return
+        raise RepositoryError(
+            "set",
+            ValueError(f"{key}: must be https (http only for localhost/127.0.0.1)"),
+        )
+
+    if key == "multilogin.proxy_mode":
+        _allowed = ("custom", "multilogin_residential", "multilogin_isp")
+        if not isinstance(value, str) or value not in _allowed:
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be str in {set(_allowed)}, got {value!r}")
+            )
+        return
+
+    if key == "multilogin.proxy_country":
+        if not isinstance(value, str) or not re.fullmatch(r"[a-z]{2}", value):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be 2 lowercase letters, got {value!r}")
+            )
+        return
+
+    if key == "multilogin.proxy_protocol":
+        if not isinstance(value, str) or value not in ("socks5", "http"):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be str in {{\"socks5\",\"http\"}}, got {value!r}")
+            )
+        return
+
+    if key == "multilogin.proxy_session":
+        if not isinstance(value, str) or value not in ("sticky", "rotating"):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be str in {{\"sticky\",\"rotating\"}}, got {value!r}")
+            )
+        return
+
+    if key == "multilogin.isp_proxy_id":
         if value is not None and (
-            not isinstance(value, str) or not value.strip()
+            not isinstance(value, str) or not value.strip() or len(value) > 256
         ):
             raise RepositoryError(
-                "set", ValueError(f"{key}: must be null or a non-empty string")
+                "set", ValueError(f"{key}: must be null or a non-empty string (max 256)")
             )
         return
 
@@ -136,9 +212,9 @@ def _validate_type_constraint(key: str, value: Any) -> None:
         return
 
     if key == "reg_mode.current":
-        if not isinstance(value, str) or value not in ("browser", "gpmlogin", "pure_request"):
+        if not isinstance(value, str) or value not in ("browser", "multilogin", "pure_request"):
             raise RepositoryError(
-                "set", ValueError(f"{key}: must be str in {{\"browser\",\"gpmlogin\",\"pure_request\"}}, got {value!r}")
+                "set", ValueError(f"{key}: must be str in {{\"browser\",\"multilogin\",\"pure_request\"}}, got {value!r}")
             )
         return
 
@@ -2823,7 +2899,7 @@ class SettingsRepository:
             ).fetchall()
         result = {}
         for row in rows:
-            if row["key"] in _EXACT_KEYS:
+            if row["key"] in _EXACT_KEYS and row["key"] not in _WRITE_ONLY_KEYS:
                 result[row["key"]] = (
                     json.loads(row["value"]) if row["value"] else None
                 )
@@ -2842,7 +2918,7 @@ class SettingsRepository:
         return {
             row["key"]: json.loads(row["value"])
             for row in rows
-            if row["value"]
+            if row["value"] and row["key"] not in _WRITE_ONLY_KEYS
         }
 
     def bulk_set(self, items) -> None:

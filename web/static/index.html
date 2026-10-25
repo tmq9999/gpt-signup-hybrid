@@ -70,7 +70,7 @@
         <span class="input-label">Reg Mode</span>
         <select id="reg-mode-select">
           <option value="browser">Browser (anti-detect)</option>
-          <option value="gpmlogin">GPMLogin (anti-detect)</option>
+          <option value="multilogin">Multilogin (anti-detect)</option>
           <option value="pure_request">Pure Request (HTTP only)</option>
         </select>
       </label>
@@ -585,11 +585,11 @@
       </span>
       <span class="settings-nav-label">Gmail94</span>
     </button>
-    <button class="settings-nav-item" data-settings-section="gpmlogin" role="tab" aria-selected="false">
+    <button class="settings-nav-item" data-settings-section="multilogin" role="tab" aria-selected="false">
       <span class="settings-nav-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
       </span>
-      <span class="settings-nav-label">GPMLogin</span>
+      <span class="settings-nav-label">Multilogin</span>
     </button>
   </aside>
 
@@ -703,31 +703,69 @@
       </div>
     </section>
 
-    <section class="card settings-section" id="settings-section-gpmlogin" data-settings-pane="gpmlogin">
+    <section class="card settings-section" id="settings-section-multilogin" data-settings-pane="multilogin">
       <header class="card-head">
-        <h2>GPMLogin Local API</h2>
-        <span id="gpm-status-badge" class="badge badge-muted">chưa kiểm tra</span>
+        <h2>Multilogin</h2>
+        <span id="ml-status-badge" class="badge badge-muted">chưa kiểm tra</span>
       </header>
       <div class="settings-section-body">
         <p class="settings-hint muted">
-          GPMLogin phải đang chạy trên máy này. Mỗi job tạo một profile trong group đã chọn; profile được giữ lại nhưng browser luôn được stop khi job kết thúc.
+          Multilogin desktop/agent phải đang chạy trên máy này. Mỗi job mở một Quick Profile tạm thời. Proxy Residential tiêu thụ traffic của gói Multilogin.
         </p>
         <label class="input-group">
-          <span class="input-label">API port</span>
-          <input type="number" id="gpm-api-port" min="1" max="65535" step="1" value="9495" inputmode="numeric" />
+          <span class="input-label">Automation token</span>
+          <input type="password" id="ml-token" autocomplete="off" placeholder="Nhập token để thay đổi" />
         </label>
         <label class="input-group">
-          <span class="input-label">Group</span>
-          <select id="gpm-group-id" class="hme-select-sm">
-            <option value="">Bấm Test / Refresh để tải groups</option>
+          <span class="input-label">Launcher URL (tùy chọn)</span>
+          <input type="text" id="ml-launcher-url" autocomplete="off" placeholder="Mặc định của Multilogin" />
+        </label>
+        <label class="input-group">
+          <span class="input-label">Chế độ proxy</span>
+          <select id="ml-proxy-mode" class="hme-select-sm">
+            <option value="custom">Proxy tự dùng (dùng proxy pool của tab Reg)</option>
+            <option value="multilogin_residential">Multilogin Residential</option>
+            <option value="multilogin_isp">Multilogin ISP</option>
           </select>
         </label>
+        <div id="ml-residential-fields" hidden>
+          <label class="input-group">
+            <span class="input-label">Country (2 ký tự)</span>
+            <input type="text" id="ml-country" maxlength="2" autocomplete="off" placeholder="US" />
+          </label>
+          <label class="input-group">
+            <span class="input-label">Protocol</span>
+            <select id="ml-protocol" class="hme-select-sm">
+              <option value="socks5">socks5</option>
+              <option value="http">http</option>
+            </select>
+          </label>
+          <label class="input-group">
+            <span class="input-label">Session</span>
+            <select id="ml-session" class="hme-select-sm">
+              <option value="sticky">sticky</option>
+              <option value="rotating">rotating</option>
+            </select>
+          </label>
+        </div>
+        <div id="ml-isp-fields" hidden>
+          <label class="input-group">
+            <span class="input-label">ISP proxy</span>
+            <select id="ml-isp-id" class="hme-select-sm">
+              <option value="">Bấm Test / Refresh để tải danh sách ISP</option>
+            </select>
+          </label>
+        </div>
+        <div class="input-group">
+          <span class="input-label">Traffic còn lại</span>
+          <span id="ml-traffic" class="muted">—</span>
+        </div>
         <div class="proxy-pool-toolbar">
           <span class="settings-toolbar-spacer"></span>
-          <button id="gpm-test" class="btn btn-ghost btn-small" type="button">Test / Refresh</button>
-          <button id="gpm-save" class="btn btn-primary btn-small" type="button">Lưu</button>
+          <button id="ml-test" class="btn btn-ghost btn-small" type="button">Test / Refresh</button>
+          <button id="ml-save" class="btn btn-primary btn-small" type="button">Lưu</button>
         </div>
-        <div id="gpm-status" class="proxy-pool-status muted"></div>
+        <div id="ml-status" class="proxy-pool-status muted"></div>
       </div>
     </section>
   </div>

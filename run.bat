@@ -28,10 +28,10 @@ if errorlevel 1 (
     exit /b 1
 )
 
-"%PY_EXE%" scripts\check_gpmlogin_sdk.py
+"%PY_EXE%" scripts\check_multilogin_sdk.py
 if errorlevel 1 (
-    echo [ERROR] GPMLogin SDK chua san sang.
-    echo Hay chay setup.bat hoac set GPMLOGIN_SDK_PATH.
+    echo [ERROR] Multilogin SDK chua san sang.
+    echo Hay chay setup.bat hoac set MULTILOGIN_SDK_PATH.
     pause
     exit /b 1
 )

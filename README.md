@@ -27,7 +27,7 @@ Tự động hoá vòng đời tài khoản ChatGPT: **đăng ký hàng loạt �
 
 | Tab | Mô tả |
 |-----|-------|
-| **Reg** | Đăng ký ChatGPT hàng loạt: Camoufox (anti-detect) hoặc pure HTTP → điền form → nhận OTP từ mail provider → bật 2FA (TOTP). |
+| **Reg** | Đăng ký ChatGPT hàng loạt: Camoufox (anti-detect), Multilogin (anti-detect) hoặc pure HTTP → điền form → nhận OTP từ mail provider → bật 2FA (TOTP). |
 | **Get Session** | Đăng nhập lại account → trích xuất session JSON + `accessToken`, hiển thị `planType` (free/plus/team). |
 | **UPI QR** | Lấy QR thanh toán UPI cho ChatGPT Plus India: login → tạo checkout Stripe → confirm UPI → approve loop → render QR. Tải ảnh về local (Blob), xem qua modal. |
 | **Settings** | Quản lý proxy pool (round-robin/random), test proxy, các cấu hình runtime. |
@@ -127,7 +127,7 @@ bash setup.sh
 setup.bat
 ```
 
-Script tự động: tạo `.venv/` → cài `requirements.txt` → cài Playwright Firefox + Camoufox → tạo runtime dirs → khởi động Web UI tại `http://127.0.0.1:8083/`.
+Script tự động: cài `MultiloginSDK` (editable) → tạo `.venv/` → cài `requirements.txt` → cài Playwright Firefox + Camoufox → tạo runtime dirs → khởi động Web UI tại `http://127.0.0.1:8083/`.
 
 **Chạy lại sau khi đã cài:**
 
@@ -283,15 +283,44 @@ SQLite single-file `runtime/data.db`, schema versioned trong `db/schema.py`:
 | Apple iCloud HME | `icloud_hme/client`, `icloud_hme/session` | Sinh/quản lý Hide My Email. |
 | Microsoft Graph / DongVanFB | `mail_providers` | Poll OTP Outlook. |
 | Cloudflare Worker / Gmail | `mail_providers` | Poll OTP qua worker/API. |
-| GPMLogin Local API | `gpmlogin_integration` | Tạo profile Chromium riêng cho mỗi signup và điều khiển qua CDP. |
+| Multilogin Local Launcher + Cloud API | `multilogin_integration` | Mở Quick Profile Mimic cho mỗi signup và điều khiển qua CDP; sinh proxy residential. |
 
-### GPMLogin signup mode
 
-1. Mở GPMLogin desktop và bật Local API (mặc định port `9495`).
-2. Trong tab **Settings → GPMLogin**, nhập port, bấm **Test / Refresh**, chọn group rồi bấm **Lưu**.
-3. Ở tab **Reg**, chọn **GPMLogin (anti-detect)** và chạy job như bình thường.
+### Multilogin signup mode
 
-Mỗi job tạo đúng một profile có tên là email signup, thuộc group đã chọn và dùng proxy của job nếu proxy đang bật. Profile được giữ lại để kiểm tra hoặc tái sử dụng; tiến trình browser luôn được stop khi job thành công, lỗi, timeout hoặc bị huỷ. Nếu GPMLogin chưa chạy, port không kết nối được hoặc group đã bị xoá, backend từ chối batch trước khi queue job và trước khi Gmail94 mua email.
+**Điều kiện:** Multilogin desktop/agent đang chạy, Python 3.11+, đã chạy `setup.bat` (hoặc `setup.sh`) để cài `MultiloginSDK` (`MULTILOGIN_SDK_PATH` hoặc thư mục `./MultiloginSDK`).
+
+**Các bước:**
+1. Vào **Settings → Multilogin**: nhập automation token của workspace, chọn chế độ proxy, bấm **Test / Refresh**, rồi **Lưu**.
+2. Ở tab **Reg**, chọn **Multilogin (anti-detect)** và chạy job như thường.
+
+Token được lưu trong Settings Store (SQLite, key `multilogin.token`), không đọc từ biến môi trường và không hiển thị lại sau khi lưu (chỉ hiện 4 ký tự cuối).
+
+**Chế độ proxy:**
+
+| Chế độ | Hành vi |
+|--------|---------|
+| Proxy tự dùng | Dùng proxy pool của tab Reg. |
+| Multilogin Residential | Sinh proxy `gate.multilogin.com` mới cho mỗi job, tính vào traffic của gói; country/protocol/session cấu hình được. |
+| Multilogin ISP | Chọn từ danh sách ISP proxy của workspace; mỗi ISP chỉ chạy một job tại một thời điểm. Chưa kiểm thử thật. |
+
+**Vòng đời:** mỗi job mở một Quick Profile tạm thời (không tạo/xóa profile) và luôn stop khi job kết thúc, lỗi hoặc bị hủy. Chế độ headless bị bỏ qua vì ChatGPT chặn.
+
+**Lỗi preflight** (kiểm tra trước khi queue job và trước khi Gmail94 mua mail):
+
+| Mã | Ý nghĩa |
+|----|---------|
+| `token_missing` | Chưa lưu token trong Settings. |
+| `launcher_unavailable` | Không kết nối được Launcher; hãy mở Multilogin desktop. |
+| `unauthorized` | Token sai hoặc hết hạn. |
+| `invalid_proxy` | Proxy tự dùng sai định dạng. |
+| `proxy_not_found` | ISP proxy đã chọn không còn trong workspace. |
+| `proxy_expired` | ISP proxy đã hết hạn. |
+| `proxy_in_use` | ISP proxy đang chạy job khác. |
+| `proxy_traffic_exhausted` | Hết traffic residential của gói. |
+| `proxy_generate_failed` | Generate Proxy thất bại. |
+| `profile_start_failed` | Launcher không khởi động được Quick Profile. |
+| `cdp_connect_failed` | Không kết nối CDP vào browser đã mở. |
 
 ---
 

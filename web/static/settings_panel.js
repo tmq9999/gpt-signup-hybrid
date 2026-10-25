@@ -90,13 +90,21 @@
     dom.gmail94Test = $("gmail94-test");
     dom.gmail94Status = $("gmail94-status");
     dom.gmail94Badge = $("gmail94-status-badge");
-    // GPMLogin section
-    dom.gpmApiPort = $("gpm-api-port");
-    dom.gpmGroupId = $("gpm-group-id");
-    dom.gpmTest = $("gpm-test");
-    dom.gpmSave = $("gpm-save");
-    dom.gpmStatus = $("gpm-status");
-    dom.gpmBadge = $("gpm-status-badge");
+    // Multilogin section (token chỉ gửi trong request, không lưu ở client)
+    dom.mlToken = $("ml-token");
+    dom.mlLauncherUrl = $("ml-launcher-url");
+    dom.mlProxyMode = $("ml-proxy-mode");
+    dom.mlResidential = $("ml-residential-fields");
+    dom.mlCountry = $("ml-country");
+    dom.mlProtocol = $("ml-protocol");
+    dom.mlSession = $("ml-session");
+    dom.mlIspFields = $("ml-isp-fields");
+    dom.mlIspId = $("ml-isp-id");
+    dom.mlTraffic = $("ml-traffic");
+    dom.mlTest = $("ml-test");
+    dom.mlSave = $("ml-save");
+    dom.mlStatus = $("ml-status");
+    dom.mlBadge = $("ml-status-badge");
   }
 
   // ── Sidebar section switching ────────────────────────────────────────────
@@ -289,7 +297,7 @@
   // ── Telegram section ─────────────────────────────────────────────────
   var tgState = { loaded: false, busy: false };
   var gmail94State = { loaded: false, busy: false };
-  var gpmState = { loaded: false, busy: false };
+  var mlState = { loaded: false, busy: false };
 
   function setTgStatus(text, kind) {
     if (!dom.tgStatus) return;
@@ -476,133 +484,177 @@
       });
   }
 
-  function setGPMStatus(text, kind) {
-    if (!dom.gpmStatus) return;
-    dom.gpmStatus.textContent = text || "";
-    dom.gpmStatus.className = "proxy-pool-status muted" + (kind ? " proxy-pool-status-" + kind : "");
+  // ── Multilogin section ───────────────────────────────────────────────
+  function setMLStatus(text, kind) {
+    if (!dom.mlStatus) return;
+    dom.mlStatus.textContent = text || "";
+    dom.mlStatus.className = "proxy-pool-status muted" + (kind ? " proxy-pool-status-" + kind : "");
   }
 
-  function setGPMBadge(text, connected) {
-    if (!dom.gpmBadge) return;
-    dom.gpmBadge.textContent = text;
-    dom.gpmBadge.className = "badge " + (connected ? "badge-success" : "badge-muted");
+  function setMLBadge(text, ok) {
+    if (!dom.mlBadge) return;
+    dom.mlBadge.textContent = text;
+    dom.mlBadge.className = "badge " + (ok ? "badge-success" : "badge-muted");
   }
 
-  function readGPMPort() {
-    var port = Number(dom.gpmApiPort.value);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new Error("API port phải là số nguyên từ 1 đến 65535.");
+  // api() ném Error("HTTP <code>: <body>"); body lỗi Multilogin là {detail:{code,message}}.
+  function mlErrorMessage(err) {
+    var raw = String((err && err.message) || err || "");
+    var idx = raw.indexOf(": ");
+    if (raw.indexOf("HTTP ") === 0 && idx > 0) {
+      try {
+        var detail = JSON.parse(raw.slice(idx + 2)).detail;
+        if (detail && typeof detail === "object" && detail.message) return detail.message;
+        if (typeof detail === "string") return detail;
+      } catch (e) { /* body không phải JSON: giữ nguyên */ }
     }
-    return port;
+    return raw;
   }
 
-  function populateGPMGroups(groups, selectedId) {
-    dom.gpmGroupId.innerHTML = "";
-    (groups || []).forEach(function (group) {
+  function formatBytes(n) {
+    if (typeof n !== "number" || !isFinite(n) || n < 0) return "—";
+    var units = ["B", "KiB", "MiB", "GiB", "TiB"];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? String(n) : n.toFixed(2)) + " " + units[i];
+  }
+
+  function updateMLModeFields() {
+    var mode = dom.mlProxyMode.value;
+    dom.mlResidential.hidden = mode !== "multilogin_residential";
+    dom.mlIspFields.hidden = mode !== "multilogin_isp";
+  }
+
+  function populateMLIsp(proxies) {
+    dom.mlIspId.innerHTML = "";
+    (proxies || []).forEach(function (p) {
       var option = document.createElement("option");
-      option.value = group.id;
-      option.textContent = group.name + " (" + group.id + ")";
-      dom.gpmGroupId.appendChild(option);
+      option.value = p.id;
+      option.textContent = p.label ? p.label + " (" + p.id + ")" : p.id;
+      dom.mlIspId.appendChild(option);
     });
-    if (selectedId && (groups || []).some(function (group) { return group.id === selectedId; })) {
-      dom.gpmGroupId.value = selectedId;
-    }
-    if (!dom.gpmGroupId.options.length) {
+    if (!dom.mlIspId.options.length) {
       var empty = document.createElement("option");
       empty.value = "";
-      empty.textContent = "Không có group";
-      dom.gpmGroupId.appendChild(empty);
+      empty.textContent = "Không có ISP proxy";
+      dom.mlIspId.appendChild(empty);
     }
   }
 
-  function refreshGPMGroups(port, selectedId) {
-    return api("/api/gpmlogin/test", {
-      method: "POST",
-      body: JSON.stringify({ port: port, group_id: null }),
-    }).then(function (data) {
-      populateGPMGroups(data.groups, selectedId);
-      setGPMBadge("đã kết nối", true);
-      setGPMStatus(
-        "Kết nối thành công" + (data.sender ? " · " + data.sender : "") +
-        " · " + (data.groups || []).length + " group.",
-        "ok"
-      );
-      return data;
-    });
+  // Chọn ISP đã lưu; nếu chưa có trong danh sách (chưa Test) thì thêm option tạm.
+  function selectMLIsp(selectedId) {
+    if (!selectedId) return;
+    var found = Array.prototype.some.call(dom.mlIspId.options, function (o) { return o.value === selectedId; });
+    if (!found) {
+      var saved = document.createElement("option");
+      saved.value = selectedId;
+      saved.textContent = "Đã lưu (" + selectedId + ")";
+      dom.mlIspId.appendChild(saved);
+    }
+    dom.mlIspId.value = selectedId;
+  }
+  function applyMLConfig(config) {
+    dom.mlToken.value = "";
+    dom.mlToken.placeholder = config.token_configured
+      ? "•••• " + (config.token_last4 || "")
+      : "Nhập token để thay đổi";
+    dom.mlLauncherUrl.value = config.launcher_url || "";
+    dom.mlProxyMode.value = config.proxy_mode || "custom";
+    dom.mlCountry.value = config.proxy_country || "";
+    dom.mlProtocol.value = config.proxy_protocol || "socks5";
+    dom.mlSession.value = config.proxy_session || "sticky";
+    selectMLIsp(config.isp_proxy_id || "");
+    updateMLModeFields();
+    setMLBadge(config.token_configured ? "đã cấu hình" : "chưa cấu hình", !!config.token_configured);
   }
 
-  function loadGPMLogin() {
-    if (!dom.gpmApiPort) return Promise.resolve();
-    return api("/api/gpmlogin/config")
+  function readMLForm() {
+    var mode = dom.mlProxyMode.value;
+    var body = {
+      token: dom.mlToken.value.trim(),
+      proxy_mode: mode,
+      proxy_country: dom.mlCountry.value.trim().toUpperCase(),
+      proxy_protocol: dom.mlProtocol.value,
+      proxy_session: dom.mlSession.value,
+    };
+    var launcher = dom.mlLauncherUrl.value.trim();
+    if (launcher) body.launcher_url = launcher;
+    if (mode === "multilogin_residential" && !/^[A-Z]{2}$/.test(body.proxy_country)) {
+      throw new Error("Country phải gồm đúng 2 chữ cái (VD: US).");
+    }
+    if (mode === "multilogin_isp") {
+      if (!dom.mlIspId.value) throw new Error("Hãy chọn một ISP proxy (bấm Test / Refresh để tải danh sách).");
+      body.isp_proxy_id = dom.mlIspId.value;
+    }
+    if (!body.proxy_country) body.proxy_country = "US"; // server luôn yêu cầu 2 ký tự
+    return body;
+  }
+
+  function setMLBusy(busy) {
+    mlState.busy = busy;
+    dom.mlSave.disabled = busy;
+    dom.mlTest.disabled = busy;
+  }
+
+  function loadMultilogin() {
+    if (!dom.mlToken) return Promise.resolve();
+    return api("/api/multilogin/config")
       .then(function (config) {
-        dom.gpmApiPort.value = config.port || 9495;
-        return refreshGPMGroups(config.port || 9495, config.group_id).catch(function (err) {
-          if (config.group_id) populateGPMGroups([{ id: config.group_id, name: config.group_name || "Group đã lưu" }], config.group_id);
-          setGPMBadge("kết nối lỗi", false);
-          setGPMStatus("Test thất bại: " + err.message, "fail");
-        });
+        applyMLConfig(config);
+        mlState.loaded = true;
       })
-      .finally(function () { gpmState.loaded = true; });
-  }
-
-  function testGPMLogin() {
-    if (gpmState.busy || !dom.gpmApiPort) return;
-    var port;
-    try { port = readGPMPort(); } catch (err) {
-      setGPMStatus(err.message, "fail");
-      return;
-    }
-    var selected = dom.gpmGroupId.value;
-    gpmState.busy = true;
-    dom.gpmTest.disabled = true;
-    setGPMStatus("Đang kết nối…", null);
-    refreshGPMGroups(port, selected)
       .catch(function (err) {
-        setGPMBadge("kết nối lỗi", false);
-        setGPMStatus("Test thất bại: " + err.message, "fail");
-      })
-      .finally(function () {
-        gpmState.busy = false;
-        dom.gpmTest.disabled = false;
+        setMLStatus("Load thất bại: " + mlErrorMessage(err), "fail");
       });
   }
 
-  function saveGPMLogin() {
-    if (gpmState.busy || !dom.gpmApiPort) return;
-    var port;
-    try { port = readGPMPort(); } catch (err) {
-      setGPMStatus(err.message, "fail");
-      return;
-    }
-    var groupId = dom.gpmGroupId.value;
-    if (!groupId) {
-      setGPMStatus("Hãy chọn một group GPMLogin.", "fail");
-      return;
-    }
-    gpmState.busy = true;
-    dom.gpmSave.disabled = true;
-    dom.gpmTest.disabled = true;
-    setGPMStatus("Đang kiểm tra và lưu…", null);
-    api("/api/gpmlogin/config", {
-      method: "POST",
-      body: JSON.stringify({ port: port, group_id: groupId }),
-    })
+  function testMultilogin() {
+    if (mlState.busy || !dom.mlToken) return;
+    var body = { token: dom.mlToken.value.trim() };
+    var launcher = dom.mlLauncherUrl.value.trim();
+    if (launcher) body.launcher_url = launcher;
+    var selected = dom.mlIspId.value;
+    setMLBusy(true);
+    setMLStatus("Đang kết nối…", null);
+    api("/api/multilogin/test", { method: "POST", body: JSON.stringify(body) })
       .then(function (data) {
-        populateGPMGroups(data.groups, data.group_id);
-        setGPMBadge("đã cấu hình", true);
-        setGPMStatus("Đã lưu · " + data.group_name, "ok");
+        populateMLIsp(data.isp_proxies);
+        selectMLIsp(selected);
+        dom.mlTraffic.textContent = formatBytes(data.traffic_bytes);
+        setMLBadge("đã kết nối", true);
+        setMLStatus(
+          "Kết nối thành công · launcher " + (data.launcher_version || "?") +
+          " · " + (data.isp_proxies || []).length + " ISP proxy.",
+          "ok"
+        );
       })
       .catch(function (err) {
-        setGPMBadge("lưu lỗi", false);
-        setGPMStatus("Lưu thất bại: " + err.message, "fail");
+        setMLBadge("kết nối lỗi", false);
+        setMLStatus("Test thất bại: " + mlErrorMessage(err), "fail");
       })
-      .finally(function () {
-        gpmState.busy = false;
-        dom.gpmSave.disabled = false;
-        dom.gpmTest.disabled = false;
-      });
+      .finally(function () { setMLBusy(false); });
   }
 
+  function saveMultilogin() {
+    if (mlState.busy || !dom.mlToken) return;
+    var body;
+    try { body = readMLForm(); } catch (err) {
+      setMLStatus(err.message, "fail");
+      return;
+    }
+    setMLBusy(true);
+    setMLStatus("Đang lưu…", null);
+    api("/api/multilogin/config", { method: "POST", body: JSON.stringify(body) })
+      .then(function (config) {
+        applyMLConfig(config);
+        setMLStatus("Đã lưu.", "ok");
+      })
+      .catch(function (err) {
+        setMLBadge("lưu lỗi", false);
+        setMLStatus("Lưu thất bại: " + mlErrorMessage(err), "fail");
+      })
+      .finally(function () { setMLBusy(false); });
+  }
   // ── Paste modal ──────────────────────────────────────────────────────────
   function openPaste() {
     dom.pasteTextarea.value = "";
@@ -663,8 +715,9 @@
     if (dom.tgTest) dom.tgTest.addEventListener("click", testTelegram);
     if (dom.gmail94Save) dom.gmail94Save.addEventListener("click", saveGmail94);
     if (dom.gmail94Test) dom.gmail94Test.addEventListener("click", testGmail94);
-    if (dom.gpmSave) dom.gpmSave.addEventListener("click", saveGPMLogin);
-    if (dom.gpmTest) dom.gpmTest.addEventListener("click", testGPMLogin);
+    if (dom.mlSave) dom.mlSave.addEventListener("click", saveMultilogin);
+    if (dom.mlTest) dom.mlTest.addEventListener("click", testMultilogin);
+    if (dom.mlProxyMode) dom.mlProxyMode.addEventListener("change", updateMLModeFields);
     if (dom.loginFlow) dom.loginFlow.addEventListener("change", saveLoginFlow);
 
     dom.modeSelect.addEventListener("change", function () {
@@ -714,8 +767,8 @@
       if (e.detail && e.detail.tab === "settings" && !gmail94State.loaded) {
         loadGmail94();
       }
-      if (e.detail && e.detail.tab === "settings" && !gpmState.loaded) {
-        loadGPMLogin();
+      if (e.detail && e.detail.tab === "settings" && !mlState.loaded) {
+        loadMultilogin();
       }
     });
 
@@ -724,7 +777,7 @@
       load();
       loadTelegram();
       loadGmail94();
-      loadGPMLogin();
+      loadMultilogin();
     }
   }
 

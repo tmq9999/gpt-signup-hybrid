@@ -31,6 +31,7 @@ from request_phase import RequestPhaseError, run_request_phase
 
 if TYPE_CHECKING:
     from db.repositories import ComboRepository
+    from multilogin_integration import MultiloginConfig
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -151,8 +152,12 @@ async def run_signup(
     combo_repo: "ComboRepository | None" = None,
     on_checkpoint=None,
     mail_provider_override: MailProvider | None = None,
+    multilogin_config: "MultiloginConfig | None" = None,
 ) -> SignupResult:
     """Chạy signup, return SignupResult.
+
+    multilogin_config: bắt buộc khi reg_mode='multilogin' (token nằm ở đây,
+        không nằm trong SignupRequest); bị bỏ qua ở các mode khác.
 
     on_checkpoint: callback(stage:str) — gọi khi vượt mốc quan trọng (đã lấy
         được OTP) để watchdog bên ngoài gia hạn deadline, tránh kill job ngay
@@ -161,7 +166,7 @@ async def run_signup(
     Routing:
       - reg_mode="pure_request" → full HTTP-only (curl_cffi + sentinel)
       - reg_mode="browser" (default) → Camoufox/Playwright Phase 1 + HTTP Phase 2
-      - reg_mode="gpmlogin" → retained GPMLogin profile over CDP + HTTP Phase 2
+      - reg_mode="multilogin" → Multilogin Quick Profile over CDP + HTTP Phase 2
     """
     settings = load_settings()
 
@@ -215,7 +220,7 @@ async def run_signup(
                 result.email = request.email
 
         # ═══════════════════════════════════════════════════════════
-        # MODE: browser/gpmlogin — Playwright Phase 1 + HTTP Phase 2
+        # MODE: browser/multilogin — Playwright Phase 1 + HTTP Phase 2
         # ═══════════════════════════════════════════════════════════
         else:
             # ── Phase 1: browser → poll OTP → submit OTP → /about-you ──
@@ -230,6 +235,7 @@ async def run_signup(
                 otp_started_at=otp_started_at,
                 log=log,
                 on_checkpoint=on_checkpoint,
+                multilogin_config=multilogin_config,
             )
             result.phase1_seconds = time.monotonic() - t_p1
             result.otp_seconds = otp_seconds

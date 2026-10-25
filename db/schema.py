@@ -1,7 +1,7 @@
 """Schema definitions — DDL strings và version management cho SQLite persistence layer."""
 
 # Schema version hiện tại. Tăng khi có thay đổi DDL.
-CURRENT_VERSION = 13
+CURRENT_VERSION = 14
 
 # --- DDL: Schema version tracking ---
 
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     combo TEXT NOT NULL,
     mail_mode TEXT NOT NULL DEFAULT 'outlook',
     reg_mode TEXT NOT NULL DEFAULT 'browser'
-        CHECK(reg_mode IN ('browser', 'gpmlogin', 'pure_request')),
+        CHECK(reg_mode IN ('browser', 'multilogin', 'pure_request')),
     status TEXT NOT NULL DEFAULT 'queued'
         CHECK(status IN ('queued', 'running', 'success', 'error', 'cancelled')),
     error TEXT,
@@ -596,5 +596,53 @@ MIGRATIONS: dict[int, list[str]] = {
         "WHERE job_logs.job_id = jobs.id "
         "AND instr(job_logs.line, '[GPMLogin]') > 0"
         ");",
+    ],
+    # v14: replace the GPMLogin engine with Multilogin. SQLite cannot alter a
+    # CHECK constraint, so jobs is rebuilt (same pattern as v3). The engine runs
+    # migrations with PRAGMA foreign_keys=OFF, so dropping jobs does not touch
+    # job_logs rows; its FK keeps resolving to the renamed table by name.
+    # Legacy 'gpmlogin' jobs fall back to 'browser'; gpm.* settings are removed.
+    14: [
+        "CREATE TABLE jobs_new (\n"
+        "    id TEXT PRIMARY KEY,\n"
+        "    email TEXT NOT NULL,\n"
+        "    combo TEXT NOT NULL,\n"
+        "    mail_mode TEXT NOT NULL DEFAULT 'outlook',\n"
+        "    reg_mode TEXT NOT NULL DEFAULT 'browser'\n"
+        "        CHECK(reg_mode IN ('browser', 'multilogin', 'pure_request')),\n"
+        "    status TEXT NOT NULL DEFAULT 'queued'\n"
+        "        CHECK(status IN ('queued', 'running', 'success', 'error', 'cancelled')),\n"
+        "    error TEXT,\n"
+        "    password TEXT,\n"
+        "    secret TEXT,\n"
+        "    first_code TEXT,\n"
+        "    user_id TEXT,\n"
+        "    session_path TEXT,\n"
+        "    payment_link TEXT,\n"
+        "    session_data TEXT,\n"
+        "    region TEXT,\n"
+        "    mail_order_id TEXT,\n"
+        "    mail_service TEXT,\n"
+        "    created_at REAL NOT NULL,\n"
+        "    started_at REAL,\n"
+        "    finished_at REAL,\n"
+        "    job_type TEXT NOT NULL DEFAULT 'signup'\n"
+        ");",
+        "INSERT INTO jobs_new (\n"
+        "    id, email, combo, mail_mode, reg_mode, status, error, password, secret,\n"
+        "    first_code, user_id, session_path, payment_link, session_data, region,\n"
+        "    mail_order_id, mail_service, created_at, started_at, finished_at, job_type\n"
+        ") SELECT\n"
+        "    id, email, combo, mail_mode,\n"
+        "    CASE reg_mode WHEN 'gpmlogin' THEN 'browser' ELSE reg_mode END,\n"
+        "    status, error, password, secret,\n"
+        "    first_code, user_id, session_path, payment_link, session_data, region,\n"
+        "    mail_order_id, mail_service, created_at, started_at, finished_at, job_type\n"
+        "FROM jobs;",
+        "DROP TABLE jobs;",
+        "ALTER TABLE jobs_new RENAME TO jobs;",
+        "CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);",
+        "CREATE INDEX IF NOT EXISTS idx_jobs_email ON jobs(email);",
+        "DELETE FROM settings WHERE key IN ('gpm.api_port', 'gpm.group_id');",
     ],
 }

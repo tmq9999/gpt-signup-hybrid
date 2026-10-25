@@ -122,6 +122,16 @@ fi
 .venv/bin/python -m pip install -q -e "$GMAIL94_SRC"
 .venv/bin/python scripts/check_gmail94_sdk.py
 
+# Multilogin SDK (Python >= 3.11): env override first, otherwise local MultiloginSDK folder.
+MULTILOGIN_SRC="${MULTILOGIN_SDK_PATH:-$ROOT_DIR/MultiloginSDK}"
+if [ ! -f "$MULTILOGIN_SRC/pyproject.toml" ]; then
+  echo "ERROR: Multilogin SDK not found at $MULTILOGIN_SRC" >&2
+  echo "Set MULTILOGIN_SDK_PATH to the MultiloginSDK repository." >&2
+  exit 1
+fi
+.venv/bin/python -m pip install -q -e "$MULTILOGIN_SRC"
+.venv/bin/python scripts/check_multilogin_sdk.py
+
 # 3. Tạo shim dir + symlink + .pth để Python import được package
 #    bất kể folder gốc tên gì (gpt_signup_hybrid_clean, foo, …).
 SITE_PKG="$(.venv/bin/python -c 'import site; print(site.getsitepackages()[0])')"

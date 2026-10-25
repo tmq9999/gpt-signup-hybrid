@@ -11,9 +11,9 @@ Flow (theo HAR mới):
   8. Đợi session-token cookie (đã login)
   9. Exfil cookies → BrowserHandoff
 
-Retry (account đã tồn tại):
-  - Register trả lỗi "already exists" → fallback OTP-only login
-  - HOẶC: OTP → login → chatgpt.com
+Account đã tồn tại:
+  - Chỉ login bằng password đã cung cấp
+  - Password bị từ chối → fail-fast, không fallback OTP-only
 
 Kết quả: BrowserHandoff đủ context để Phase 2 extract session/access_token.
 """
@@ -33,13 +33,18 @@ from urllib.parse import parse_qs, urlparse
 from config import Settings, ensure_runtime_dirs, prepare_profile_dir
 from mail_providers import MailProvider, OutlookComboError
 from models import BrowserHandoff, SignupRequest
-from gpmlogin_integration import open_gpmlogin_signup_context
+from multilogin_integration import (
+    MultiloginConfig,
+    MultiloginIntegrationError,
+    open_multilogin_signup_context,
+)
 from _nextauth_bootstrap import bootstrap_authorize_url
 from _browser_retry import (
     DRIVER_DEAD_MARKERS as _DRIVER_DEAD_MARKERS,
     LAUNCH_RETRY_BACKOFF as _LAUNCH_RETRY_BACKOFF,
     LAUNCH_RETRY_MAX as _LAUNCH_RETRY_MAX,
     is_driver_dead_error as _is_driver_dead_error,
+    is_navigation_abort_error as _is_navigation_abort_error,
     is_navigation_timeout as _is_navigation_timeout,
     is_network_error as _is_network_error,
     parse_proxy_for_playwright as _parse_proxy,
@@ -80,27 +85,6 @@ _REQUIRED_AUTH_COOKIES = (
 # ─────────────────────────────────────────────────────────────────────
 # JS helpers
 # ─────────────────────────────────────────────────────────────────────
-
-# JS: POST /api/accounts/user/register trên auth.openai.com page context
-_REGISTER_USER_JS = r"""
-async ({username, password}) => {
-    const res = await fetch('/api/accounts/user/register', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-            'Origin': window.location.origin,
-            'Referer': window.location.origin + '/create-account/password',
-        },
-        body: JSON.stringify({username, password}),
-    });
-    const text = await res.text();
-    let body = null;
-    try { body = JSON.parse(text); } catch { body = text; }
-    return {status: res.status, body};
-}
-"""
 
 # JS: fill /about-you (Sentinel monitor form interactions)
 _PAGE_CREATE_ACCOUNT_JS = r"""
@@ -208,108 +192,109 @@ async def _bootstrap_oauth_url(page, *, email: str, device_id: str, logging_id: 
     return url
 
 
-async def _register_with_password(page, *, email: str, password: str, log) -> str:
-    """Đăng ký account bằng POST /api/accounts/user/register trên auth.openai.com.
+async def _navigate_authorize(ctx, authorize_url: str, *, log):
+    """Navigate OAuth authorize on a fresh tab to avoid detached bootstrap frames."""
+    page = await ctx.new_page()
+    log("[browser] opening authorize URL in fresh page")
+    await page.goto(authorize_url, wait_until="commit", timeout=60000)
+    return page
 
-    Flow:
-      1. Click "Continue with password" (nếu cần)
-      2. POST /api/accounts/user/register {username, password}
-      3. GET continue_url (/email-otp/send) → trigger OTP
 
-    Returns: "otp_sent" (success) hoặc raise error.
-    """
-    # Click "Continue with password" button nếu đang ở /email-verification
-    try:
-        pwd_btn = page.locator(
-            'button:has-text("password"), a:has-text("password"), '
-            '[role="button"]:has-text("password")'
+async def _register_with_password(page, *, email: str, password: str, log) -> None:
+    """Submit password form and require server acceptance before OTP."""
+    password_url = "https://auth.openai.com/create-account/password"
+    if urlparse(page.url).path != "/create-account/password":
+        log("[browser] forcing password registration page before OTP")
+        password_page = await page.goto(
+            password_url,
+            wait_until="domcontentloaded",
+            timeout=30_000,
         )
-        if await pwd_btn.count() > 0:
-            btn_text = await pwd_btn.first.text_content(timeout=1000)
-            await pwd_btn.first.click(timeout=3000)
-            log(f"[browser] clicked password button: {(btn_text or '').strip()[:60]}")
-            # Đợi page navigate tới /create-account/password (SPA)
-            deadline = time.monotonic() + 10.0
-            while time.monotonic() < deadline:
-                if "password" in page.url:
-                    break
-                # Hoặc password input visible
-                try:
-                    pwd_input = page.locator('input[type="password"]').first
-                    if await pwd_input.is_visible(timeout=500):
-                        break
-                except Exception:
-                    pass
-                await asyncio.sleep(0.3)
-            log(f"[browser] page ready: {page.url.split('?')[0]}")
+        password_status = getattr(password_page, "status", None)
+        if password_status is not None and not 200 <= password_status < 400:
+            raise BrowserPhaseError(f"password page HTTP {password_status}")
+
+    password_input = None
+    for selector in ('input[type="password"]', 'input[name="password"]'):
+        candidate = page.locator(selector).first
+        try:
+            if await candidate.is_visible(timeout=2_000):
+                password_input = candidate
+                break
+        except Exception:
+            continue
+    if password_input is None:
+        raise BrowserPhaseError(
+            f"password page has no visible password input. URL: {page.url}"
+        )
+
+    submit_button = page.locator(
+        'button[type="submit"], button:has-text("Continue")'
+    ).first
+
+    def is_register_response(response) -> bool:
+        parsed = urlparse(response.url)
+        method = str(getattr(response.request, "method", "")).upper()
+        return (
+            method == "POST"
+            and parsed.scheme == "https"
+            and parsed.netloc == "auth.openai.com"
+            and parsed.path == "/api/accounts/user/register"
+        )
+
+    await password_input.fill(password)
+    log(f"[browser] submitting password form (email={email})")
+    async with page.expect_response(is_register_response, timeout=30_000) as response_info:
+        await submit_button.click(timeout=5_000)
+    register_response = await response_info.value
+    register_status = register_response.status
+    try:
+        register_body = await register_response.json()
     except Exception:
-        pass
+        register_body = None
 
-    await asyncio.sleep(0.5)
+    if register_status != 200:
+        detail = json.dumps(register_body) if isinstance(register_body, dict) else ""
+        raise BrowserPhaseError(
+            f"register failed HTTP {register_status}: {detail[:200]}"
+        )
+    if not isinstance(register_body, dict):
+        raise BrowserPhaseError("register HTTP 200 without JSON body")
 
-    # Check: nếu page ở /log-in/password → account đã tồn tại → login thay vì register
-    if "log-in" in page.url:
-        log("[browser] account exists → login with password")
-        # Fill password form
-        pwd_input = None
-        for sel in ('input[type="password"]', 'input[name="password"]'):
-            try:
-                loc = page.locator(sel).first
-                if await loc.is_visible(timeout=2000):
-                    pwd_input = loc
-                    break
-            except Exception:
-                continue
-        if pwd_input:
-            await pwd_input.click(force=True, timeout=3000)
-            await pwd_input.fill("")
-            await pwd_input.type(password, delay=50)
-            await asyncio.sleep(0.3)
-            for btn in ('button[type="submit"]', 'button:has-text("Continue")'):
-                try:
-                    await page.click(btn, timeout=3000)
-                    break
-                except Exception:
-                    continue
-            log("[browser] submitted login password")
-            return "login"
-        raise BrowserPhaseError(f"login page but no password input. URL: {page.url}")
+    continue_url = register_body.get("continue_url")
+    if not isinstance(continue_url, str) or not continue_url:
+        raise BrowserPhaseError("register HTTP 200 missing continue_url")
+    if continue_url.startswith("/"):
+        continue_url = f"https://auth.openai.com{continue_url}"
+    parsed_continue = urlparse(continue_url)
+    if (
+        parsed_continue.scheme != "https"
+        or parsed_continue.netloc != "auth.openai.com"
+        or parsed_continue.path != "/api/accounts/email-otp/send"
+    ):
+        raise BrowserPhaseError(f"register returned invalid continue_url: {continue_url}")
 
-    # POST /api/accounts/user/register
-    log(f"[browser] POST /api/accounts/user/register (email={email})")
-    result = await page.evaluate(_REGISTER_USER_JS, {"username": email, "password": password})
+    # Give the frontend a short chance to consume continue_url itself. This
+    # avoids sending a second OTP when the native form handler already did it.
+    frontend_deadline = time.monotonic() + 3.0
+    while time.monotonic() < frontend_deadline:
+        current_path = urlparse(page.url).path
+        if current_path in ("/email-verification", "/email-otp"):
+            log("[browser] register OK → frontend opened OTP page")
+            return
+        await asyncio.sleep(0.1)
 
-    if not isinstance(result, dict):
-        raise BrowserPhaseError(f"register unexpected result: {result}")
-
-    status = result.get("status")
-    body = result.get("body") or {}
-
-    if status == 200:
-        # Success → navigate tới continue_url để trigger OTP send
-        continue_url = None
-        if isinstance(body, dict):
-            continue_url = body.get("continue_url")
-        log(f"[browser] register OK → continue_url={continue_url}")
-
-        if continue_url:
-            if continue_url.startswith("/"):
-                continue_url = f"https://auth.openai.com{continue_url}"
-            await page.goto(continue_url, wait_until="domcontentloaded")
-            log("[browser] OTP send triggered")
-        # Đợi 1s để page settle — otp_started_at sẽ được set SAU đây bởi caller
-        await asyncio.sleep(1.0)
-        return "otp_sent"
-
-    # Error cases
-    body_str = json.dumps(body) if isinstance(body, dict) else str(body or "")
-
-    # Account already exists → fallback: submit OTP trực tiếp (email đã gửi)
-    if "already" in body_str.lower() or "exists" in body_str.lower() or status == 409:
-        log(f"[browser] register: account already exists (HTTP {status}) — fallback OTP login")
-        return "already_exists"
-
-    raise BrowserPhaseError(f"register failed HTTP {status}: {body_str[:200]}")
+    send_response = await page.goto(
+        continue_url,
+        wait_until="domcontentloaded",
+        timeout=30_000,
+    )
+    send_status = getattr(send_response, "status", None)
+    if send_status is None or not 200 <= send_status < 400:
+        raise BrowserPhaseError(f"OTP send HTTP {send_status or 'unknown'}")
+    if urlparse(page.url).path not in ("/email-verification", "/email-otp"):
+        raise BrowserPhaseError(f"OTP send did not reach verification page: {page.url}")
+    log("[browser] register OK → OTP send confirmed")
 
 
 async def _wait_otp_form(page, *, timeout_seconds: float, log) -> str:
@@ -432,52 +417,13 @@ async def _submit_otp_via_api(ctx, *, otp_code: str, log) -> None:
         )
 
 
-async def _wait_after_login(page, *, timeout_seconds: float, log) -> str:
-    """Sau submit login password, đợi:
-    - chatgpt.com (login OK, không cần OTP)
-    - /email-verification (cần OTP)
-    - error
-    Returns: 'chatgpt' hoặc 'otp_required'.
-    """
-    deadline = time.monotonic() + timeout_seconds
-    while time.monotonic() < deadline:
-        cur = page.url
-        if "chatgpt.com" in cur and "auth.openai.com" not in cur and "/auth/error" not in cur:
-            log("[browser] login OK — redirected to chatgpt.com")
-            return "chatgpt"
-        if "/email-verification" in cur or "/email-otp" in cur:
-            log("[browser] login requires OTP")
-            return "otp_required"
-        if "/auth/error" in cur:
-            raise BrowserPhaseError(f"login error page: {cur}")
-        # Detect OTP form xuất hiện (SPA case)
-        try:
-            otp_input = page.locator('input[name="code"], input[autocomplete="one-time-code"]').first
-            if await otp_input.is_visible(timeout=300):
-                log("[browser] login OTP form detected (SPA)")
-                return "otp_required"
-        except Exception:
-            pass
-        # Detect login error (sai password)
-        try:
-            err_el = page.locator('[role="alert"], [class*="error"]').first
-            err_text = await err_el.text_content(timeout=300)
-            if err_text and ("incorrect" in err_text.lower() or "wrong password" in err_text.lower() or "invalid" in err_text.lower()):
-                raise BrowserPhaseError(f"login error: {err_text.strip()}")
-        except BrowserPhaseError:
-            raise
-        except Exception:
-            pass
-        await asyncio.sleep(0.5)
-    raise BrowserPhaseError(f"timeout {timeout_seconds}s after login submit. URL: {page.url}")
-
-
 async def _detect_screen(page) -> str:
     """Detect màn hình hiện tại từ URL + DOM. Return 1 trong:
       - 'chatgpt'              : đã login xong, page ở chatgpt.com
       - 'about_you'            : form name+age (auth.openai.com/about-you)
       - 'mfa_challenge'        : account có 2FA → cần TOTP code từ authenticator
       - 'turnstile_challenge'  : Cloudflare Turnstile challenge visible
+      - 'otp_send_error'       : OpenAI rendered OTP form but did not send a code
       - 'otp'                  : OTP input visible (/email-verification or SPA)
       - 'password_create'      : /create-account/password (form set password mới)
       - 'password_login'       : /log-in/password (form login với account đã tồn tại)
@@ -514,6 +460,22 @@ async def _detect_screen(page) -> str:
         ).first
         if await mfa_text.is_visible(timeout=200):
             return "mfa_challenge"
+    except Exception:
+        pass
+
+    # Error text takes priority even when an SPA retains a password URL/input.
+    try:
+        body_text = await page.locator("body").inner_text(timeout=500)
+        normalized_body = (body_text or "").replace("’", "'").lower()
+        if any(
+            marker in normalized_body
+            for marker in (
+                "couldn't send code",
+                "could not send code",
+                "unable to send code",
+            )
+        ):
+            return "otp_send_error"
     except Exception:
         pass
 
@@ -696,15 +658,13 @@ async def _drive_signup_flow(
     deadline = time.monotonic() + overall_timeout
     otp_seconds_total = 0.0
     otp_already_polled = False  # tránh poll OTP nhiều lần trong cùng batch
-    register_attempted = False
+    signup_password_registered = False
     login_attempted = False
-    continue_clicked = False
     otp_submitted = False
     _otp_submit_ts: float | None = None
     _otp_reclick_done = False
     _otp_js_submit_done = False
     _otp_api_done = False
-    one_time_code_mode = False  # True sau khi click "Log in with a one-time code"
     tried_codes: set[str] = set()  # codes đã submit + bị reject
     pending_codes: list[str] = []  # codes chưa submit (mail delay catch)
     last_screen = None
@@ -712,11 +672,6 @@ async def _drive_signup_flow(
 
     while time.monotonic() < deadline:
         screen = await _detect_screen(page)
-
-        # Trong one-time code login flow, /email-verification hiển thị "Continue with password"
-        # nhưng ta muốn lấy OTP, không quay lại password
-        if one_time_code_mode and screen == "continue":
-            screen = "otp"
 
         if screen != last_screen:
             log(f"[flow] screen={screen} url={page.url.split('?')[0]}")
@@ -742,6 +697,15 @@ async def _drive_signup_flow(
             await asyncio.sleep(1.0)
             continue
 
+        if screen == "otp_send_error":
+            try:
+                body_text = await page.locator("body").inner_text(timeout=500)
+                detail = " ".join((body_text or "").split())[:200]
+            except Exception:
+                detail = "Couldn't send code"
+            detail = detail or "Couldn't send code"
+            raise BrowserPhaseError(f"OpenAI không gửi được OTP: {detail}")
+
         if screen == "mfa_challenge":
             # Account đã enable 2FA từ trước (combo đã từng dùng signup + 2FA).
             # Signup flow KHÔNG có TOTP secret để pass — fail-fast với message
@@ -752,75 +716,39 @@ async def _drive_signup_flow(
             )
 
         if screen == "continue":
-            if continue_clicked:
-                # Đã click rồi mà page chưa chuyển → đợi thêm rồi retry detect
-                await asyncio.sleep(1.0)
-                continue
-            _pwd_sel = (
-                'button:has-text("password"), a:has-text("password"), '
-                '[role="button"]:has-text("password")'
+            await _register_with_password(
+                page,
+                email=request.email,
+                password=request.password,
+                log=log,
             )
-            try:
-                pwd_btn = page.locator(_pwd_sel).first
-                btn_text = await pwd_btn.text_content(timeout=1000)
-                await pwd_btn.click(timeout=3000)
-                log(f"[flow] clicked password button: {(btn_text or '').strip()[:60]}")
-                continue_clicked = True
-            except Exception as exc:
-                log(f"[flow] click password button failed: {exc}")
-            await asyncio.sleep(1.5)
+            signup_password_registered = True
+            await asyncio.sleep(1.0)
             continue
 
         if screen == "password_create":
-            if register_attempted:
-                await asyncio.sleep(1.0)
-                continue
-            log(f"[flow] POST /api/accounts/user/register (email={request.email})")
-            result = await page.evaluate(
-                _REGISTER_USER_JS, {"username": request.email, "password": request.password},
+            await _register_with_password(
+                page,
+                email=request.email,
+                password=request.password,
+                log=log,
             )
-            register_attempted = True
-            if not isinstance(result, dict):
-                raise BrowserPhaseError(f"register unexpected result: {result}")
-            status = result.get("status")
-            body = result.get("body") or {}
-            if status == 200:
-                continue_url = body.get("continue_url") if isinstance(body, dict) else None
-                log(f"[flow] register OK → continue_url={continue_url}")
-                if continue_url:
-                    if continue_url.startswith("/"):
-                        continue_url = f"https://auth.openai.com{continue_url}"
-                    await page.goto(continue_url, wait_until="domcontentloaded")
-                await asyncio.sleep(1.0)
-                continue
-            body_str = json.dumps(body) if isinstance(body, dict) else str(body or "")
-            if "already" in body_str.lower() or "exists" in body_str.lower() or status == 409:
-                log("[flow] account already exists — page sẽ chuyển login")
-                await asyncio.sleep(1.5)
-                continue
-            raise BrowserPhaseError(f"register failed HTTP {status}: {body_str[:200]}")
+            signup_password_registered = True
+            await asyncio.sleep(1.0)
+            continue
 
         if screen == "password_login":
             if login_attempted:
-                # Detect sai password → click "Log in with a one-time code" để dùng OTP thay thế
-                if same_screen_count >= 3:
-                    try:
-                        err_el = page.locator('[role="alert"], [class*="error"]').first
-                        err_text = await err_el.text_content(timeout=300)
-                        if err_text and any(k in err_text.lower() for k in ("incorrect", "wrong", "invalid")):
-                            log(f"[flow] login password wrong ({err_text.strip()[:60]}) — trying one-time code fallback")
-                            otc_btn = page.locator(
-                                'button:has-text("Log in with a one-time code"), '
-                                'a:has-text("Log in with a one-time code")'
-                            ).first
-                            await otc_btn.click(timeout=5000)
-                            log("[flow] clicked 'Log in with a one-time code' — waiting for OTP screen")
-                            one_time_code_mode = True
-                            login_attempted = False  # reset để không loop vào đây nữa
-                            await asyncio.sleep(2.0)
-                            continue
-                    except Exception:
-                        pass
+                try:
+                    err_el = page.locator('[role="alert"], [class*="error"]').first
+                    err_text = await err_el.text_content(timeout=300)
+                except Exception:
+                    err_text = ""
+                if err_text and any(
+                    keyword in err_text.lower()
+                    for keyword in ("incorrect", "wrong", "invalid")
+                ):
+                    raise BrowserPhaseError(f"login error: {err_text.strip()}")
                 await asyncio.sleep(1.0)
                 continue
             log("[flow] login with password")
@@ -851,6 +779,17 @@ async def _drive_signup_flow(
             continue
 
         if screen == "otp":
+            if not signup_password_registered and not login_attempted:
+                await _register_with_password(
+                    page,
+                    email=request.email,
+                    password=request.password,
+                    log=log,
+                )
+                signup_password_registered = True
+                await asyncio.sleep(1.0)
+                continue
+
             # Detect "incorrect code" error → thử code kế (nếu có) hoặc resend + poll
             # Gate bằng `otp_submitted`: chỉ check error sau khi đã submit ít nhất 1 OTP.
             # Lý do: trang /email-verification fresh load có thể có element
@@ -993,8 +932,18 @@ async def _drive_signup_flow(
                     )
                 except OutlookComboError:
                     raise
-                except Exception:
+                except TimeoutError:
                     otp_code = None
+                except Exception as exc:
+                    # Gmail94 exposes its elapsed polling deadline as a typed
+                    # integration error. Other failures must stop the job;
+                    # treating API/data errors as timeouts triggers Resend.
+                    if getattr(exc, "code", None) == "otp_timeout":
+                        otp_code = None
+                    else:
+                        raise BrowserPhaseError(
+                            f"OTP provider failed: {type(exc).__name__}"
+                        ) from exc
                 if otp_code and otp_code not in tried_codes:
                     # Nhận code mới → fetch lại tất cả codes để catch mail delay
                     await asyncio.sleep(3.0)
@@ -1075,20 +1024,10 @@ async def _drive_signup_flow(
             continue
 
         if screen == "about_you":
-            # Set password TRƯỚC khi fill about_you — khi login bằng one-time code,
-            # account chưa có password. Gọi register endpoint set password mới
-            # trong session context đã verify OTP.
-            if one_time_code_mode:
-                try:
-                    reg = await page.evaluate(
-                        _REGISTER_USER_JS,
-                        {"username": request.email, "password": request.password},
-                    )
-                    st = reg.get("status") if isinstance(reg, dict) else None
-                    bd = reg.get("body") if isinstance(reg, dict) else reg
-                    log(f"[flow] set password (about_you ctx): HTTP {st}: {str(bd)[:100]}")
-                except Exception as exc:
-                    log(f"[flow] set password (about_you ctx) failed: {exc}")
+            if not signup_password_registered and not login_attempted:
+                raise BrowserPhaseError(
+                    "password not confirmed before about-you; refusing OTP-only signup"
+                )
             try:
                 await _wait_oai_sc(ctx, timeout_seconds=15, log=log)
             except BrowserPhaseError:
@@ -1105,138 +1044,6 @@ async def _drive_signup_flow(
         await asyncio.sleep(0.7)
 
     raise BrowserPhaseError(f"flow timeout {overall_timeout}s. last URL: {page.url}, last screen: {last_screen}")
-
-
-async def _handle_login_after_password(
-    *, ctx, page, request, mail_provider, callback_holder, log,
-) -> tuple[str, float]:
-    """Sau khi submit login password, xử lý cả 2 case:
-    - Login thẳng → chatgpt.com
-    - Cần OTP → poll OTP → submit → /about-you HOẶC chatgpt.com
-    Returns: (callback_url, otp_seconds).
-    """
-    otp_seconds = 0.0
-    login_branch = await _wait_after_login(page, timeout_seconds=20.0, log=log)
-    if login_branch == "chatgpt":
-        await _wait_chatgpt_session(ctx, page, timeout_seconds=30.0, log=log)
-        return callback_holder.get("url") or page.url, otp_seconds
-
-    # Cần OTP cho login (hoặc account chưa hoàn thành onboarding)
-    otp_selector = await _wait_otp_form(page, timeout_seconds=15.0, log=log)
-    await asyncio.sleep(2.0)
-    otp_started_at = datetime.now(timezone.utc).replace(microsecond=0)
-
-    t_otp = time.monotonic()
-    recipient = request.source_email or request.email
-    log(f"[browser] polling OTP for login (recipient={recipient})")
-    otp_code = await mail_provider.poll_otp(
-        recipient=recipient,
-        started_at=otp_started_at,
-        timeout_seconds=request.otp_timeout_seconds,
-        poll_interval_seconds=request.otp_poll_interval_seconds,
-        log=log,
-    )
-    otp_seconds = time.monotonic() - t_otp
-    log(f"[browser] login OTP={otp_code} in {otp_seconds:.1f}s")
-    await _submit_otp(ctx, page, otp_code=otp_code, otp_selector=otp_selector, log=log)
-
-    # Sau OTP có 2 case:
-    # 1. /about-you (account chưa onboard) → fill name+age → callback
-    # 2. chatgpt.com (login bình thường) → wait session-token
-    otp_branch = await _wait_after_otp(page, ctx=ctx, timeout_seconds=60.0, log=log)
-    if otp_branch == "signup":
-        await _wait_oai_sc(ctx, timeout_seconds=15, log=log)
-        callback_url = await _fill_about_you(
-            page,
-            name=request.name,
-            birthdate=request.birthdate,
-            timeout_seconds=30.0,
-            log=log,
-        )
-    else:
-        callback_url = callback_holder.get("url") or page.url
-
-    await _wait_chatgpt_session(ctx, page, timeout_seconds=60.0, log=log)
-    return callback_url, otp_seconds
-
-
-async def _wait_after_otp(page, *, ctx, timeout_seconds: float, log) -> str:
-    """Sau submit OTP, đợi navigation: /about-you (signup) hoặc chatgpt.com (login).
-
-    Returns: "signup" hoặc "login".
-    Escalation: 10s re-click → 18s JS submit → 25s API fallback → timeout.
-    """
-    deadline = time.monotonic() + timeout_seconds
-    start_ts = time.monotonic()
-    _reclick_done = False
-    _js_done = False
-    _api_done = False
-    while time.monotonic() < deadline:
-        cur = page.url
-        if "auth.openai.com/about-you" in cur:
-            log("[browser] reached /about-you (signup)")
-            return "signup"
-        if "chatgpt.com" in cur and "auth.openai.com" not in cur and "/auth/error" not in cur:
-            log("[browser] redirected to chatgpt.com (login — account exists)")
-            return "login"
-        if "auth/error" in cur:
-            raise BrowserPhaseError(f"error page: {cur}")
-        # SPA case: URL vẫn /email-verification nhưng form /about-you đã render
-        try:
-            name_el = page.locator('input[name="name"], input[autocomplete="name"]').first
-            if await name_el.is_visible(timeout=300):
-                log("[browser] detected /about-you form (SPA, URL unchanged)")
-                return "signup"
-        except Exception:
-            pass
-        # Check OTP error message (wrong code)
-        try:
-            err_el = page.locator('[role="alert"], [class*="error"]').first
-            err_text = await err_el.text_content(timeout=300)
-            if err_text and ("wrong" in err_text.lower() or "invalid" in err_text.lower() or "incorrect" in err_text.lower()):
-                raise BrowserPhaseError(f"OTP wrong code: {err_text.strip()}")
-        except BrowserPhaseError:
-            raise
-        except Exception:
-            pass
-        # Escalation: re-click → JS submit → API fallback
-        elapsed = time.monotonic() - start_ts
-        if elapsed > 10.0 and not _reclick_done:
-            try:
-                otp_input = page.locator('input[name="code"]').first
-                if await otp_input.is_visible(timeout=500):
-                    val = await otp_input.input_value()
-                    if val and len(val) == 6:
-                        log(f"[browser] OTP form still visible after {elapsed:.0f}s — retrying submit (url={cur})")
-                        for btn in ('button[type="submit"]', 'button:has-text("Continue")'):
-                            try:
-                                await page.click(btn, timeout=2000)
-                                log(f"[browser] re-clicked {btn}")
-                                break
-                            except Exception:
-                                continue
-            except Exception:
-                pass
-            _reclick_done = True
-        elif elapsed > 18.0 and not _js_done:
-            log("[browser] OTP UI click không work — thử form.submit() qua JS")
-            try:
-                await page.evaluate("() => { const f = document.querySelector('form'); if (f) f.submit(); }")
-            except Exception as exc:
-                log(f"[browser] JS form.submit() failed: {type(exc).__name__}: {exc}")
-            _js_done = True
-        elif elapsed > 25.0 and not _api_done:
-            log("[browser] OTP UI+JS không work — thử validate qua API")
-            try:
-                otp_input = page.locator('input[name="code"]').first
-                otp_val = await otp_input.input_value()
-                if otp_val and len(otp_val) == 6:
-                    await _submit_otp_via_api(ctx, otp_code=otp_val, log=log)
-            except Exception as exc:
-                log(f"[browser] API fallback failed: {type(exc).__name__}: {exc}")
-            _api_done = True
-        await asyncio.sleep(0.5)
-    raise BrowserPhaseError(f"timeout {timeout_seconds}s after OTP submit. URL: {page.url}")
 
 
 async def _check_about_you_extras(page, *, log) -> None:
@@ -1741,7 +1548,9 @@ async def _drive_signup_in_context(
             logging_id=logging_id,
             log=log,
         )
-        await page.goto(authorize_url, wait_until="domcontentloaded", timeout=60000)
+        # Keep the bootstrap tab isolated; Camoufox can detach its frame when
+        # a cross-origin OAuth redirect replaces the original document.
+        page = await _navigate_authorize(ctx, authorize_url, log=log)
         await asyncio.sleep(1.0)
 
         mark_otp_started()
@@ -1782,14 +1591,21 @@ async def run_browser_phase(
     otp_started_at: datetime,
     log,
     on_checkpoint=None,
+    multilogin_config: MultiloginConfig | None = None,
 ) -> tuple[BrowserHandoff, float]:
-    """Phase 1: browser signup + set password post-login.
+    """Phase 1: browser signup with password confirmed before OTP.
 
     on_checkpoint: callback(stage:str) — gọi khi đã lấy được OTP để watchdog
         bên ngoài gia hạn deadline (tránh kill job ngay sau khi có OTP).
+    multilogin_config: bắt buộc khi reg_mode='multilogin' (hydrate từ Settings
+        Store ở lớp gọi); không được đưa token vào SignupRequest.
 
     Returns: (handoff, otp_seconds).
     """
+    # Fail-fast: không tạo profile/dir khi thiếu cấu hình Multilogin.
+    if request.reg_mode == "multilogin" and multilogin_config is None:
+        raise BrowserPhaseError("Multilogin chưa được cấu hình (thiếu multilogin_config)")
+
     if request.tls_insecure:
         from config import warn_insecure_tls
         warn_insecure_tls("browser_phase")
@@ -2006,24 +1822,19 @@ async def run_browser_phase(
             else:
                 await playwright.stop()
 
-    async def _run_gpmlogin_once() -> tuple[str, float, str, list[dict[str, Any]]]:
-        if request.gpm_api_port is None or not request.gpm_group_id:
-            raise BrowserPhaseError("GPMLogin port/group chưa được cấu hình")
-        if request.headless:
-            log("[GPMLogin] forcing native headed browser (headless is blocked by ChatGPT)")
+    async def _run_multilogin_once() -> tuple[str, float, str, list[dict[str, Any]]]:
+        # multilogin_config đã được kiểm tra non-None ở đầu run_browser_phase.
         ctx = None
         page = None
         try:
-            async with open_gpmlogin_signup_context(
-                port=request.gpm_api_port,
-                group_id=request.gpm_group_id,
-                email=request.email,
+            async with open_multilogin_signup_context(
+                config=multilogin_config,
                 proxy=request.proxy,
-                headless=False,
+                headless=request.headless,
                 viewport=(w, h),
                 log=log,
             ) as (ctx, profile_id):
-                log(f"[GPMLogin] profile created: {profile_id}")
+                log(f"[Multilogin] quick profile started: {profile_id}")
                 page = ctx.pages[0] if ctx.pages else None
                 return await _drive_signup_in_context(
                     ctx=ctx,
@@ -2047,11 +1858,13 @@ async def run_browser_phase(
                     health = _browser_health(ctx, page)
             except Exception as health_exc:
                 health = f"health-snapshot-failed: {type(health_exc).__name__}: {health_exc}"
-            log(f"[browser] GPMLogin runner exception: {type(exc).__name__}: {exc} ({health})")
+            log(f"[browser] Multilogin runner exception: {type(exc).__name__}: {exc} ({health})")
+            if isinstance(exc, MultiloginIntegrationError):
+                raise BrowserPhaseError(f"Multilogin [{exc.code}]: {exc}") from exc
             raise
 
-    if request.reg_mode == "gpmlogin":
-        runner = _run_gpmlogin_once
+    if request.reg_mode == "multilogin":
+        runner = _run_multilogin_once
         launch_attempts = 1
     else:
         runner = _run_camoufox_once if engine == "camoufox" else _run_chromium_once
@@ -2080,6 +1893,7 @@ async def run_browser_phase(
                 retryable = (
                     _is_driver_dead_error(exc)
                     or _is_network_error(exc)
+                    or _is_navigation_abort_error(exc)
                     or _is_navigation_timeout(exc)
                 )
                 if not retryable:
@@ -2097,6 +1911,7 @@ async def run_browser_phase(
                     ) from exc
                 err_kind = (
                     "network/proxy" if _is_network_error(exc)
+                    else "navigation abort" if _is_navigation_abort_error(exc)
                     else "navigation timeout" if _is_navigation_timeout(exc)
                     else "driver pipe"
                 )
@@ -2122,6 +1937,7 @@ async def run_browser_phase(
         if last_exc is not None and (
             _is_driver_dead_error(last_exc)
             or _is_network_error(last_exc)
+            or _is_navigation_abort_error(last_exc)
             or _is_navigation_timeout(last_exc)
         ):
             raise BrowserPhaseError(

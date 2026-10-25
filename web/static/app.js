@@ -1056,9 +1056,9 @@
       applyMailMode(dom.mailModeSelect.value);
     });
 
-    // ── Reg Mode selector (browser / GPMLogin / pure_request) ────
+    // ── Reg Mode selector (browser / Multilogin / pure_request) ────
     const savedRegMode = Settings.get('reg_mode.current');
-    if (savedRegMode && ['browser', 'gpmlogin', 'pure_request'].includes(savedRegMode)) {
+    if (savedRegMode && ['browser', 'multilogin', 'pure_request'].includes(savedRegMode)) {
       dom.regModeSelect.value = savedRegMode;
     }
     dom.regModeSelect.addEventListener('change', () => {

@@ -21,14 +21,12 @@ class SignupRequest(BaseModel):
         description="Password để register account. Nếu None, runner gen random 12 ký tự.",
     )
 
-    # Registration mode: local browser, GPMLogin CDP, or pure HTTP.
+    # Registration mode: local browser, Multilogin CDP, or pure HTTP.
     reg_mode: str = Field(
         default="browser",
-        description="Registration mode: 'browser', 'gpmlogin', or 'pure_request'.",
-        pattern="^(browser|gpmlogin|pure_request)$",
+        description="Registration mode: 'browser', 'multilogin', or 'pure_request'.",
+        pattern="^(browser|multilogin|pure_request)$",
     )
-    gpm_api_port: int | None = Field(default=None, ge=1, le=65535, strict=True)
-    gpm_group_id: str | None = Field(default=None, min_length=1, max_length=128)
     source_email: str | None = Field(
         default=None,
         description="Mailbox poll OTP. Nếu None thì dùng `email`. Dùng khi smail khác email form.",

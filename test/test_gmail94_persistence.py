@@ -31,7 +31,7 @@ def _job(job_id: str, *, status: str = "queued", order_id=None, email="pending@g
 
 
 def main() -> None:
-    assert CURRENT_VERSION == 13
+    assert CURRENT_VERSION == 14
     with tempfile.TemporaryDirectory() as td:
         db_path = Path(td) / "fresh.db"
         engine = DatabaseEngine(db_path)
