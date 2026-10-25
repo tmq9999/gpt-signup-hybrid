@@ -10,7 +10,7 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
 from .auth import get_token, require_token  # token-based auth
 from .manager import get_manager, get_session_manager, get_link_manager, get_upi_manager, set_sse_mux
@@ -19,11 +19,13 @@ from .sse_mux import SseMux
 from payment_link import REGION_BILLING
 from gmail94_integration import Gmail94Gateway, Gmail94IntegrationError
 from multilogin_integration import (
+    AUTOMATION_TOKEN_EXPIRIES,
     MultiloginConfig,
     MultiloginIntegrationError,
     ProxyMode,
     inspect_multilogin,
     load_multilogin_config,
+    mint_automation_token,
     preflight as preflight_multilogin,
 )
 
@@ -59,6 +61,7 @@ _gmail94_gateway_factory = Gmail94Gateway
 # Hook cho test: thay bằng fake để không gọi Multilogin thật.
 _multilogin_inspector = inspect_multilogin
 _multilogin_preflight = preflight_multilogin
+_multilogin_minter = mint_automation_token
 
 # Track whether server is bound to loopback (safe to embed token in HTML)
 _is_loopback_bind: bool = True
@@ -1542,6 +1545,59 @@ async def set_multilogin_config(payload: SetMultiloginConfigRequest) -> JSONResp
     except RepositoryError as exc:
         raise HTTPException(422, {"code": "invalid_config", "message": str(exc)}) from None
     return JSONResponse(_multilogin_config_payload(repo))
+
+
+class MintAutomationTokenRequest(BaseModel):
+    """Đổi token tạm (Multilogin → Info → API token) thành automation token và lưu lại."""
+
+    token: str = Field(max_length=4096)
+    expiry: str = Field(default="1mo", max_length=16)
+
+    @field_validator("token")
+    @classmethod
+    def _token_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("token must not be empty")
+        return stripped
+
+    @field_validator("expiry")
+    @classmethod
+    def _expiry_allowed(cls, value: str) -> str:
+        if value not in AUTOMATION_TOKEN_EXPIRIES:
+            raise ValueError(f"expiry must be one of {', '.join(AUTOMATION_TOKEN_EXPIRIES)}")
+        return value
+
+
+@app.post("/api/multilogin/automation-token")
+async def mint_multilogin_automation_token(
+    payload: MintAutomationTokenRequest,
+) -> JSONResponse:
+    """Tạo automation token, lưu vào multilogin.token; không bao giờ trả token ra ngoài."""
+    from db.repositories import RepositoryError
+
+    repo = _get_settings_repo()
+    try:
+        launcher_url = repo.get("multilogin.launcher_url")
+        minted = await _multilogin_minter(
+            payload.token,
+            payload.expiry,
+            launcher_url=launcher_url if isinstance(launcher_url, str) else None,
+        )
+        _validated_multilogin_setting("multilogin.token", minted)
+        repo.set("multilogin.token", minted)
+    except MultiloginIntegrationError as exc:
+        raise _multilogin_http_error(exc) from None
+    except RepositoryError as exc:
+        raise HTTPException(422, {"code": "invalid_config", "message": str(exc)}) from None
+    config = _multilogin_config_payload(repo)
+    return JSONResponse(
+        {
+            "token_configured": config["token_configured"],
+            "token_last4": config["token_last4"],
+            "expiry": payload.expiry,
+        }
+    )
 
 
 class BulkSetRequest(BaseModel):

@@ -25,6 +25,8 @@ import web.auth as auth
 import web.server as server
 
 TOKEN = "ml-token-abcdef123456"
+TEMP_TOKEN = "temp-session-token-111111"
+MINTED = "minted-automation-token-9z8y7x"
 HEADERS = {"X-API-Token": "test-web-token"}
 STATUS = MultiloginStatus("1.2.3", 1024, (IspProxyInfo("isp-1", "active / available"),))
 
@@ -54,7 +56,7 @@ def env(tmp_path: Path, monkeypatch):
     repo = SettingsRepository(engine)
     events: list[str] = []
     manager = FakeManager(events)
-    calls = SimpleNamespace(inspect=[], preflight=[], purchases=0)
+    calls = SimpleNamespace(inspect=[], preflight=[], purchases=0, mint=[], mint_error=None)
 
     async def inspector(config):
         events.append("ml_inspect")
@@ -79,6 +81,14 @@ def env(tmp_path: Path, monkeypatch):
 
     monkeypatch.setattr(server, "_settings_repo", repo)
     monkeypatch.setattr(server, "_multilogin_inspector", inspector)
+    async def minter(api_token, expiry, *, launcher_url=None):
+        events.append("ml_mint")
+        calls.mint.append((api_token, expiry, launcher_url))
+        if calls.mint_error is not None:
+            raise calls.mint_error
+        return MINTED
+
+    monkeypatch.setattr(server, "_multilogin_minter", minter)
     monkeypatch.setattr(server, "_multilogin_preflight", preflight)
     monkeypatch.setattr(server, "_gmail94_gateway_factory", FakeGateway)
     monkeypatch.setattr(server, "get_manager", lambda *a, **k: manager)
@@ -295,6 +305,83 @@ def test_test_endpoint_error_mapping(env, code, status) -> None:
     assert response.status_code == status
     assert response.json()["detail"] == {"code": code, "message": f"msg {code}"}
     assert TOKEN not in response.text
+
+
+# ── POST /api/multilogin/automation-token ────────────────────────────────
+MINT_URL = "/api/multilogin/automation-token"
+
+
+def test_mint_stores_token_and_never_returns_it(env) -> None:
+    response = env.client.post(
+        MINT_URL, json={"token": f"  {TEMP_TOKEN} ", "expiry": "1w"}, headers=HEADERS
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        "token_configured": True, "token_last4": MINTED[-4:], "expiry": "1w",
+    }
+    assert MINTED not in response.text and TEMP_TOKEN not in response.text
+    assert env.repo.get("multilogin.token") == MINTED
+    assert env.calls.mint == [(TEMP_TOKEN, "1w", None)]
+
+
+def test_mint_default_expiry_is_one_month(env) -> None:
+    response = env.client.post(MINT_URL, json={"token": TEMP_TOKEN}, headers=HEADERS)
+    assert response.status_code == 200
+    assert response.json()["expiry"] == "1mo"
+    assert env.calls.mint[0][1] == "1mo"
+
+
+def test_mint_passes_stored_launcher_url(env) -> None:
+    env.repo.set("multilogin.launcher_url", "https://launcher.mlx.yt:45001")
+    env.client.post(MINT_URL, json={"token": TEMP_TOKEN}, headers=HEADERS)
+    assert env.calls.mint[0][2] == "https://launcher.mlx.yt:45001"
+
+
+@pytest.mark.parametrize("body", [
+    {"token": TEMP_TOKEN, "expiry": "10y"},
+    {"token": TEMP_TOKEN, "expiry": ""},
+    {"token": ""},
+    {"token": "   "},
+    {"token": "x" * 4097},
+    {},
+])
+def test_mint_rejects_invalid_input_without_calling_sdk(env, body) -> None:
+    response = env.client.post(MINT_URL, json=body, headers=HEADERS)
+    assert response.status_code == 422
+    assert env.calls.mint == []
+    assert env.repo.get("multilogin.token") is None
+
+
+def test_mint_unauthorized_keeps_existing_token(env) -> None:
+    _store_token(env)
+    env.calls.mint_error = MultiloginIntegrationError("unauthorized", "Token tạm hết hạn")
+    response = env.client.post(MINT_URL, json={"token": TEMP_TOKEN}, headers=HEADERS)
+    assert response.status_code == 422
+    assert response.json()["detail"] == {"code": "unauthorized", "message": "Token tạm hết hạn"}
+    assert TEMP_TOKEN not in response.text
+    assert env.repo.get("multilogin.token") == TOKEN
+
+
+def test_mint_failed_maps_to_502(env) -> None:
+    env.calls.mint_error = MultiloginIntegrationError("mint_failed", "fail")
+    response = env.client.post(MINT_URL, json={"token": TEMP_TOKEN}, headers=HEADERS)
+    assert response.status_code == 502
+    assert response.json()["detail"]["code"] == "mint_failed"
+
+
+def test_minted_token_not_exposed_by_config_or_settings(env) -> None:
+    env.client.post(MINT_URL, json={"token": TEMP_TOKEN}, headers=HEADERS)
+    config = env.client.get("/api/multilogin/config", headers=HEADERS)
+    assert config.status_code == 200
+    assert MINTED not in config.text and "token" not in config.json()
+    settings = env.client.get("/api/settings", headers=HEADERS)
+    assert settings.status_code == 200
+    assert MINTED not in settings.text
+
+
+def test_mint_requires_web_auth(env) -> None:
+    assert env.client.post(MINT_URL, json={"token": TEMP_TOKEN}).status_code in (401, 403)
+    assert env.calls.mint == []
 
 
 def test_endpoints_require_web_auth(env) -> None:

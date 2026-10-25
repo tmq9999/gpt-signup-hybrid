@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Literal
+from typing import Literal, get_args
 from urllib.parse import unquote, urlsplit
 
 from multilogin_sdk.client import AsyncMultiloginClient
@@ -18,6 +18,7 @@ from multilogin_sdk.errors import (
     MultiloginError,
     TransportError,
 )
+from multilogin_sdk.models.auth import ExpirationPeriod
 from multilogin_sdk.models.launcher import BrowserConnection, QuickProfileV3Request
 from multilogin_sdk.models.profiles import Flags, ProfileParameters, Proxy
 from multilogin_sdk.models.proxies import ProxyGenerateRequest
@@ -187,7 +188,7 @@ def parse_custom_proxy(proxy: str, *, default_type: str = "http") -> Proxy:
 
 
 def map_sdk_error(
-    exc: MultiloginError, *, stage: Literal["start", "generate", "inspect"]
+    exc: MultiloginError, *, stage: Literal["start", "generate", "inspect", "mint"]
 ) -> MultiloginIntegrationError:
     """Ánh xạ lỗi SDK sang mã ổn định; không đưa token/body/proxy vào thông điệp."""
     if isinstance(exc, LauncherUnavailable):
@@ -200,6 +201,12 @@ def map_sdk_error(
         )
     if isinstance(exc, (HttpError, ApiError)):
         status = exc.status_code
+        if status in (401, 403) and stage == "mint":
+            return MultiloginIntegrationError(
+                "unauthorized",
+                "Token tạm không hợp lệ hoặc đã hết hạn (chỉ sống khoảng 30–60 phút); "
+                "hãy copy lại API token từ Multilogin → Info.",
+            )
         if status in (401, 403):
             return MultiloginIntegrationError(
                 "unauthorized", "Token Multilogin không hợp lệ hoặc đã hết hạn."
@@ -208,6 +215,10 @@ def map_sdk_error(
             return MultiloginIntegrationError(
                 "proxy_in_use", "Proxy Multilogin đang được gán cho profile khác."
             )
+    if stage == "mint":
+        return MultiloginIntegrationError(
+            "mint_failed", "Multilogin không tạo được automation token."
+        )
     if stage == "generate":
         return MultiloginIntegrationError(
             "proxy_generate_failed", "Multilogin không tạo được proxy."
@@ -328,6 +339,52 @@ async def inspect_multilogin(config: MultiloginConfig) -> MultiloginStatus:
             traffic_bytes=await _fetch_traffic_bytes(client),
             isp_proxies=await _fetch_isp_proxies(client),
         )
+
+
+AUTOMATION_TOKEN_EXPIRIES: tuple[str, ...] = get_args(ExpirationPeriod)
+_MINT_TOKEN_MAX_LEN = 4096
+
+
+async def mint_automation_token(
+    api_token: str, expiry: str, *, launcher_url: str | None = None
+) -> str:
+    """Đổi token tạm (Multilogin → Info → API token) thành automation token.
+
+    Có tác dụng phụ: tạo token mới trên tài khoản Multilogin. Trả về token (chỉ để lưu).
+    """
+    if expiry not in AUTOMATION_TOKEN_EXPIRIES:
+        raise MultiloginIntegrationError(
+            "invalid_config", "Thời hạn automation token không hợp lệ."
+        )
+    temp_token = (api_token or "").strip()
+    if not temp_token:
+        raise MultiloginIntegrationError(
+            "token_missing", "Chưa nhập token tạm của Multilogin."
+        )
+    if len(temp_token) > _MINT_TOKEN_MAX_LEN:
+        raise MultiloginIntegrationError(
+            "invalid_config", "Token tạm của Multilogin quá dài."
+        )
+    config = MultiloginConfig(
+        token=SecretStr(temp_token),
+        launcher_url=launcher_url,
+        proxy_mode=ProxyMode.CUSTOM,
+        country=_DEFAULT_COUNTRY,
+        protocol=_DEFAULT_PROTOCOL,
+        session_type=_DEFAULT_SESSION,
+        isp_proxy_id=None,
+    )
+    async with _build_client(config) as client:
+        try:
+            response = await client.auth.automation_token(expiry)
+        except MultiloginError as exc:
+            raise map_sdk_error(exc, stage="mint") from None
+    minted = response.data.token.get_secret_value().strip()
+    if not minted:
+        raise MultiloginIntegrationError(
+            "mint_failed", "Multilogin không trả về automation token."
+        )
+    return minted
 
 
 def _check_isp_proxy(

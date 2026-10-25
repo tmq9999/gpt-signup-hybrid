@@ -86,8 +86,23 @@ class FakeProxies:
         return SimpleNamespace(data=self.owner.isp_items)
 
 
+class FakeAuth:
+    calls: list[str] = []
+    minted = "minted"
+
+    def __init__(self, owner: "FakeClient") -> None:
+        self.owner = owner
+
+    async def automation_token(self, expiry):
+        FakeAuth.calls.append(expiry)
+        if self.owner.mint_error:
+            raise self.owner.mint_error
+        return SimpleNamespace(data=SimpleNamespace(token=SecretStr(FakeAuth.minted)))
+
+
 class FakeClient:
     """Client giả; thuộc tính cấu hình đặt ở class, reset trong setUp."""
+    mint_error = None
 
     last: "FakeClient"
     version_error = None
@@ -103,6 +118,7 @@ class FakeClient:
         FakeClient.created_tokens.append(token)
         self.launcher = FakeLauncher(self)
         self.proxies = FakeProxies(self)
+        self.auth = FakeAuth(self)
         FakeClient.last = self
 
     async def aclose(self) -> None:
@@ -464,6 +480,64 @@ class InspectPreflightTest(Base):
                 asyncio.run(mi.preflight(cfg, request_proxy=req))
                 self.assertEqual(FakeClient.last.proxies.generate_calls, [])
                 self.assertEqual(FakeClient.last.launcher.quick_calls, [])
+
+
+class MintAutomationTokenTest(Base):
+    MINTED = "MINTED-AUTOMATION-5e6f"
+
+    def setUp(self) -> None:
+        super().setUp()
+        FakeClient.mint_error = None
+        FakeAuth.calls = []
+        FakeAuth.minted = self.MINTED
+
+    def mint(self, token=TOKEN, expiry="1mo", **kw):
+        return mi.mint_automation_token(token, expiry, **kw)
+
+    def test_success_returns_token_and_uses_expiry(self) -> None:
+        self.assertEqual(asyncio.run(self.mint(f"  {TOKEN}  ", "1w")), self.MINTED)
+        self.assertEqual(FakeAuth.calls, ["1w"])
+        self.assertEqual(FakeClient.created_tokens, [TOKEN])
+
+    def test_all_allowed_expiries(self) -> None:
+        self.assertEqual(set(mi.AUTOMATION_TOKEN_EXPIRIES), {
+            "1h", "3h", "5h", "16h", "24h", "48h", "1w", "2w", "3w", "1mo", "no_exp"})
+        for expiry in mi.AUTOMATION_TOKEN_EXPIRIES:
+            asyncio.run(self.mint(expiry=expiry))
+
+    def test_input_validation_never_calls_sdk(self) -> None:
+        cases = [("invalid_config", TOKEN, "10y"), ("token_missing", "", "1mo"),
+                 ("token_missing", "   ", "1mo"), ("invalid_config", "x" * 4097, "1mo")]
+        for code, token, expiry in cases:
+            with self.subTest(code=code, expiry=expiry):
+                self.assertEqual(self.code_of(self.mint(token, expiry)).code, code)
+        self.assertEqual(FakeClient.created_tokens, [])
+        self.assertEqual(FakeAuth.calls, [])
+
+    def test_error_stage_mapping(self) -> None:
+        cases = [
+            (http_error(401), "unauthorized"), (http_error(403), "unauthorized"),
+            (ApiError("x", status_code=401), "unauthorized"),
+            (http_error(500), "mint_failed"), (ApiError("x"), "mint_failed"),
+            (TransportError("x"), "connection_failed"),
+        ]
+        for exc, code in cases:
+            with self.subTest(exc=type(exc).__name__, code=code):
+                FakeClient.mint_error = exc
+                self.assertEqual(self.code_of(self.mint()).code, code)
+        self.assertEqual(mi.map_sdk_error(http_error(500), stage="mint").code, "mint_failed")
+
+    def test_empty_minted_token_is_mint_failed(self) -> None:
+        FakeAuth.minted = "  "
+        self.assertEqual(self.code_of(self.mint()).code, "mint_failed")
+
+    def test_errors_do_not_leak_secrets(self) -> None:
+        FakeClient.mint_error = HttpError(
+            f"{TOKEN} {PUSER}:{PPASS}", operation="op", status_code=401)
+        assert_clean(self, chain_text(self.code_of(self.mint())))
+        FakeClient.mint_error = HttpError(
+            f"{TOKEN} {PUSER}:{PPASS}", operation="op", status_code=500)
+        assert_clean(self, chain_text(self.code_of(self.mint())))
 
 
 class SecretHygieneTest(Base):

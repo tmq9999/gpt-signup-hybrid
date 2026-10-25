@@ -39,6 +39,18 @@ RUN python -m venv /opt/venv \
     && pip install -r requirements.linux.txt
 ENV PATH=/opt/venv/bin:$PATH
 
+# MultiloginSDK (private repo, bị .gitignore) cài từ build context, KHÔNG editable.
+# BẮT BUỘC có thư mục MultiloginSDK/ cạnh Dockerfile trước khi build, vd:
+#   git clone https://github.com/tmq9999/MultiloginSDK.git MultiloginSDK
+# (nhánh feat/generate-proxy nếu SDK chưa merge). Thiếu thư mục → build fail rõ ràng.
+COPY MultiloginSDK /tmp/MultiloginSDK
+RUN test -f /tmp/MultiloginSDK/pyproject.toml \
+    || (echo "ERROR: MultiloginSDK/ thieu trong build context. Chay: git clone https://github.com/tmq9999/MultiloginSDK.git MultiloginSDK" >&2 && exit 1)
+RUN pip install /tmp/MultiloginSDK \
+    && rm -rf /tmp/MultiloginSDK
+COPY scripts/check_multilogin_sdk.py /tmp/check_multilogin_sdk.py
+RUN python /tmp/check_multilogin_sdk.py && rm /tmp/check_multilogin_sdk.py
+
 # Pre-bake browser binary + GeoIP mmdb vào $HOME/.cache → runtime offline,
 # không download lúc launch. 'camoufox fetch' là public CLI documented.
 # Fallback download_mmdb() mirror đúng call của browser_phase.py (idempotent

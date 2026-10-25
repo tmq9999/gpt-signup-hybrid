@@ -22,7 +22,10 @@ from multilogin_integration import (
 _HINTS = {
     "token_missing": "Lưu automation token trong Settings → Multilogin.",
     "launcher_unavailable": "Hãy mở Multilogin desktop/agent rồi chạy lại.",
-    "unauthorized": "Token sai hoặc hết hạn; lưu lại token trong Settings → Multilogin.",
+    "unauthorized": (
+        "Token sai hoặc hết hạn (token phiên chỉ sống ~1 giờ); vào Settings → Multilogin → "
+        "'Tạo automation token' để tạo automation token từ API token tạm."
+    ),
 }
 
 

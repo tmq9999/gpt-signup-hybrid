@@ -292,7 +292,13 @@ SQLite single-file `runtime/data.db`, schema versioned trong `db/schema.py`:
 
 **Các bước:**
 1. Vào **Settings → Multilogin**: nhập automation token của workspace, chọn chế độ proxy, bấm **Test / Refresh**, rồi **Lưu**.
+   Chưa có automation token (token trong Multilogin → Info → API token chỉ sống ~1 giờ): ở khối **Tạo automation token**, dán API token tạm, chọn thời hạn rồi bấm **Tạo automation token**.
+   Server đổi nó thành automation token và lưu vào Settings, không hiển thị lại.
 2. Ở tab **Reg**, chọn **Multilogin (anti-detect)** và chạy job như thường.
+
+**Docker:** image cài `MultiloginSDK` từ build context. Trước `docker compose build`, clone SDK cạnh `Dockerfile`:
+`git clone https://github.com/tmq9999/MultiloginSDK.git MultiloginSDK` (repo private, cần quyền truy cập).
+Thiếu thư mục này build sẽ fail.
 
 Token được lưu trong Settings Store (SQLite, key `multilogin.token`), không đọc từ biến môi trường và không hiển thị lại sau khi lưu (chỉ hiện 4 ký tự cuối).
 

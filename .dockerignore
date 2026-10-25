@@ -44,6 +44,20 @@ __tests__/
 release-manifest.json
 .repomixignore
 
+# --- MultiloginSDK (cài vào image qua pip, xem Dockerfile) ----------------
+# Giữ thư mục (KHÔNG exclude MultiloginSDK/), bỏ phần thừa. README.md của SDK
+# BẮT BUỘC giữ (hatchling đọc readme) và phải đứng SAU rule *.md ở trên.
+MultiloginSDK/.git
+MultiloginSDK/.github
+MultiloginSDK/tests
+MultiloginSDK/docs
+MultiloginSDK/examples
+MultiloginSDK/.mypy_cache
+MultiloginSDK/.pytest_cache
+MultiloginSDK/.ruff_cache
+MultiloginSDK/**/__pycache__
+!MultiloginSDK/README.md
+
 # --- Docker self (tránh recursive copy artifacts) -------------------------
 Dockerfile
 .dockerignore

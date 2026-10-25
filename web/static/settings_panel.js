@@ -103,6 +103,10 @@
     dom.mlTraffic = $("ml-traffic");
     dom.mlTest = $("ml-test");
     dom.mlSave = $("ml-save");
+    dom.mlApiToken = $("ml-api-token");
+    dom.mlTokenExpiry = $("ml-token-expiry");
+    dom.mlMintToken = $("ml-mint-token");
+    dom.mlMintStatus = $("ml-mint-status");
     dom.mlStatus = $("ml-status");
     dom.mlBadge = $("ml-status-badge");
   }
@@ -594,6 +598,41 @@
     mlState.busy = busy;
     dom.mlSave.disabled = busy;
     dom.mlTest.disabled = busy;
+    dom.mlMintToken.disabled = busy;
+  }
+
+  function setMLMintStatus(text, kind) {
+    dom.mlMintStatus.textContent = text || "";
+    dom.mlMintStatus.className = "proxy-pool-status muted" + (kind ? " proxy-pool-status-" + kind : "");
+  }
+
+  // Token tạm chỉ nằm trong ô nhập và body request; luôn xóa ô sau khi xong.
+  function mintMultilogin() {
+    if (mlState.busy || !dom.mlApiToken) return;
+    var tempToken = dom.mlApiToken.value.trim();
+    if (!tempToken) {
+      setMLMintStatus("Hãy dán API token tạm từ Multilogin → Info.", "fail");
+      return;
+    }
+    var expiry = dom.mlTokenExpiry.value;
+    setMLBusy(true);
+    setMLMintStatus("Đang tạo automation token…", null);
+    api("/api/multilogin/automation-token", {
+      method: "POST",
+      body: JSON.stringify({ token: tempToken, expiry: expiry }),
+    })
+      .then(function () {
+        return loadMultilogin().then(function () {
+          setMLMintStatus("Đã tạo và lưu automation token (thời hạn " + expiry + ").", "ok");
+        });
+      })
+      .catch(function (err) {
+        setMLMintStatus("Tạo thất bại: " + mlErrorMessage(err), "fail");
+      })
+      .finally(function () {
+        dom.mlApiToken.value = "";
+        setMLBusy(false);
+      });
   }
 
   function loadMultilogin() {
@@ -717,6 +756,7 @@
     if (dom.gmail94Test) dom.gmail94Test.addEventListener("click", testGmail94);
     if (dom.mlSave) dom.mlSave.addEventListener("click", saveMultilogin);
     if (dom.mlTest) dom.mlTest.addEventListener("click", testMultilogin);
+    if (dom.mlMintToken) dom.mlMintToken.addEventListener("click", mintMultilogin);
     if (dom.mlProxyMode) dom.mlProxyMode.addEventListener("change", updateMLModeFields);
     if (dom.loginFlow) dom.loginFlow.addEventListener("change", saveLoginFlow);
 
