@@ -76,6 +76,7 @@ class _PasswordFormPage:
         register_body=None,
         otp_send_status: int = 200,
         silent_clicks: int = 0,
+        sentinel_ready_after_loads: int = 0,
     ) -> None:
         self.url = "https://auth.openai.com/email-verification"
         self.events: list[tuple] = []
@@ -86,8 +87,15 @@ class _PasswordFormPage:
         )
         self.otp_send_status = otp_send_status
         self.silent_clicks = silent_clicks
+        self.sentinel_ready_after_loads = sentinel_ready_after_loads
+        self.password_loads = 0
         self.clicks = 0
         self.listeners: dict[str, list] = {}
+
+    async def evaluate(self, js: str, *_args):
+        if "SentinelSDK ===" in js:
+            return self.password_loads > self.sentinel_ready_after_loads
+        return {}
 
     def on(self, event: str, handler) -> None:
         self.listeners.setdefault(event, []).append(handler)
@@ -115,6 +123,7 @@ class _PasswordFormPage:
         self.events.append(("goto", url))
         if url.endswith("/create-account/password"):
             self.url = url
+            self.password_loads += 1
             return _NavigationResponse(200, url)
         self.url = "https://auth.openai.com/email-verification"
         return _NavigationResponse(self.otp_send_status, self.url)
@@ -264,6 +273,21 @@ class BrowserPasswordBeforeOtpTests(unittest.IsolatedAsyncioTestCase):
                     page, email="new@example.com", password="ValidPassword123!", log=lambda _m: None
                 )
         self.assertEqual(page.clicks, browser_phase._REGISTER_CLICK_ATTEMPTS * browser_phase._REGISTER_FORM_LOADS)
+
+    async def test_reload_when_sentinel_sdk_not_ready(self) -> None:
+        """sdk.js chưa nạp ở lần đầu -> không bấm, nạp lại trang; lần sau sẵn sàng thì bấm đúng 1 lần."""
+        page = _PasswordFormPage(
+            register_body={"continue_url": "https://auth.openai.com/api/accounts/email-otp/send"},
+            sentinel_ready_after_loads=1,
+        )
+        logs: list[str] = []
+        with patch.object(browser_phase, "_SENTINEL_READY_TIMEOUT_SECONDS", 0.3):
+            await browser_phase._register_with_password(
+                page, email="new@example.com", password="ValidPassword123!", log=logs.append
+            )
+        self.assertEqual(page.password_loads, 2)
+        self.assertEqual(page.clicks, 1)
+        self.assertTrue(any("Sentinel SDK chưa sẵn sàng" in line for line in logs))
 
     async def test_register_http_error_blocks_otp_send(self) -> None:
         """Catches treating a rejected password registration as success."""

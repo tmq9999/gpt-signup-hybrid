@@ -716,6 +716,7 @@ def _build_mfa_result(
 # fetch() trong page không có timeout mặc định: proxy treo kết nối thì evaluate chờ mãi tới khi
 # watchdog job giết (mất cả account đã tạo). AbortController cắt ở JS, wait_for chặn phía Python.
 _PAGE_FETCH_TIMEOUT_SECONDS = 30.0
+_PAGE_TOKEN_ATTEMPTS = 2
 
 _PAGE_FETCH_JS = """
 async ({method, path, body, token, timeoutMs}) => {
@@ -790,8 +791,13 @@ async def enable_2fa_in_page(
             session_id khi enroll OK nhưng activate fail (caller persist + retry
             activate-only, không enroll lại).
     """
-    log("[mfa-inline] start: lấy accessToken trong page")
-    access_token = await _page_access_token(page, log=log)
+    access_token = None
+    for token_attempt in range(1, _PAGE_TOKEN_ATTEMPTS + 1):
+        # GET /api/auth/session idempotent: proxy treo một lần thì thử lại, không mất 2FA.
+        log(f"[mfa-inline] lấy accessToken trong page ({token_attempt}/{_PAGE_TOKEN_ATTEMPTS})")
+        access_token = await _page_access_token(page, log=log)
+        if access_token:
+            break
     if not access_token:
         raise MfaError("enroll-in-page: không lấy được accessToken từ page")
 

@@ -42,6 +42,23 @@ class PageFetchTimeoutTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("AbortController", mfa_phase._PAGE_FETCH_JS)
         self.assertIn("signal", mfa_phase._PAGE_FETCH_JS)
 
+    async def test_access_token_retried_after_timeout(self) -> None:
+        calls = {"n": 0}
+
+        class _FlakyPage:
+            async def evaluate(self, _js, args):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    await asyncio.sleep(3600)
+                return {"status": 500, "text": "stop"}  # dừng sau khi lấy token lần 2
+
+        logs: list[str] = []
+        with patch.object(mfa_phase, "_PAGE_FETCH_TIMEOUT_SECONDS", 0.1):
+            with self.assertRaises(mfa_phase.MfaError):
+                await mfa_phase.enable_2fa_in_page(_FlakyPage(), log=logs.append)
+        self.assertEqual(calls["n"], mfa_phase._PAGE_TOKEN_ATTEMPTS)
+        self.assertTrue(any("(2/2)" in line for line in logs))
+
     async def test_ok_response(self) -> None:
         self.assertEqual(
             await mfa_phase._page_request(_OkPage(), method="GET", path="/x", body=None, token=None),

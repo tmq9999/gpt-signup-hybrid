@@ -210,7 +210,7 @@ _FRONTEND_OTP_WAIT_SECONDS = 12.0
 _FRONTEND_OTP_INFLIGHT_WAIT_SECONDS = 40.0
 _WATCHED_NET_HOSTS = frozenset({"auth.openai.com", "chatgpt.com", "sentinel.openai.com"})
 _REGISTER_CLICK_ATTEMPTS = 3
-_REGISTER_FORM_LOADS = 2
+_REGISTER_FORM_LOADS = 3
 _REGISTER_CLICK_WINDOW_SECONDS = 10.0
 _REGISTER_RESPONSE_TIMEOUT_SECONDS = 30.0
 
@@ -267,7 +267,31 @@ async def _open_password_form(page, *, password: str, log, force_load: bool):
             f"password page has no visible password input. URL: {page.url}"
         )
     await password_input.fill(password)
-    return page.locator('button[type="submit"], button:has-text("Continue")').first
+    sentinel_ready = await _wait_sentinel_sdk(page, log=log)
+    return page.locator('button[type="submit"], button:has-text("Continue")').first, sentinel_ready
+
+
+_SENTINEL_READY_TIMEOUT_SECONDS = 20.0
+
+
+async def _wait_sentinel_sdk(page, *, log) -> bool:
+    """Chờ window.SentinelSDK có mặt trên trang mật khẩu.
+
+    Nút Continue cần token Sentinel trước khi POST /user/register. sdk.js nạp sau HTML 2-4s
+    qua proxy; bấm trước lúc đó hoặc khi sdk.js tải hỏng thì không có request nào được gửi.
+    """
+    t0 = time.monotonic()
+    deadline = t0 + _SENTINEL_READY_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            if await page.evaluate("() => typeof window.SentinelSDK === 'object'"):
+                log(f"[browser] Sentinel SDK sẵn sàng sau {time.monotonic() - t0:.1f}s")
+                return True
+        except Exception:
+            pass  # trang đang điều hướng: thử lại ở vòng sau
+        await asyncio.sleep(0.25)
+    log(f"[browser] Sentinel SDK chưa nạp sau {_SENTINEL_READY_TIMEOUT_SECONDS:.0f}s")
+    return False
 
 
 async def _register_with_password(page, *, email: str, password: str, log) -> None:
@@ -331,9 +355,13 @@ async def _register_with_password_inner(page, *, email: str, password: str, log,
         # request nào. Chưa thấy request thì click lại, rồi nạp lại form (an toàn: chưa gì được gửi).
         # Đã gửi request thì chỉ chờ phản hồi, không gửi lần hai.
         for load_no in range(1, _REGISTER_FORM_LOADS + 1):
-            submit_button = await _open_password_form(
+            submit_button, sentinel_ready = await _open_password_form(
                 page, password=password, log=log, force_load=load_no > 1
             )
+            if not sentinel_ready and load_no < _REGISTER_FORM_LOADS:
+                # Bấm lúc này sẽ không gửi request; nạp lại trang để tải lại sdk.js.
+                log("[browser] register: nạp lại trang mật khẩu vì Sentinel SDK chưa sẵn sàng")
+                continue
             log(f"[browser] submitting password form (email={email})")
             left_form = False
             for click_no in range(1, _REGISTER_CLICK_ATTEMPTS + 1):
