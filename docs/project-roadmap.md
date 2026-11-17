@@ -1,6 +1,8 @@
 # Project Roadmap
 
-**Current Version:** 2.0.0 (June 2026) | **Target:** v2.5.0 (Q4 2026)
+**Current Version:** 3.0.0 (cập nhật 2026-10-25) | **Target:** v2.5.0 (Q4 2026)
+
+> **Cập nhật 2026-10-25:** thêm Multilogin (Quick Profile, 3 chế độ proxy) thay GPMLogin; script deploy Ubuntu 24.04 (systemd, nginx basic auth); fix `reg_mode=multilogin` không tạo profile Camoufox cục bộ (commit `204b461`); bộ test hiện có 271 test pass (theo session Kiro trước). Đối chiếu code với reverse traffic: xem [traffic-audit-2026-10-25.md](./traffic-audit-2026-10-25.md).
 
 ---
 
@@ -174,6 +176,8 @@
 | **Admin Dashboard** | ⚠️ | v2.4.0+ | Job history, stats, pool status |
 | **Metrics + Monitoring** | ⚠️ | v2.4.0+ | Job latency, error rates, throughput |
 | **Codex OAuth Helper** | ✅ | v2.1.0 | Standalone OpenAI CLI credential tool |
+| **Multilogin Signup Mode** | ✅ | v3.0.0 | Quick Profile + CDP, 3 proxy mode, preflight lỗi có mã |
+| **Ubuntu Deploy Script** | ✅ | v3.0.0 | uv Python 3.13, systemd Xvfb/Multilogin agent/web, nginx basic auth |
 | **SMS OTP** | 📋 | v2.5.0+ | Twilio/AWS integration |
 | **PostgreSQL Migration** | 📋 | v3.0.0+ | For large-scale deployment |
 | **Multi-user Support** | 📋 | v3.0.0+ | OAuth2 / user quotas |
@@ -184,7 +188,7 @@
 
 ### Critical
 
-1. **No automated test suite** — Manual CLI/UI testing only. Recommend adding pytest + fixtures.
+1. **Test suite chưa có đo coverage** — đã có test pytest (271 pass theo lần chạy gần nhất) nhưng chưa có số liệu coverage và chưa có CI; chưa có test cho các lệch trong traffic audit.
 2. **Headless detection risk** — Sentinel/Cloudflare higher in headless; headed mode default but still detectable under scrutiny.
 3. **Outlook token rotation** — Hard cap 15s; if token fetch hangs, job stalls (no adaptive backoff).
 4. **2FA enroll retry complexity** — 2 code paths (signup main + retry-only); easy to forget to update both.
