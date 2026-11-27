@@ -1,0 +1,111 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "web/proxy_format.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "proxy-format-rs",
+  "exports": [
+    {
+      "name": "sanitize_proxy_text",
+      "file": "web/proxy_format.py",
+      "line": 35,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "gen_sid",
+      "file": "web/proxy_format.py",
+      "line": 42,
+      "params": [
+        {
+          "name": "length",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "8"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "has_template",
+      "file": "web/proxy_format.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "materialize_proxy",
+      "file": "web/proxy_format.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "sid_len",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "8",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mask_proxy",
+      "file": "web/proxy_format.py",
+      "line": 109,
+      "params": [
+        {
+          "name": "url",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

@@ -1,0 +1,125 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "user_agent_profile.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "user-agent-profile-rs",
+  "exports": [
+    {
+      "name": "sec_ch_ua_for_impersonate",
+      "file": "user_agent_profile.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "impersonate",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "user_agent_for_impersonate",
+      "file": "user_agent_profile.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "impersonate",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "high_entropy_client_hints",
+      "file": "user_agent_profile.py",
+      "line": 116,
+      "params": [],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "common_chrome_headers",
+      "file": "user_agent_profile.py",
+      "line": 130,
+      "params": [
+        {
+          "name": "referer",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"https://chatgpt.com/\"",
+          "keyword_only": true
+        },
+        {
+          "name": "impersonate",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sentinel_navigator_payload",
+      "file": "user_agent_profile.py",
+      "line": 243,
+      "params": [
+        {
+          "name": "device_id",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "impersonate",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "page_url",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"https://auth.openai.com/\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

@@ -66,3 +66,25 @@ def verify_code(secret: str, code: str, *, valid_window: int = 1) -> bool:
     """
     sec = normalize_secret(secret)
     return pyotp.TOTP(sec).verify(code, valid_window=valid_window)
+# >>> rust-anything: totp-helper-rs is on. `rust-anything disable ./rust/totp-helper-rs` removes this block.
+def _rust_anything_totp_helper_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_TOTP_HELPER") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/totp-helper-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("totp_helper_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["generate_code", "provisioning_uri", "verify_code"]})
+
+
+_rust_anything_totp_helper_rs()
+del _rust_anything_totp_helper_rs
+# <<< rust-anything: totp-helper-rs

@@ -232,10 +232,10 @@ def _full_version_list_from_brands(brands: list[dict[str, str]]) -> str:
     return ", ".join(parts)
 
 
-def _seeded_rng(device_id: str | None) -> random.Random:
+def _seeded_rng(device_id: str | None) -> Any:
     seed_str = str(device_id or "").strip()
     if not seed_str:
-        return random.Random()
+        return random
     digest = int(hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:16], 16)
     return random.Random(digest)
 
@@ -345,3 +345,25 @@ __all__ = [
     "DEVICE_MEMORY_GB",
     "sentinel_navigator_payload",
 ]
+# >>> rust-anything: user-agent-profile-rs is on. `rust-anything disable ./rust/user-agent-profile-rs` removes this block.
+def _rust_anything_user_agent_profile_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_USER_AGENT_PROFILE") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/user-agent-profile-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("user_agent_profile_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["sec_ch_ua_for_impersonate", "user_agent_for_impersonate"]})
+
+
+_rust_anything_user_agent_profile_rs()
+del _rust_anything_user_agent_profile_rs
+# <<< rust-anything: user-agent-profile-rs

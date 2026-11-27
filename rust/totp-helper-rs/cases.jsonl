@@ -1,0 +1,991 @@
+{"fn": "normalize_secret", "args": ["a:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "normalize_secret", "args": ["hello"], "ok": "HELLO"}
+{"fn": "normalize_secret", "args": ["straße"], "ok": "STRASSE"}
+{"fn": "normalize_secret", "args": ["ünïcödé"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "normalize_secret", "args": [".leadinga😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: '.LEADINGA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["abc"], "ok": "ABC"}
+{"fn": "normalize_secret", "args": ["Hello World"], "ok": "HELLOWORLD"}
+{"fn": "normalize_secret", "args": ["a😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "normalize_secret", "args": ["line1\nline2"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "normalize_secret", "args": ["﻿bom"], "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "normalize_secret", "args": ["hellotrailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOTRAILING.'"}
+{"fn": "normalize_secret", "args": ["é./x/**/*.json"], "error": "TotpError: secret chứa ký tự không phải base32: 'É./X/**/*.JSON'"}
+{"fn": "normalize_secret", "args": ["./x/**/*.json"], "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "normalize_secret", "args": ["hello world"], "ok": "HELLOWORLD"}
+{"fn": "normalize_secret", "args": ["abca😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABCA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["a.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "normalize_secret", "args": ["emoji 👍🏽 mix"], "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "normalize_secret", "args": ["日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "normalize_secret", "args": ["trailing.  padded  "], "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.PADDED'"}
+{"fn": "normalize_secret", "args": ["a  padded  "], "ok": "APADDED"}
+{"fn": "normalize_secret", "args": ["😀"], "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "normalize_secret", "args": ["  padded  "], "ok": "PADDED"}
+{"fn": "normalize_secret", "args": ["é"], "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "normalize_secret", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSΣΊΣΥΦΟΣ'"}
+{"fn": "normalize_secret", "args": ["a"], "ok": "A"}
+{"fn": "normalize_secret", "args": ["﻿boma😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOMA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["ns:key.path"], "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "normalize_secret", "args": ["key_name-1"], "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "normalize_secret", "args": ["hello worldİstanbul"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLDİSTANBUL'"}
+{"fn": "normalize_secret", "args": [":"], "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "normalize_secret", "args": ["HELLO"], "ok": "HELLO"}
+{"fn": "normalize_secret", "args": [".leading"], "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "normalize_secret", "args": ["ab"], "ok": "AB"}
+{"fn": "normalize_secret", "args": ["emoji 👍🏽 mixns:key.path"], "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIXNS:KEY.PATH'"}
+{"fn": "normalize_secret", "args": ["tab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": [""], "error": "TotpError: secret rỗng"}
+{"fn": "normalize_secret", "args": ["hello world./x/**/*.json"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLD./X/**/*.JSON'"}
+{"fn": "normalize_secret", "args": ["a..b"], "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "normalize_secret", "args": ["İstanbul"], "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "normalize_secret", "args": ["İstanbula😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["İstanbulhello"], "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULHELLO'"}
+{"fn": "normalize_secret", "args": ["src/a/b.tsé"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSÉ'"}
+{"fn": "normalize_secret", "args": ["src/a/b.ts"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "normalize_secret", "args": ["ΣΊΣΥΦΟΣ"], "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "normalize_secret", "args": ["éa.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÉA.B.C'"}
+{"fn": "normalize_secret", "args": ["ünïcödé日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ日本語のテキスト'"}
+{"fn": "normalize_secret", "args": ["trailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "normalize_secret", "args": ["{name} has {count} items"], "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "normalize_secret", "args": ["trailing.:"], "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.:'"}
+{"fn": "normalize_secret", "args": ["tab\tseparateda😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["abcns:key.path"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABCNS:KEY.PATH'"}
+{"fn": "normalize_secret", "args": ["a😀b😀c﻿bom"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C\\ufeffBOM'"}
+{"fn": "normalize_secret", "args": ["İstanbul{name} has {count} items"], "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "normalize_secret", "args": ["trailing.tab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.TAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": ["helloé"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOÉ'"}
+{"fn": "normalize_secret", "args": ["  padded  line1\nline2"], "error": "TotpError: secret chứa ký tự không phải base32: 'PADDEDLINE1\\nLINE2'"}
+{"fn": "normalize_secret", "args": ["a😀b😀ca"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CA'"}
+{"fn": "normalize_secret", "args": [".leadinga:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: '.LEADINGA:B:C'"}
+{"fn": "normalize_secret", "args": ["éline1\nline2"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÉLINE1\\nLINE2'"}
+{"fn": "normalize_secret", "args": ["ünïcödéİstanbul"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉİSTANBUL'"}
+{"fn": "normalize_secret", "args": ["hellotab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOTAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": ["src/a/b.tssrc/a/b.ts"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSSRC/A/B.TS'"}
+{"fn": "normalize_secret", "args": [".leadingHELLO"], "error": "TotpError: secret chứa ký tự không phải base32: '.LEADINGHELLO'"}
+{"fn": "normalize_secret", "args": ["hello worlda😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLDA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["{name} has {count} itemshello"], "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSHELLO'"}
+{"fn": "normalize_secret", "args": ["hello worlda"], "ok": "HELLOWORLDA"}
+{"fn": "normalize_secret", "args": ["a😀b😀ckey_name-1"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CKEY_NAME1'"}
+{"fn": "normalize_secret", "args": ["a.b.ca..b"], "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CA..B'"}
+{"fn": "normalize_secret", "args": ["😀src/a/b.ts"], "error": "TotpError: secret chứa ký tự không phải base32: '😀SRC/A/B.TS'"}
+{"fn": "normalize_secret", "args": ["éünïcödé"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÉÜNÏCÖDÉ'"}
+{"fn": "normalize_secret", "args": ["hello worldHello World"], "ok": "HELLOWORLDHELLOWORLD"}
+{"fn": "normalize_secret", "args": ["a:b:cab"], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CAB'"}
+{"fn": "normalize_secret", "args": ["😀a:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: '😀A:B:C'"}
+{"fn": "normalize_secret", "args": ["line1\nline2hello"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2HELLO'"}
+{"fn": "normalize_secret", "args": ["src/a/b.ts﻿bom"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS\\ufeffBOM'"}
+{"fn": "normalize_secret", "args": ["a:b:cHELLO"], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CHELLO'"}
+{"fn": "normalize_secret", "args": ["line1\nline2hello world"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2HELLOWORLD'"}
+{"fn": "normalize_secret", "args": [":key_name-1"], "error": "TotpError: secret chứa ký tự không phải base32: ':KEY_NAME1'"}
+{"fn": "normalize_secret", "args": ["é:"], "error": "TotpError: secret chứa ký tự không phải base32: 'É:'"}
+{"fn": "normalize_secret", "args": ["ΣΊΣΥΦΟΣline1\nline2"], "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣLINE1\\nLINE2'"}
+{"fn": "normalize_secret", "args": ["ΣΊΣΥΦΟΣa"], "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣA'"}
+{"fn": "normalize_secret", "args": ["tab\tseparatedhello"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDHELLO'"}
+{"fn": "normalize_secret", "args": ["a.b.cHello World"], "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CHELLOWORLD'"}
+{"fn": "normalize_secret", "args": ["line1\nline2﻿bom"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2\\ufeffBOM'"}
+{"fn": "normalize_secret", "args": ["a😀b😀c日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C日本語のテキスト'"}
+{"fn": "normalize_secret", "args": ["éa:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÉA:B:C'"}
+{"fn": "normalize_secret", "args": ["a😀b😀ca😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["tab\tseparatedns:key.path"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDNS:KEY.PATH'"}
+{"fn": "normalize_secret", "args": ["trailing.emoji 👍🏽 mix"], "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.EMOJI👍🏽MIX'"}
+{"fn": "normalize_secret", "args": ["trailing.a"], "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.A'"}
+{"fn": "normalize_secret", "args": ["İstanbulé"], "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULÉ'"}
+{"fn": "normalize_secret", "args": [".leadingünïcödé"], "error": "TotpError: secret chứa ký tự không phải base32: '.LEADINGÜNÏCÖDÉ'"}
+{"fn": "normalize_secret", "args": ["HELLOstraße"], "ok": "HELLOSTRASSE"}
+{"fn": "normalize_secret", "args": ["abchello world"], "ok": "ABCHELLOWORLD"}
+{"fn": "normalize_secret", "args": ["straßea😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'STRASSEA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["straßeΣΊΣΥΦΟΣ"], "error": "TotpError: secret chứa ký tự không phải base32: 'STRASSEΣΊΣΥΦΟΣ'"}
+{"fn": "normalize_secret", "args": ["abcé"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABCÉ'"}
+{"fn": "normalize_secret", "args": ["trailing.a.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.A.B.C'"}
+{"fn": "normalize_secret", "args": ["helloa"], "ok": "HELLOA"}
+{"fn": "normalize_secret", "args": ["étrailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'ÉTRAILING.'"}
+{"fn": "normalize_secret", "args": ["İstanbula"], "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULA'"}
+{"fn": "normalize_secret", "args": ["hello worldemoji 👍🏽 mix"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLDEMOJI👍🏽MIX'"}
+{"fn": "normalize_secret", "args": ["{name} has {count} itemsline1\nline2"], "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSLINE1\\nLINE2'"}
+{"fn": "normalize_secret", "args": ["aHELLO"], "ok": "AHELLO"}
+{"fn": "normalize_secret", "args": ["ünïcödétab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉTAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": ["src/a/b.tsa..b"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSA..B'"}
+{"fn": "normalize_secret", "args": ["Hello World﻿bom"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLD\\ufeffBOM'"}
+{"fn": "normalize_secret", "args": ["  padded  abc"], "ok": "PADDEDABC"}
+{"fn": "normalize_secret", "args": ["src/a/b.tsstraße"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSSTRASSE'"}
+{"fn": "normalize_secret", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ\\ufeffBOM'"}
+{"fn": "normalize_secret", "args": ["﻿bomab"], "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOMAB'"}
+{"fn": "normalize_secret", "args": ["key_name-1ab"], "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1AB'"}
+{"fn": "normalize_secret", "args": ["😀  padded  "], "error": "TotpError: secret chứa ký tự không phải base32: '😀PADDED'"}
+{"fn": "normalize_secret", "args": ["a😀b😀ctrailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CTRAILING.'"}
+{"fn": "normalize_secret", "args": ["ünïcödé😀"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ😀'"}
+{"fn": "normalize_secret", "args": ["line1\nline2a.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2A.B.C'"}
+{"fn": "normalize_secret", "args": ["HELLO日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLO日本語のテキスト'"}
+{"fn": "normalize_secret", "args": [".leadingab"], "error": "TotpError: secret chứa ký tự không phải base32: '.LEADINGAB'"}
+{"fn": "normalize_secret", "args": ["src/a/b.tsa😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["a.b.c:"], "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C:'"}
+{"fn": "normalize_secret", "args": ["😀trailing."], "error": "TotpError: secret chứa ký tự không phải base32: '😀TRAILING.'"}
+{"fn": "normalize_secret", "args": ["a..b😀"], "error": "TotpError: secret chứa ký tự không phải base32: 'A..B😀'"}
+{"fn": "normalize_secret", "args": ["abca.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABCA.B.C'"}
+{"fn": "normalize_secret", "args": ["a.b.cstraße"], "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CSTRASSE'"}
+{"fn": "normalize_secret", "args": ["a.b.ca:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CA:B:C'"}
+{"fn": "normalize_secret", "args": ["helloline1\nline2"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOLINE1\\nLINE2'"}
+{"fn": "normalize_secret", "args": ["tab\tseparatedHELLO"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDHELLO'"}
+{"fn": "normalize_secret", "args": ["{name} has {count} items{name} has {count} items"], "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "normalize_secret", "args": ["aa"], "ok": "AA"}
+{"fn": "normalize_secret", "args": [":ΣΊΣΥΦΟΣ"], "error": "TotpError: secret chứa ký tự không phải base32: ':ΣΊΣΥΦΟΣ'"}
+{"fn": "normalize_secret", "args": ["aHello World"], "ok": "AHELLOWORLD"}
+{"fn": "normalize_secret", "args": ["  padded  tab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: 'PADDEDTAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": ["  padded  İstanbul"], "error": "TotpError: secret chứa ký tự không phải base32: 'PADDEDİSTANBUL'"}
+{"fn": "normalize_secret", "args": ["ΣΊΣΥΦΟΣabc"], "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣABC'"}
+{"fn": "normalize_secret", "args": ["ns:key.path日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH日本語のテキスト'"}
+{"fn": "normalize_secret", "args": ["line1\nline2.leading"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2.LEADING'"}
+{"fn": "normalize_secret", "args": ["a:b:c日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C日本語のテキスト'"}
+{"fn": "normalize_secret", "args": ["aa.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'AA.B.C'"}
+{"fn": "normalize_secret", "args": ["key_name-1  padded  "], "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1PADDED'"}
+{"fn": "normalize_secret", "args": ["a..bemoji 👍🏽 mix"], "error": "TotpError: secret chứa ký tự không phải base32: 'A..BEMOJI👍🏽MIX'"}
+{"fn": "normalize_secret", "args": ["ünïcödésrc/a/b.ts"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉSRC/A/B.TS'"}
+{"fn": "normalize_secret", "args": ["a😀b😀ctab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CTAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": ["  padded  ΣΊΣΥΦΟΣ"], "error": "TotpError: secret chứa ký tự không phải base32: 'PADDEDΣΊΣΥΦΟΣ'"}
+{"fn": "normalize_secret", "args": ["a..b日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: 'A..B日本語のテキスト'"}
+{"fn": "normalize_secret", "args": ["tab\tseparatedab"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDAB'"}
+{"fn": "normalize_secret", "args": ["src/a/b.tsns:key.path"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSNS:KEY.PATH'"}
+{"fn": "normalize_secret", "args": ["a😀b😀chello"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CHELLO'"}
+{"fn": "normalize_secret", "args": ["HELLOa:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOA:B:C'"}
+{"fn": "normalize_secret", "args": ["ns:key.pathsrc/a/b.ts"], "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATHSRC/A/B.TS'"}
+{"fn": "normalize_secret", "args": ["abc:"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABC:'"}
+{"fn": "normalize_secret", "args": ["tab\tseparated  padded  "], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDPADDED'"}
+{"fn": "normalize_secret", "args": ["tab\tseparated.leading"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED.LEADING'"}
+{"fn": "normalize_secret", "args": ["abcİstanbul"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABCİSTANBUL'"}
+{"fn": "normalize_secret", "args": ["ünïcödéhello"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉHELLO'"}
+{"fn": "normalize_secret", "args": ["abemoji 👍🏽 mix"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABEMOJI👍🏽MIX'"}
+{"fn": "normalize_secret", "args": ["emoji 👍🏽 mixa:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIXA:B:C'"}
+{"fn": "normalize_secret", "args": ["straße日本語のテキスト"], "error": "TotpError: secret chứa ký tự không phải base32: 'STRASSE日本語のテキスト'"}
+{"fn": "normalize_secret", "args": ["ünïcödéa.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉA.B.C'"}
+{"fn": "normalize_secret", "args": ["straßea"], "ok": "STRASSEA"}
+{"fn": "normalize_secret", "args": ["a:b:cé"], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CÉ'"}
+{"fn": "normalize_secret", "args": ["./x/**/*.jsonemoji 👍🏽 mix"], "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSONEMOJI👍🏽MIX'"}
+{"fn": "normalize_secret", "args": ["a:b:ctrailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CTRAILING.'"}
+{"fn": "normalize_secret", "args": ["line1\nline2trailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2TRAILING.'"}
+{"fn": "normalize_secret", "args": ["key_name-1a.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1A.B.C'"}
+{"fn": "normalize_secret", "args": ["atrailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'ATRAILING.'"}
+{"fn": "normalize_secret", "args": ["abİstanbul"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABİSTANBUL'"}
+{"fn": "normalize_secret", "args": ["key_name-1./x/**/*.json"], "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1./X/**/*.JSON'"}
+{"fn": "normalize_secret", "args": ["hello world.leading"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLD.LEADING'"}
+{"fn": "normalize_secret", "args": ["日本語のテキストkey_name-1"], "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキストKEY_NAME1'"}
+{"fn": "normalize_secret", "args": ["éHello World"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÉHELLOWORLD'"}
+{"fn": "normalize_secret", "args": ["a:b:chello world"], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CHELLOWORLD'"}
+{"fn": "normalize_secret", "args": ["HELLO😀"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLO😀'"}
+{"fn": "normalize_secret", "args": ["éns:key.path"], "error": "TotpError: secret chứa ký tự không phải base32: 'ÉNS:KEY.PATH'"}
+{"fn": "normalize_secret", "args": ["./x/**/*.jsonhello world"], "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSONHELLOWORLD'"}
+{"fn": "normalize_secret", "args": ["a😀b😀chello world"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CHELLOWORLD'"}
+{"fn": "normalize_secret", "args": ["line1\nline2ünïcödé"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2ÜNÏCÖDÉ'"}
+{"fn": "normalize_secret", "args": ["src/a/b.ts  padded  "], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSPADDED'"}
+{"fn": "normalize_secret", "args": ["line1\nline2HELLO"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2HELLO'"}
+{"fn": "normalize_secret", "args": ["﻿bomemoji 👍🏽 mix"], "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOMEMOJI👍🏽MIX'"}
+{"fn": "normalize_secret", "args": ["tab\tseparateda:b:c"], "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDA:B:C'"}
+{"fn": "normalize_secret", "args": ["{name} has {count} itemsé"], "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSÉ'"}
+{"fn": "normalize_secret", "args": ["aünïcödé"], "error": "TotpError: secret chứa ký tự không phải base32: 'AÜNÏCÖDÉ'"}
+{"fn": "normalize_secret", "args": ["日本語のテキストtab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキストTAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": ["  padded  ./x/**/*.json"], "error": "TotpError: secret chứa ký tự không phải base32: 'PADDED./X/**/*.JSON'"}
+{"fn": "normalize_secret", "args": ["  padded  a.b.c"], "error": "TotpError: secret chứa ký tự không phải base32: 'PADDEDA.B.C'"}
+{"fn": "normalize_secret", "args": ["./x/**/*.json:"], "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON:'"}
+{"fn": "normalize_secret", "args": ["HELLOünïcödé"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOÜNÏCÖDÉ'"}
+{"fn": "normalize_secret", "args": ["a..bHELLO"], "error": "TotpError: secret chứa ký tự không phải base32: 'A..BHELLO'"}
+{"fn": "normalize_secret", "args": ["abctab\tseparated"], "error": "TotpError: secret chứa ký tự không phải base32: 'ABCTAB\\tSEPARATED'"}
+{"fn": "normalize_secret", "args": ["a😀"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀'"}
+{"fn": "normalize_secret", "args": ["a:b:cİstanbul"], "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CİSTANBUL'"}
+{"fn": "normalize_secret", "args": ["hello worldabc"], "ok": "HELLOWORLDABC"}
+{"fn": "normalize_secret", "args": ["line1\nline2straße"], "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2STRASSE'"}
+{"fn": "normalize_secret", "args": ["a..b:"], "error": "TotpError: secret chứa ký tự không phải base32: 'A..B:'"}
+{"fn": "normalize_secret", "args": ["Hello Worlda..b"], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLDA..B'"}
+{"fn": "normalize_secret", "args": ["emoji 👍🏽 mixab"], "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIXAB'"}
+{"fn": "normalize_secret", "args": ["src/a/b.tshello world"], "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSHELLOWORLD'"}
+{"fn": "normalize_secret", "args": ["ns:key.patha😀b😀c"], "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATHA😀B😀C'"}
+{"fn": "normalize_secret", "args": ["HELLOtrailing."], "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOTRAILING.'"}
+{"fn": "normalize_secret", "args": ["straßeHello World"], "ok": "STRASSEHELLOWORLD"}
+{"fn": "normalize_secret", "args": ["héllo wörld"], "error": "TotpError: secret chứa ký tự không phải base32: 'HÉLLOWÖRLD'"}
+{"fn": "normalize_secret", "args": ["👍🏽 thumbs"], "error": "TotpError: secret chứa ký tự không phải base32: '👍🏽THUMBS'"}
+{"fn": "normalize_secret", "args": ["日本語"], "error": "TotpError: secret chứa ký tự không phải base32: '日本語'"}
+{"fn": "normalize_secret", "args": ["ılık ırmak"], "ok": "ILIKIRMAK"}
+{"fn": "normalize_secret", "args": ["👨‍👩‍👧 family"], "error": "TotpError: secret chứa ký tự không phải base32: '👨\\u200d👩\\u200d👧FAMILY'"}
+{"fn": "normalize_secret", "args": ["a b"], "error": "TotpError: secret chứa ký tự không phải base32: 'A\\xa0B'"}
+{"fn": "normalize_secret", "args": ["a😀b"], "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B'"}
+{"fn": "normalize_secret", "args": ["a²b x½ y①"], "error": "TotpError: secret chứa ký tự không phải base32: 'A²BX½Y①'"}
+{"fn": "normalize_secret", "args": ["aⅠb Ⅻ"], "error": "TotpError: secret chứa ký tự không phải base32: 'AⅠBⅫ'"}
+{"fn": "normalize_secret", "args": ["a𐐀b 𝐀bc"], "error": "TotpError: secret chứa ký tự không phải base32: 'A𐐀B𝐀BC'"}
+{"fn": "normalize_secret", "args": ["कि ٣٤"], "error": "TotpError: secret chứa ký tự không phải base32: 'कि٣٤'"}
+{"fn": "normalize_secret", "args": ["Iı İi"], "error": "TotpError: secret chứa ký tự không phải base32: 'IIİI'"}
+{"fn": "normalize_secret", "args": ["K K k"], "error": "TotpError: secret chứa ký tự không phải base32: 'KKK'"}
+{"fn": "normalize_secret", "args": ["ſ s S"], "ok": "SSS"}
+{"fn": "normalize_secret", "args": ["x‍y 👨‍👩‍👧"], "error": "TotpError: secret chứa ký tự không phải base32: 'X\\u200dY👨\\u200d👩\\u200d👧'"}
+{"fn": "normalize_secret", "args": ["a b c　d"], "error": "TotpError: secret chứa ký tự không phải base32: 'A\\xa0B\\u2009C\\u3000D'"}
+{"fn": "normalize_secret", "args": ["١٢٣ ٤٥"], "error": "TotpError: secret chứa ký tự không phải base32: '١٢٣٤٥'"}
+{"fn": "normalize_secret", "args": ["𝟘𝟙 ²³"], "error": "TotpError: secret chứa ký tự không phải base32: '𝟘𝟙²³'"}
+{"fn": "normalize_secret", "args": ["snake_case foo-bar o'neil"], "error": "TotpError: secret chứa ký tự không phải base32: \"SNAKE_CASEFOOBARO'NEIL\""}
+{"fn": "normalize_secret", "args": ["ǅungla Ǆ"], "error": "TotpError: secret chứa ký tự không phải base32: 'ǄUNGLAǄ'"}
+{"fn": "normalize_secret", "args": ["one\r\ntwo threefour"], "error": "TotpError: secret chứa ký tự không phải base32: 'ONE\\r\\nTWO\\u2028THREE\\x85FOUR'"}
+{"fn": "normalize_secret", "args": ["café café"], "error": "TotpError: secret chứa ký tự không phải base32: 'CAFÉCAFÉ'"}
+{"fn": "normalize_secret", "args": ["ΣΑΣ σας ς"], "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΑΣΣΑΣΣ'"}
+{"fn": "generate_code", "args": ["Hello World"], "kwargs": {}, "ok": "239422"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": [".leading"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "generate_code", "args": ["key_name-1"], "kwargs": {"at": -2.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "generate_code", "args": ["  padded  .leading"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'PADDED.LEADING'"}
+{"fn": "generate_code", "args": ["😀"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "generate_code", "args": [":"], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "generate_code", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "generate_code", "args": ["trailing."], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "generate_code", "args": ["trailing."], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "generate_code", "args": ["a😀b😀c日本語のテキスト"], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C日本語のテキスト'"}
+{"fn": "generate_code", "args": ["é"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "generate_code", "args": ["a..b"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "generate_code", "args": ["abc"], "kwargs": {"at": 0.0}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["Hello World😀"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLD😀'"}
+{"fn": "generate_code", "args": ["src/a/b.ts"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "generate_code", "args": ["trailing."], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "generate_code", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix"], "kwargs": {"at": {"$num": "NaN"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIXEMOJI👍🏽MIX'"}
+{"fn": "generate_code", "args": ["a.b.c"], "kwargs": {"at": 9007199254740992.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "generate_code", "args": ["straße"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "generate_code", "args": ["a:b:c"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "generate_code", "args": ["./x/**/*.jsonabc"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSONABC'"}
+{"fn": "generate_code", "args": ["hello worldab"], "kwargs": {"at": 10.0}, "ok": "508335"}
+{"fn": "generate_code", "args": ["straßeé"], "kwargs": {"at": 10.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'STRASSEÉ'"}
+{"fn": "generate_code", "args": ["﻿bom  padded  "], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOMPADDED'"}
+{"fn": "generate_code", "args": ["é"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "generate_code", "args": ["./x/**/*.json"], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {}, "ok": "501315"}
+{"fn": "generate_code", "args": ["hello"], "kwargs": {}, "ok": "964612"}
+{"fn": "generate_code", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"at": 1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "generate_code", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "generate_code", "args": ["a"], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["﻿bom"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {}, "ok": "501315"}
+{"fn": "generate_code", "args": ["src/a/b.ts"], "kwargs": {"at": 10.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "generate_code", "args": ["Hello World"], "kwargs": {"at": 1000000.0}, "ok": "228242"}
+{"fn": "generate_code", "args": ["hello world"], "kwargs": {"at": 9007199254740992.0}, "error": "OSError: [Errno 22] Invalid argument"}
+{"fn": "generate_code", "args": ["{name} has {count} itemskey_name-1"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSKEY_NAME1'"}
+{"fn": "generate_code", "args": ["  padded  "], "kwargs": {"at": 0.5}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["{name} has {count} items{name} has {count} items"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "generate_code", "args": ["Hello Worlda😀b😀c"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLDA😀B😀C'"}
+{"fn": "generate_code", "args": ["﻿bom"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "generate_code", "args": ["trailing.trailing."], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.TRAILING.'"}
+{"fn": "generate_code", "args": [""], "kwargs": {}, "error": "TotpError: secret rỗng"}
+{"fn": "generate_code", "args": ["HELLO./x/**/*.json"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLO./X/**/*.JSON'"}
+{"fn": "generate_code", "args": ["é"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "generate_code", "args": ["straße"], "kwargs": {"at": 1.0}, "ok": "538625"}
+{"fn": "generate_code", "args": ["日本語のテキストtrailing."], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキストTRAILING.'"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": 3.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": ["abc"], "kwargs": {"at": {"$num": "NaN"}}, "error": "ValueError: cannot convert float NaN to integer"}
+{"fn": "generate_code", "args": [":"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "generate_code", "args": ["straße"], "kwargs": {}, "ok": "328627"}
+{"fn": "generate_code", "args": ["😀straße"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '😀STRASSE'"}
+{"fn": "generate_code", "args": ["  padded  "], "kwargs": {"at": 1000.0}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["./x/**/*.json日本語のテキスト"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON日本語のテキスト'"}
+{"fn": "generate_code", "args": ["line1\nline2"], "kwargs": {"at": {"$num": "NaN"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "generate_code", "args": ["a.b.cİstanbul"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CİSTANBUL'"}
+{"fn": "generate_code", "args": ["key_name-1.leading"], "kwargs": {"at": 9007199254740992.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1.LEADING'"}
+{"fn": "generate_code", "args": [""], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret rỗng"}
+{"fn": "generate_code", "args": ["HELLO"], "kwargs": {"at": {"$num": "-0"}}, "ok": "227647"}
+{"fn": "generate_code", "args": ["日本語のテキスト"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "generate_code", "args": ["a"], "kwargs": {"at": -2.5}, "error": "OSError: [Errno 22] Invalid argument"}
+{"fn": "generate_code", "args": ["é"], "kwargs": {"at": {"$num": "NaN"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "generate_code", "args": [""], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret rỗng"}
+{"fn": "generate_code", "args": ["ünïcödé"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": ["é"], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "generate_code", "args": ["./x/**/*.jsonabc"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSONABC'"}
+{"fn": "generate_code", "args": ["﻿bomkey_name-1"], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOMKEY_NAME1'"}
+{"fn": "generate_code", "args": ["日本語のテキスト"], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "generate_code", "args": ["日本語のテキスト"], "kwargs": {"at": 100.0}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "generate_code", "args": ["line1\nline2"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "generate_code", "args": ["  padded  "], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["ünïcödé"], "kwargs": {"at": 1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "generate_code", "args": ["emoji 👍🏽 mix"], "kwargs": {"at": 10.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "generate_code", "args": ["ünïcödé"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "generate_code", "args": ["  padded  "], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["😀"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "generate_code", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "generate_code", "args": ["emoji 👍🏽 mixab"], "kwargs": {"at": 10.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIXAB'"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": ["İstanbul"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "generate_code", "args": ["İstanbul"], "kwargs": {"at": 1000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {"at": 0.0}, "ok": "328482"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "generate_code", "args": ["a"], "kwargs": {"at": 1000.0}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {"at": 3.0}, "ok": "328482"}
+{"fn": "generate_code", "args": ["aba.b.c"], "kwargs": {"at": 1000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ABA.B.C'"}
+{"fn": "generate_code", "args": [".leading"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["😀.leading"], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: '😀.LEADING'"}
+{"fn": "generate_code", "args": ["é"], "kwargs": {"at": 1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "generate_code", "args": ["tab\tseparated"], "kwargs": {"at": 1000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["a..b"], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "generate_code", "args": [".leading{name} has {count} items"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": -2.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"at": 3.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "generate_code", "args": ["  padded  "], "kwargs": {"at": 1000000.0}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["hello world"], "kwargs": {"at": 2.0}, "ok": "752758"}
+{"fn": "generate_code", "args": ["﻿bom"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "generate_code", "args": ["ünïcödé"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "generate_code", "args": ["a:b:ctab\tseparated"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CTAB\\tSEPARATED'"}
+{"fn": "generate_code", "args": ["tab\tseparated"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "generate_code", "args": ["a:b:c"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "generate_code", "args": ["abctrailing."], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ABCTRAILING.'"}
+{"fn": "generate_code", "args": ["abckey_name-1"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'ABCKEY_NAME1'"}
+{"fn": "generate_code", "args": ["key_name-1"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "generate_code", "args": ["日本語のテキストabc"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキストABC'"}
+{"fn": "generate_code", "args": ["abc"], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["日本語のテキスト"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "generate_code", "args": ["key_name-1"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "generate_code", "args": ["İstanbul"], "kwargs": {"at": -2.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "generate_code", "args": [""], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret rỗng"}
+{"fn": "generate_code", "args": ["a.b.c"], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "generate_code", "args": ["trailing."], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "generate_code", "args": ["emoji 👍🏽 mix"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "generate_code", "args": ["﻿bomHello World"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOMHELLOWORLD'"}
+{"fn": "generate_code", "args": ["hello"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "generate_code", "args": [".leading日本語のテキスト"], "kwargs": {"at": 100.0}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING日本語のテキスト'"}
+{"fn": "generate_code", "args": [".leading"], "kwargs": {"at": 1000.0}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "generate_code", "args": ["a.b.c"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "generate_code", "args": ["trailing."], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "generate_code", "args": ["﻿bom"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "generate_code", "args": ["a.b.c"], "kwargs": {"at": 1000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "generate_code", "args": ["abc"], "kwargs": {"at": 2147483648.0}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": 1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {"at": 100.0}, "ok": "887919"}
+{"fn": "generate_code", "args": ["./x/**/*.json"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "generate_code", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "generate_code", "args": ["  padded  "], "kwargs": {"at": -2.5}, "error": "OSError: [Errno 22] Invalid argument"}
+{"fn": "generate_code", "args": [":"], "kwargs": {"at": 1000000.0}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "generate_code", "args": ["tab\tseparated.leading"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED.LEADING'"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": ["hello world"], "kwargs": {"at": 1.0}, "ok": "752758"}
+{"fn": "generate_code", "args": ["é"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "generate_code", "args": ["a"], "kwargs": {"at": 2147483648.0}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": ["😀a:b:c"], "kwargs": {"at": 9007199254740992.0}, "error": "TotpError: secret chứa ký tự không phải base32: '😀A:B:C'"}
+{"fn": "generate_code", "args": [""], "kwargs": {"at": -1.0}, "error": "TotpError: secret rỗng"}
+{"fn": "generate_code", "args": ["{name} has {count} items"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "generate_code", "args": ["a:b:c"], "kwargs": {"at": 100.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "generate_code", "args": ["./x/**/*.json"], "kwargs": {"at": {"$num": "NaN"}}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "generate_code", "args": ["src/a/b.ts"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "generate_code", "args": ["a.b.c"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "generate_code", "args": ["a..b"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "generate_code", "args": ["ab"], "kwargs": {"at": 2147483648.0}, "ok": "281811"}
+{"fn": "generate_code", "args": ["src/a/b.ts"], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "generate_code", "args": ["﻿bom"], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "generate_code", "args": ["line1\nline2  padded  "], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2PADDED'"}
+{"fn": "generate_code", "args": ["key_name-1"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "generate_code", "args": ["ünïcödé"], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "generate_code", "args": ["İstanbula😀b😀c"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULA😀B😀C'"}
+{"fn": "generate_code", "args": ["key_name-1"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": 9007199254740992.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["HELLO"], "kwargs": {}, "ok": "964612"}
+{"fn": "generate_code", "args": ["İstanbul"], "kwargs": {"at": 100.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": 2147483648.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": ["{name} has {count} items"], "kwargs": {"at": 10.0}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "generate_code", "args": [":"], "kwargs": {"at": 1000.0}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "generate_code", "args": ["a"], "kwargs": {"at": 0.0}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["straße😀"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'STRASSE😀'"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": ["ünïcödé"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "generate_code", "args": ["tab\tseparated"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "generate_code", "args": ["İstanbul"], "kwargs": {"at": 3.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "generate_code", "args": ["😀"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "generate_code", "args": ["trailing."], "kwargs": {"at": 10.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "generate_code", "args": [""], "kwargs": {"at": 0.5}, "error": "TotpError: secret rỗng"}
+{"fn": "generate_code", "args": ["src/a/b.ts"], "kwargs": {"at": 9007199254740992.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "generate_code", "args": ["hello"], "kwargs": {"at": {"$num": "-0"}}, "ok": "227647"}
+{"fn": "generate_code", "args": ["﻿bom"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "generate_code", "args": [".leading"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "generate_code", "args": ["./x/**/*.json"], "kwargs": {"at": 100.0}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "generate_code", "args": ["a"], "kwargs": {"at": {"$num": "-0"}}, "error": "Error: Incorrect padding"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["﻿bom.leading"], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM.LEADING'"}
+{"fn": "generate_code", "args": ["﻿bom"], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "generate_code", "args": ["HELLO"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "generate_code", "args": ["ünïcödé"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "generate_code", "args": [":"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "generate_code", "args": ["key_name-1"], "kwargs": {"at": 1000.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "generate_code", "args": ["a.b.c"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "generate_code", "args": ["HELLO"], "kwargs": {"at": -1.0}, "error": "OSError: [Errno 22] Invalid argument"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": 2.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["{name} has {count} itemsa:b:c"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSA:B:C'"}
+{"fn": "generate_code", "args": ["emoji 👍🏽 mix"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "generate_code", "args": ["emoji 👍🏽 mixhello world"], "kwargs": {"at": {"$num": "NaN"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIXHELLOWORLD'"}
+{"fn": "generate_code", "args": ["日本語のテキスト"], "kwargs": {"at": 0.5}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "generate_code", "args": ["😀"], "kwargs": {"at": 42.0}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "generate_code", "args": ["hello"], "kwargs": {"at": -1.0}, "error": "OSError: [Errno 22] Invalid argument"}
+{"fn": "generate_code", "args": ["a😀b😀c"], "kwargs": {"at": 0.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "generate_code", "args": ["line1\nline2"], "kwargs": {"at": 3.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "generate_code", "args": ["éa..b"], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÉA..B'"}
+{"fn": "generate_code", "args": ["İstanbul日本語のテキスト"], "kwargs": {"at": {"$num": "-0"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL日本語のテキスト'"}
+{"fn": "generate_code", "args": ["src/a/b.ts"], "kwargs": {"at": {"$num": "Infinity"}}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "generate_code", "args": ["ns:key.path"], "kwargs": {"at": -1.0}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": -2.5}, "ok": 2}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 2147483648.0}, "ok": 22}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": {"$num": "Infinity"}}, "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": {"$num": "-Infinity"}}, "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 9007199254740992.0}, "ok": 28}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 2.0}, "ok": 28}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 0.0}, "ok": 30}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 0.5}, "ok": 30}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 3.0}, "ok": 27}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 1000.0}, "ok": 20}
+{"fn": "time_remaining", "args": [], "kwargs": {}, "ok": 10}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": -1.0}, "ok": 1}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": {"$num": "NaN"}}, "error": "ValueError: cannot convert float NaN to integer"}
+{"fn": "time_remaining", "args": [], "kwargs": {}, "ok": 10}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 100.0}, "ok": 20}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": {"$num": "-0"}}, "ok": 30}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 1000000.0}, "ok": 20}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 10.0}, "ok": 20}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 42.0}, "ok": 18}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 1.0}, "ok": 29}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": -7.5}, "ok": 7}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 0.1}, "ok": 30}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 0.30000000000000004}, "ok": 30}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 1e+21}, "ok": 20}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 1e-07}, "ok": 30}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 5e-324}, "ok": 30}
+{"fn": "time_remaining", "args": [], "kwargs": {"at": 1.7976931348623157e+308}, "ok": 22}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": [" w"], "kwargs": {"account": "hello world", "issuer": "abc"}, "ok": "otpauth://totp/abc:hello%20world?secret=W&issuer=abc"}
+{"fn": "provisioning_uri", "args": ["a😀b😀cünïcödé"], "kwargs": {"account": "./x/**/*.json", "issuer": "key_name-1"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["hello worldab"], "kwargs": {"account": "rl", "issuer": "a"}, "ok": "otpauth://totp/a:rl?secret=HELLOWORLDAB&issuer=a"}
+{"fn": "provisioning_uri", "args": ["é"], "kwargs": {"account": "", "issuer": "emoji 👍🏽 mix"}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "provisioning_uri", "args": ["b"], "kwargs": {"account": "ab", "issuer": "emoji 👍🏽 mix"}, "ok": "otpauth://totp/emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix:ab?secret=B&issuer=emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "😀"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["hello world"], "kwargs": {"account": "aé", "issuer": "a😀b😀c"}, "ok": "otpauth://totp/a%F0%9F%98%80b%F0%9F%98%80c:ae%CC%81?secret=HELLOWORLD&issuer=a%F0%9F%98%80b%F0%9F%98%80c"}
+{"fn": "provisioning_uri", "args": ["a.b.c"], "kwargs": {"account": "é.leading"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "provisioning_uri", "args": ["a..b"], "kwargs": {"account": "abc"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "provisioning_uri", "args": ["src/a/b.ts"], "kwargs": {"account": "line1\nline2"}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["rc"], "kwargs": {"account": "é", "issuer": "src/a/b.ts"}, "ok": "otpauth://totp/src/a/b.ts:e%CC%81?secret=RC&issuer=src%2Fa%2Fb.ts"}
+{"fn": "provisioning_uri", "args": ["straße"], "kwargs": {"account": "  padded  "}, "ok": "otpauth://totp/ChatGPT:%20%20padded%20%20?secret=STRASSE&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["emoji 👍🏽 mixa.b.c"], "kwargs": {"account": "C", "issuer": "é"}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIXA.B.C'"}
+{"fn": "provisioning_uri", "args": ["a:b:c"], "kwargs": {"account": "./x/**/*.json"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": "a:b:c", "issuer": "﻿bom"}, "ok": "otpauth://totp/%EF%BB%BFbom:a%3Ab%3Ac?secret=HELLO&issuer=%EF%BB%BFbom"}
+{"fn": "provisioning_uri", "args": ["straße"], "kwargs": {"account": "traße"}, "ok": "otpauth://totp/ChatGPT:tra%C3%9Fe?secret=STRASSE&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["ns:key.path"], "kwargs": {"account": "key_name-1tab\tseparated", "issuer": "a.b.c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "provisioning_uri", "args": ["ns:key.path"], "kwargs": {"account": "{name} has {count} items", "issuer": "a😀b😀c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "provisioning_uri", "args": ["line1\nline2"], "kwargs": {"account": ":", "issuer": "{name} has {count} items:"}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": ["src/a/b.ts"], "kwargs": {"account": "ΣΊΣΥΦΟΣ", "issuer": ":"}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["😀"], "kwargs": {"account": "HELLOHello World", "issuer": "d"}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": "ünïcödé", "issuer": "tab\tseparated"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["abc"], "kwargs": {"account": "ab", "issuer": "a😀b😀c"}, "ok": "otpauth://totp/a%F0%9F%98%80b%F0%9F%98%80c:ab?secret=ABC&issuer=a%F0%9F%98%80b%F0%9F%98%80c"}
+{"fn": "provisioning_uri", "args": ["a:b:csrc/a/b.ts"], "kwargs": {"account": "emoji 👍🏽 mix", "issuer": "é"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CSRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["NAME} HAS {COUNT"], "kwargs": {"account": "{name} has {count} items", "issuer": "{name} has {count} items"}, "error": "TotpError: secret chứa ký tự không phải base32: 'NAME}HAS{COUNT'"}
+{"fn": "provisioning_uri", "args": ["HELLO"], "kwargs": {"account": "a😀b😀c", "issuer": "EL"}, "ok": "otpauth://totp/EL:a%F0%9F%98%80b%F0%9F%98%80c?secret=HELLO&issuer=EL"}
+{"fn": "provisioning_uri", "args": ["c"], "kwargs": {"account": "a😀b😀c"}, "ok": "otpauth://totp/ChatGPT:a%F0%9F%98%80b%F0%9F%98%80c?secret=C&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["日本語のテキスト"], "kwargs": {"account": "a:b:c", "issuer": "a"}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "provisioning_uri", "args": [".json"], "kwargs": {"account": "HELLO", "issuer": "./x/**/*.json"}, "error": "TotpError: secret chứa ký tự không phải base32: '.JSON'"}
+{"fn": "provisioning_uri", "args": ["abc"], "kwargs": {"account": "﻿bomtrailing."}, "ok": "otpauth://totp/ChatGPT:%EF%BB%BFbomtrailing.?secret=ABC&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["tab\tseparatedsrc/a/b.ts"], "kwargs": {"account": "key_name-1"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDSRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["src/a/b.tsab"], "kwargs": {"account": "  padded  ", "issuer": "  padded  ab"}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSAB'"}
+{"fn": "provisioning_uri", "args": ["abc"], "kwargs": {"account": "E", "issuer": "tab\tseparatedé"}, "ok": "otpauth://totp/tab%09separatede%CC%81:E?secret=ABC&issuer=tab%09separatede%CC%81"}
+{"fn": "provisioning_uri", "args": ["tab\tseparated"], "kwargs": {"account": "hello", "issuer": "key_name-1"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "provisioning_uri", "args": ["ans:key.path"], "kwargs": {"account": "a.b.c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ANS:KEY.PATH'"}
+{"fn": "provisioning_uri", "args": ["/b.t"], "kwargs": {"account": "src/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: '/B.T'"}
+{"fn": "provisioning_uri", "args": ["{name} has {count} items"], "kwargs": {"account": "key_name-1", "issuer": "a"}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "provisioning_uri", "args": ["HELLO"], "kwargs": {"account": "a.b.c"}, "ok": "otpauth://totp/ChatGPT:a.b.c?secret=HELLO&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["HELLO"], "kwargs": {"account": "L", "issuer": "  padded  "}, "ok": "otpauth://totp/%20%20padded%20%20:L?secret=HELLO&issuer=%20%20padded%20%20"}
+{"fn": "provisioning_uri", "args": ["Hello World😀"], "kwargs": {"account": ":"}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOWORLD😀'"}
+{"fn": "provisioning_uri", "args": ["1"], "kwargs": {"account": "{name} has {count} items", "issuer": "key_name-1"}, "error": "TotpError: secret chứa ký tự không phải base32: '1'"}
+{"fn": "provisioning_uri", "args": ["😀"], "kwargs": {"account": "日本語のテキストa.b.c", "issuer": "trailing."}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "provisioning_uri", "args": ["{name} has {count} items"], "kwargs": {"account": "hello world"}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "provisioning_uri", "args": ["AB"], "kwargs": {"account": "abc"}, "ok": "otpauth://totp/ChatGPT:abc?secret=AB&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["é"], "kwargs": {"account": "Hello World"}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "provisioning_uri", "args": ["Hello World"], "kwargs": {"account": "emoji 👍🏽 mix./x/**/*.json", "issuer": "RL"}, "ok": "otpauth://totp/RL:emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix./x/%2A%2A/%2A.json?secret=HELLOWORLD&issuer=RL"}
+{"fn": "provisioning_uri", "args": ["Hello World"], "kwargs": {"account": "  padded  "}, "ok": "otpauth://totp/ChatGPT:%20%20padded%20%20?secret=HELLOWORLD&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["b"], "kwargs": {"account": "İstanbul", "issuer": ":"}, "ok": "otpauth://totp/%3A:%C4%B0stanbul?secret=B&issuer=%3A"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": ""}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["﻿bom"], "kwargs": {"account": "abc"}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": ["b.ts"], "kwargs": {"account": "src/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'B.TS'"}
+{"fn": "provisioning_uri", "args": ["AILI"], "kwargs": {"account": "key_name-1", "issuer": "trailing."}, "ok": "otpauth://totp/trailing.:key_name-1?secret=AILI&issuer=trailing."}
+{"fn": "provisioning_uri", "args": ["a..b"], "kwargs": {"account": "a", "issuer": "trailing."}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "provisioning_uri", "args": [":"], "kwargs": {"account": "{name} has {count} items", "issuer": "a"}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "provisioning_uri", "args": [":"], "kwargs": {"account": "{name} has {count} items"}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "provisioning_uri", "args": ["a😀b😀c"], "kwargs": {"account": "hello worldé", "issuer": "L"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "provisioning_uri", "args": ["ey"], "kwargs": {"account": "ns:key.path", "issuer": ".leading"}, "ok": "otpauth://totp/.leading:ns%3Akey.path?secret=EY&issuer=.leading"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "ünïcödé", "issuer": "ΣΊΣΥΦΟΣ"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": "日本語のテキスト"}, "ok": "otpauth://totp/ChatGPT:%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88?secret=HELLO&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["a:b:c"], "kwargs": {"account": "Hello World", "issuer": "src/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "provisioning_uri", "args": ["﻿"], "kwargs": {"account": "{name} has {count} items﻿bom"}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeff'"}
+{"fn": "provisioning_uri", "args": ["straße"], "kwargs": {"account": "ra", "issuer": "tab\tseparated"}, "ok": "otpauth://totp/tab%09separated:ra?secret=STRASSE&issuer=tab%09separated"}
+{"fn": "provisioning_uri", "args": ["src/a/b.ts"], "kwargs": {"account": ".leading"}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["a..ba.b.c"], "kwargs": {"account": "😀", "issuer": "ab"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..BA.B.C'"}
+{"fn": "provisioning_uri", "args": ["a.b.c"], "kwargs": {"account": "a..b", "issuer": "  padded  İstanbul"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "provisioning_uri", "args": ["ΣΊΣΥΦΟΣa:b:c"], "kwargs": {"account": ".leading", "issuer": "hello"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣA:B:C'"}
+{"fn": "provisioning_uri", "args": ["emoji 👍🏽 mix"], "kwargs": {"account": "a.b.c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "provisioning_uri", "args": ["Hello World"], "kwargs": {"account": "🏽 m", "issuer": "emoji 👍🏽 mix"}, "ok": "otpauth://totp/emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix:%F0%9F%8F%BD%20m?secret=HELLOWORLD&issuer=emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix"}
+{"fn": "provisioning_uri", "args": ["straße"], "kwargs": {"account": "HELLO"}, "ok": "otpauth://totp/ChatGPT:HELLO?secret=STRASSE&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["{name} has {count} itemsline1\nline2"], "kwargs": {"account": "{name} has {count} items"}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSLINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": "trailing.", "issuer": ".leading"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["İstanbul"], "kwargs": {"account": "E", "issuer": "line1\nline2"}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "provisioning_uri", "args": ["src/a/b.ts"], "kwargs": {"account": ".leading", "issuer": "src/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["./x/**/*.json"], "kwargs": {"account": "straße", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": "tab\tseparated", "issuer": "emoji 👍🏽 mix"}, "ok": "otpauth://totp/emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix:tab%09separated?secret=HELLO&issuer=emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix"}
+{"fn": "provisioning_uri", "args": ["﻿bom"], "kwargs": {"account": "tab\tseparated", "issuer": "﻿bom"}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": ["ns:key.path"], "kwargs": {"account": "﻿bom", "issuer": ".leading"}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "provisioning_uri", "args": ["abc"], "kwargs": {"account": "abc", "issuer": ":"}, "ok": "otpauth://totp/%3A:abc?secret=ABC&issuer=%3A"}
+{"fn": "provisioning_uri", "args": ["key_name-1line1\nline2"], "kwargs": {"account": "HELLOline1\nline2", "issuer": "Hello World"}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1LINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": [":"], "kwargs": {"account": "ΣΊΣΥΦΟΣ", "issuer": "﻿bom"}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "provisioning_uri", "args": [".leading"], "kwargs": {"account": "Hello World", "issuer": "Hello World"}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "provisioning_uri", "args": ["emoji 👍🏽 mix"], "kwargs": {"account": "hello world", "issuer": "😀"}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "provisioning_uri", "args": ["a{name} has {count} items"], "kwargs": {"account": "aline1\nline2", "issuer": "ΣΊΣΥΦΟΣ"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "provisioning_uri", "args": ["😀"], "kwargs": {"account": "😀"}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "ns:key.path./x/**/*.json", "issuer": "{name} has {count} items"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["{name} has {count} items"], "kwargs": {"account": "日本語のテキスト", "issuer": "emoji 👍🏽 mix"}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "provisioning_uri", "args": ["line1\nline2"], "kwargs": {"account": "src/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": ["tab\tseparated"], "kwargs": {"account": "line1\nline2", "issuer": "src/a/b.tssrc/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "provisioning_uri", "args": ["line1\nline2"], "kwargs": {"account": "ΣΊΣΥΦΟΣ", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": ["İstanbulünïcödé"], "kwargs": {"account": "ΣΊΣΥΦΟΣ"}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["😀"], "kwargs": {"account": "a.b.c", "issuer": "a:b:c"}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "provisioning_uri", "args": ["a"], "kwargs": {"account": "abc", "issuer": "İstanbul"}, "ok": "otpauth://totp/%C4%B0stanbul:abc?secret=A&issuer=%C4%B0stanbul"}
+{"fn": "provisioning_uri", "args": ["a.b.c"], "kwargs": {"account": "日本語のテキスト", "issuer": "c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": ".leading", "issuer": "İstanbul"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["y_n"], "kwargs": {"account": "key_name-1", "issuer": "tab\tseparated"}, "error": "TotpError: secret chứa ký tự không phải base32: 'Y_N'"}
+{"fn": "provisioning_uri", "args": ["İstanbul"], "kwargs": {"account": "", "issuer": "src/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "provisioning_uri", "args": ["ab"], "kwargs": {"account": "a:b:c"}, "ok": "otpauth://totp/ChatGPT:a%3Ab%3Ac?secret=AB&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": "hello"}, "ok": "otpauth://totp/ChatGPT:hello?secret=HELLO&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["aline1\nline2"], "kwargs": {"account": "é", "issuer": "a.b.c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ALINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": "日本語のテキスト"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": "a😀b😀ckey_name-1", "issuer": "ab"}, "ok": "otpauth://totp/ab:a%F0%9F%98%80b%F0%9F%98%80ckey_name-1?secret=HELLO&issuer=ab"}
+{"fn": "provisioning_uri", "args": ["trailing.trailing."], "kwargs": {"account": "trailing.", "issuer": "İstanbul"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["é"], "kwargs": {"account": "key_name-1", "issuer": "  padded  "}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "provisioning_uri", "args": [".leading"], "kwargs": {"account": "﻿bom  padded  "}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "provisioning_uri", "args": ["straße日本語のテキスト"], "kwargs": {"account": "asrc/a/b.ts", "issuer": "ab"}, "error": "TotpError: secret chứa ký tự không phải base32: 'STRASSE日本語のテキスト'"}
+{"fn": "provisioning_uri", "args": ["a.b.cabc"], "kwargs": {"account": "tab\tseparated", "issuer": "src/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CABC'"}
+{"fn": "provisioning_uri", "args": ["n"], "kwargs": {"account": "line1\nline2"}, "ok": "otpauth://totp/ChatGPT:line1%0Aline2?secret=N&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["tab\tseparated"], "kwargs": {"account": "ns:key.path"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "provisioning_uri", "args": ["ab"], "kwargs": {"account": "ab"}, "ok": "otpauth://totp/ChatGPT:ab?secret=AB&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["a"], "kwargs": {"account": "😀", "issuer": "a..b"}, "ok": "otpauth://totp/a..b:%F0%9F%98%80?secret=A&issuer=a..b"}
+{"fn": "provisioning_uri", "args": ["./x/**/*.json"], "kwargs": {"account": "", "issuer": "trailing.a:b:c"}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "provisioning_uri", "args": ["é"], "kwargs": {"account": "ab", "issuer": ""}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "provisioning_uri", "args": [":"], "kwargs": {"account": "ünïcödé", "issuer": ":"}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "provisioning_uri", "args": ["straße"], "kwargs": {"account": "HELLO", "issuer": "a😀b😀ctab\tseparated"}, "ok": "otpauth://totp/a%F0%9F%98%80b%F0%9F%98%80ctab%09separated:HELLO?secret=STRASSE&issuer=a%F0%9F%98%80b%F0%9F%98%80ctab%09separated"}
+{"fn": "provisioning_uri", "args": [""], "kwargs": {"account": "HELLO", "issuer": "﻿bom"}, "error": "TotpError: secret rỗng"}
+{"fn": "provisioning_uri", "args": ["straße"], "kwargs": {"account": "ΣΊΣΥΦΟΣ"}, "ok": "otpauth://totp/ChatGPT:%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3?secret=STRASSE&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["a"], "kwargs": {"account": "a.b.c"}, "ok": "otpauth://totp/ChatGPT:a.b.c?secret=A&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["a..b"], "kwargs": {"account": ".B", "issuer": "ab"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "provisioning_uri", "args": [":"], "kwargs": {"account": "hello"}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "provisioning_uri", "args": ["a"], "kwargs": {"account": "a:b:chello world", "issuer": "emoji 👍🏽 mix"}, "ok": "otpauth://totp/emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix:a%3Ab%3Achello%20world?secret=A&issuer=emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix"}
+{"fn": "provisioning_uri", "args": ["a:b:ca.b.c"], "kwargs": {"account": "tab\tseparated", "issuer": "ünïcödé./x/**/*.json"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CA.B.C'"}
+{"fn": "provisioning_uri", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"account": "é", "issuer": "abc"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "provisioning_uri", "args": ["emoji 👍🏽 mix"], "kwargs": {"account": "a.b", "issuer": "./x/**/*.jsona.b.c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "provisioning_uri", "args": ["a"], "kwargs": {"account": "a:b:c"}, "ok": "otpauth://totp/ChatGPT:a%3Ab%3Ac?secret=A&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["/a/b.ts😀"], "kwargs": {"account": ":", "issuer": "src/a/b.ts😀"}, "error": "TotpError: secret chứa ký tự không phải base32: '/A/B.TS😀'"}
+{"fn": "provisioning_uri", "args": ["emoji 👍🏽 mix"], "kwargs": {"account": "ans:key.path", "issuer": "hello world"}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "provisioning_uri", "args": ["LO"], "kwargs": {"account": "", "issuer": "hello"}, "ok": "otpauth://totp/hello:Secret?secret=LO&issuer=hello"}
+{"fn": "provisioning_uri", "args": ["a..b"], "kwargs": {"account": "😀", "issuer": "trailing.ünïcödé"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "provisioning_uri", "args": ["ns:key.path"], "kwargs": {"account": "  padded  ", "issuer": "é"}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "provisioning_uri", "args": ["é"], "kwargs": {"account": "src/a/b.ts", "issuer": "straßesrc/a/b.ts"}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "provisioning_uri", "args": ["é"], "kwargs": {"account": ":", "issuer": "E"}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "provisioning_uri", "args": ["n"], "kwargs": {"account": "abchello world", "issuer": ".leading"}, "ok": "otpauth://totp/.leading:abchello%20world?secret=N&issuer=.leading"}
+{"fn": "provisioning_uri", "args": ["﻿bom"], "kwargs": {"account": "😀", "issuer": "😀"}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": ["abc"], "kwargs": {"account": "trailing.", "issuer": "a:b:c"}, "ok": "otpauth://totp/a%3Ab%3Ac:trailing.?secret=ABC&issuer=a%3Ab%3Ac"}
+{"fn": "provisioning_uri", "args": ["./x/**/*.json"], "kwargs": {"account": "hello world", "issuer": "ab"}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "provisioning_uri", "args": ["HELLOtrailing."], "kwargs": {"account": "ünïcödéa", "issuer": "a:b:c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOTRAILING.'"}
+{"fn": "provisioning_uri", "args": ["key_name-1hello world"], "kwargs": {"account": "ΣΊΣΥΦΟΣ"}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1HELLOWORLD'"}
+{"fn": "provisioning_uri", "args": ["hellokey_name-1"], "kwargs": {"account": "ns:key.path"}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOKEY_NAME1'"}
+{"fn": "provisioning_uri", "args": ["a:b:c"], "kwargs": {"account": "HELLOHELLO"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "provisioning_uri", "args": ["hello world"], "kwargs": {"account": "a"}, "ok": "otpauth://totp/ChatGPT:a?secret=HELLOWORLD&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": [".leading"], "kwargs": {"account": "😀", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": ":a", "issuer": "hello"}, "ok": "otpauth://totp/hello:%3Aa?secret=HELLO&issuer=hello"}
+{"fn": "provisioning_uri", "args": ["emoji 👍🏽 mix"], "kwargs": {"account": "hello world", "issuer": ".leading"}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé﻿bom"], "kwargs": {"account": "😀", "issuer": "line1\nline2"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": ["l"], "kwargs": {"account": "İstanbul"}, "ok": "otpauth://totp/ChatGPT:%C4%B0stanbul?secret=L&issuer=ChatGPT"}
+{"fn": "provisioning_uri", "args": ["😀"], "kwargs": {"account": "ΣΊΣΥΦΟΣ", "issuer": "ünïcödé  padded  "}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": "emoji 👍🏽 mix", "issuer": "👍🏽 mi"}, "ok": "otpauth://totp/%F0%9F%91%8D%F0%9F%8F%BD%20mi:emoji%20%F0%9F%91%8D%F0%9F%8F%BD%20mix?secret=HELLO&issuer=%F0%9F%91%8D%F0%9F%8F%BD%20mi"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": "a..b", "issuer": "﻿bom"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": "ns:key.pathHello World", "issuer": "ns:key.path"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["a..b"], "kwargs": {"account": "HELLO", "issuer": "L"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "provisioning_uri", "args": ["HELLO"], "kwargs": {"account": "ünïcödé", "issuer": "line1\nline2"}, "ok": "otpauth://totp/line1%0Aline2:%C3%BCn%C3%AFc%C3%B6d%C3%A9?secret=HELLO&issuer=line1%0Aline2"}
+{"fn": "provisioning_uri", "args": ["﻿bom"], "kwargs": {"account": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": ["abc"], "kwargs": {"account": "line1\nline2tab\tseparated", "issuer": "日本語のテキスト"}, "ok": "otpauth://totp/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88:line1%0Aline2tab%09separated?secret=ABC&issuer=%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88"}
+{"fn": "provisioning_uri", "args": ["./x/**/*.json"], "kwargs": {"account": "./x/**/*.json", "issuer": "/**/*.js"}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "provisioning_uri", "args": ["😀"], "kwargs": {"account": "e", "issuer": "é"}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "provisioning_uri", "args": ["  padded  é"], "kwargs": {"account": "a.b.c", "issuer": "hello"}, "error": "TotpError: secret chứa ký tự không phải base32: 'PADDEDÉ'"}
+{"fn": "provisioning_uri", "args": ["日本語のテキスト"], "kwargs": {"account": "a", "issuer": "hello world"}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "provisioning_uri", "args": [":"], "kwargs": {"account": "hello world"}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "provisioning_uri", "args": [".leading"], "kwargs": {"account": "./x/**/*.json"}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "provisioning_uri", "args": ["key_name-1"], "kwargs": {"account": "hello", "issuer": "﻿bom"}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "provisioning_uri", "args": ["Hello Worldstraße"], "kwargs": {"account": "é", "issuer": ".leading"}, "ok": "otpauth://totp/.leading:e%CC%81?secret=HELLOWORLDSTRASSE&issuer=.leading"}
+{"fn": "provisioning_uri", "args": ["src/a/b.ts"], "kwargs": {"account": "hello world"}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["👍🏽 mi"], "kwargs": {"account": "hello", "issuer": "emoji 👍🏽 mix"}, "error": "TotpError: secret chứa ký tự không phải base32: '👍🏽MI'"}
+{"fn": "provisioning_uri", "args": ["a..b﻿bom"], "kwargs": {"account": "😀", "issuer": "a..b"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": [":"], "kwargs": {"account": "😀", "issuer": "a:b:c"}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "provisioning_uri", "args": ["a😀b😀chello"], "kwargs": {"account": ".leading"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CHELLO'"}
+{"fn": "provisioning_uri", "args": ["src/a/b.ts"], "kwargs": {"account": "İstanbula.b.c", "issuer": "key_name-1"}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["😀"], "kwargs": {"account": "a.b.c", "issuer": "a.b.c"}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "provisioning_uri", "args": ["{name} has {count} itemsline1\nline2"], "kwargs": {"account": "trailing."}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSLINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": ["./x/**/*.json"], "kwargs": {"account": "﻿bom"}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "provisioning_uri", "args": ["a😀b😀c"], "kwargs": {"account": "😀b"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "provisioning_uri", "args": ["o"], "kwargs": {"account": "hello", "issuer": "line1\nline2"}, "ok": "otpauth://totp/line1%0Aline2:hello?secret=O&issuer=line1%0Aline2"}
+{"fn": "provisioning_uri", "args": ["HELLO"], "kwargs": {"account": "EL", "issuer": "src/a/b.ts"}, "ok": "otpauth://totp/src/a/b.ts:EL?secret=HELLO&issuer=src%2Fa%2Fb.ts"}
+{"fn": "provisioning_uri", "args": ["line1\nline2"], "kwargs": {"account": "W", "issuer": "hello world"}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "provisioning_uri", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"account": "abc", "issuer": "a"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "provisioning_uri", "args": [""], "kwargs": {"account": "tab\tseparated", "issuer": "a..b"}, "error": "TotpError: secret rỗng"}
+{"fn": "provisioning_uri", "args": ["helloabc"], "kwargs": {"account": "  ", "issuer": "  padded  "}, "ok": "otpauth://totp/%20%20padded%20%20:%20%20?secret=HELLOABC&issuer=%20%20padded%20%20"}
+{"fn": "provisioning_uri", "args": ["Hello World"], "kwargs": {"account": " WORLD", "issuer": "{name} has {count} items"}, "ok": "otpauth://totp/%7Bname%7D%20has%20%7Bcount%7D%20items:%20WORLD?secret=HELLOWORLD&issuer=%7Bname%7D%20has%20%7Bcount%7D%20items"}
+{"fn": "provisioning_uri", "args": ["tab\tseparated"], "kwargs": {"account": "ns:key.pathkey_name-1", "issuer": "a"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "provisioning_uri", "args": ["a.b.c"], "kwargs": {"account": "emoji 👍🏽 mix", "issuer": "İstanbul"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "provisioning_uri", "args": ["key_name-1﻿bom"], "kwargs": {"account": "./x/**/*.json", "issuer": "./x/**/*.json"}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": [".leading"], "kwargs": {"account": "İstanbul", "issuer": "./x/**/*.json"}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "provisioning_uri", "args": ["İstanbul"], "kwargs": {"account": "Hello Worlda😀b😀c", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "provisioning_uri", "args": ["  Hel"], "kwargs": {"account": "  padded  Hello World", "issuer": "HELLO"}, "ok": "otpauth://totp/HELLO:%20%20padded%20%20Hello%20World?secret=HEL&issuer=HELLO"}
+{"fn": "provisioning_uri", "args": ["src/a/b.ts"], "kwargs": {"account": "src/a/b.ts", "issuer": "tab\tseparatedtrailing."}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "provisioning_uri", "args": ["HELLO"], "kwargs": {"account": "straßens:key.path", "issuer": "hello worldstraße"}, "ok": "otpauth://totp/hello%20worldstra%C3%9Fe:stra%C3%9Fens%3Akey.path?secret=HELLO&issuer=hello%20worldstra%C3%9Fe"}
+{"fn": "provisioning_uri", "args": ["key_name-1"], "kwargs": {"account": "ababc"}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "provisioning_uri", "args": ["line1\nline2ab"], "kwargs": {"account": "ab"}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2AB'"}
+{"fn": "provisioning_uri", "args": ["a:b:chello world"], "kwargs": {"account": "a..b{name} has {count} items"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:CHELLOWORLD'"}
+{"fn": "provisioning_uri", "args": ["a..b"], "kwargs": {"account": "./x/**/*.json"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "provisioning_uri", "args": ["﻿bom"], "kwargs": {"account": "hello world", "issuer": "ELLO "}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": "İstanbul"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["ΣΊΣΥΦΟΣa..b"], "kwargs": {"account": "", "issuer": "line1\nline2abc"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣA..B'"}
+{"fn": "provisioning_uri", "args": ["ünïcödé"], "kwargs": {"account": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "provisioning_uri", "args": ["MOJI 👍🏽 MI"], "kwargs": {"account": "emoji 👍🏽 mix"}, "error": "TotpError: secret chứa ký tự không phải base32: 'MOJI👍🏽MI'"}
+{"fn": "provisioning_uri", "args": ["İstanbul"], "kwargs": {"account": "ta", "issuer": "a:b:c"}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "provisioning_uri", "args": ["ns"], "kwargs": {"account": "ns:key.pathstraße", "issuer": "hello world"}, "ok": "otpauth://totp/hello%20world:ns%3Akey.pathstra%C3%9Fe?secret=NS&issuer=hello%20world"}
+{"fn": "provisioning_uri", "args": ["hello"], "kwargs": {"account": "﻿bom", "issuer": "İstanbul"}, "ok": "otpauth://totp/%C4%B0stanbul:%EF%BB%BFbom?secret=HELLO&issuer=%C4%B0stanbul"}
+{"fn": "provisioning_uri", "args": ["ahello world"], "kwargs": {"account": "tab\tseparated", "issuer": "{name} has {count} items"}, "ok": "otpauth://totp/%7Bname%7D%20has%20%7Bcount%7D%20items:tab%09separated?secret=AHELLOWORLD&issuer=%7Bname%7D%20has%20%7Bcount%7D%20items"}
+{"fn": "provisioning_uri", "args": ["héllo wörld"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'HÉLLOWÖRLD'"}
+{"fn": "provisioning_uri", "args": ["👍🏽 thumbs"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '👍🏽THUMBS'"}
+{"fn": "provisioning_uri", "args": ["日本語"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語'"}
+{"fn": "provisioning_uri", "args": [""], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret rỗng"}
+{"fn": "provisioning_uri", "args": ["é"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "provisioning_uri", "args": ["İstanbul"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "provisioning_uri", "args": ["straße"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "ok": "otpauth://totp/stra%C3%9Fe:%7Bname%7D%20has%20%7Bcount%7D%20items?secret=STRASSE&issuer=stra%C3%9Fe"}
+{"fn": "provisioning_uri", "args": ["ılık ırmak"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "ok": "otpauth://totp/stra%C3%9Fe:%7Bname%7D%20has%20%7Bcount%7D%20items?secret=ILIKIRMAK&issuer=stra%C3%9Fe"}
+{"fn": "provisioning_uri", "args": ["👨‍👩‍👧 family"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '👨\\u200d👩\\u200d👧FAMILY'"}
+{"fn": "provisioning_uri", "args": ["a b"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A\\xa0B'"}
+{"fn": "provisioning_uri", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "provisioning_uri", "args": ["a😀b"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B'"}
+{"fn": "provisioning_uri", "args": ["﻿bom"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "provisioning_uri", "args": ["a²b x½ y①"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A²BX½Y①'"}
+{"fn": "provisioning_uri", "args": ["aⅠb Ⅻ"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'AⅠBⅫ'"}
+{"fn": "provisioning_uri", "args": ["a𐐀b 𝐀bc"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A𐐀B𝐀BC'"}
+{"fn": "provisioning_uri", "args": ["कि ٣٤"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'कि٣٤'"}
+{"fn": "provisioning_uri", "args": ["Iı İi"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'IIİI'"}
+{"fn": "provisioning_uri", "args": ["K K k"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'KKK'"}
+{"fn": "provisioning_uri", "args": ["ſ s S"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "ok": "otpauth://totp/stra%C3%9Fe:%7Bname%7D%20has%20%7Bcount%7D%20items?secret=SSS&issuer=stra%C3%9Fe"}
+{"fn": "provisioning_uri", "args": ["x‍y 👨‍👩‍👧"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'X\\u200dY👨\\u200d👩\\u200d👧'"}
+{"fn": "provisioning_uri", "args": ["a b c　d"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'A\\xa0B\\u2009C\\u3000D'"}
+{"fn": "provisioning_uri", "args": ["١٢٣ ٤٥"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '١٢٣٤٥'"}
+{"fn": "provisioning_uri", "args": ["𝟘𝟙 ²³"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: '𝟘𝟙²³'"}
+{"fn": "provisioning_uri", "args": ["snake_case foo-bar o'neil"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: \"SNAKE_CASEFOOBARO'NEIL\""}
+{"fn": "provisioning_uri", "args": ["ǅungla Ǆ"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ǄUNGLAǄ'"}
+{"fn": "provisioning_uri", "args": ["one\r\ntwo threefour"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ONE\\r\\nTWO\\u2028THREE\\x85FOUR'"}
+{"fn": "provisioning_uri", "args": ["café café"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'CAFÉCAFÉ'"}
+{"fn": "provisioning_uri", "args": ["ΣΑΣ σας ς"], "kwargs": {"account": "{name} has {count} items", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΑΣΣΑΣΣ'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "héllo wörld", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "👍🏽 thumbs", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "日本語", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "é", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "İstanbul", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "straße", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "ılık ırmak", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "👨‍👩‍👧 family", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "a b", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "ΣΊΣΥΦΟΣ", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "a😀b", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "﻿bom", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "a²b x½ y①", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "aⅠb Ⅻ", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "a𐐀b 𝐀bc", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "कि ٣٤", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "Iı İi", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "K K k", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "ſ s S", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "x‍y 👨‍👩‍👧", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "a b c　d", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "١٢٣ ٤٥", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "𝟘𝟙 ²³", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "snake_case foo-bar o'neil", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "ǅungla Ǆ", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "one\r\ntwo threefour", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "café café", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "ΣΑΣ σας ς", "issuer": "straße"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "héllo wörld"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "👍🏽 thumbs"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "日本語"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": ""}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "é"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "İstanbul"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "ılık ırmak"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "👨‍👩‍👧 family"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "a b"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "ΣΊΣΥΦΟΣ"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "a😀b"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "﻿bom"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "a²b x½ y①"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "aⅠb Ⅻ"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "a𐐀b 𝐀bc"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "provisioning_uri", "args": ["trailing."], "kwargs": {"account": "{name} has {count} items", "issuer": "कि ٣٤"}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["line1\nline2", "abc"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "verify_code", "args": ["a.b.c", "éstraße"], "kwargs": {"valid_window": 9223372036854775807}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "verify_code", "args": ["a", "{name} has {count} items"], "kwargs": {"valid_window": 7}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["straße", "﻿bom"], "kwargs": {"valid_window": 100}, "ok": false}
+{"fn": "verify_code", "args": ["😀", ".leading"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "verify_code", "args": ["W", "hello worldtab\tseparated"], "kwargs": {"valid_window": 255}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["  padded  ", " "], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["src/a/b.ts", "abc"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["line1\nline2", "tab\tseparated"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "verify_code", "args": ["ünïcödéHELLO", "line1\nline2"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉHELLO'"}
+{"fn": "verify_code", "args": ["asrc/a/b.ts", "src/a/b.ts"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: 'ASRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["hello world", "Hello Worldé"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["﻿boma", "src/a/b.ts"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOMA'"}
+{"fn": "verify_code", "args": ["abc", "c"], "kwargs": {"valid_window": 2}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["ns:key.path", "emoji 👍🏽 mix"], "kwargs": {"valid_window": 100}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "verify_code", "args": [":", "  padded  ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "verify_code", "args": ["ΣΊΣΥΦΟΣ", "tab\tseparated"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "verify_code", "args": ["line1\nline2İstanbul", "line1\nline2"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2İSTANBUL'"}
+{"fn": "verify_code", "args": ["hello world", "a.b.c"], "kwargs": {"valid_window": 1}, "ok": false}
+{"fn": "verify_code", "args": ["ünïcödé", "a.b.c"], "kwargs": {"valid_window": 100}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["ünïcödé", ""], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["line1\nline2", "abc"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "verify_code", "args": [":", ":"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "verify_code", "args": ["key_name-1", "  padded  "], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "verify_code", "args": ["ΣΊΣΥΦΟΣ", "abc"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "verify_code", "args": ["abc", "😀"], "kwargs": {"valid_window": 2}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["./x/**/*.json", "./x/**/*.json"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["é", "日本語のテキスト"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "verify_code", "args": ["src/a/b.ts", "emoji 👍🏽 mix"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["a..b", "a."], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "verify_code", "args": ["src/a/b.ts", "hello"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["a😀b😀cünïcödé", "straße"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀CÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["ünïcödé", "a..b"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["pat", "ns:key.path:"], "kwargs": {"valid_window": -100}, "ok": false}
+{"fn": "verify_code", "args": ["👍🏽 m", "emoji 👍🏽 mix"], "kwargs": {"valid_window": -2147483648}, "error": "TotpError: secret chứa ký tự không phải base32: '👍🏽M'"}
+{"fn": "verify_code", "args": ["ns:key.path", "İstanbul"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "verify_code", "args": ["emoji 👍🏽 mix", "İstanbul"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "verify_code", "args": [":emoji 👍🏽 mix", "hello world😀"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: ':EMOJI👍🏽MIX'"}
+{"fn": "verify_code", "args": ["straße", "./x/**/*.json"], "kwargs": {}, "ok": false}
+{"fn": "verify_code", "args": ["B", "abc"], "kwargs": {"valid_window": 9223372036854775807}, "error": "ValueError: input must be positive integer"}
+{"fn": "verify_code", "args": ["straße", "😀line1\nline2"], "kwargs": {"valid_window": 0}, "ok": false}
+{"fn": "verify_code", "args": ["", "{name} has {count} items"], "kwargs": {}, "error": "TotpError: secret rỗng"}
+{"fn": "verify_code", "args": ["straße", "ns:key.pathab"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["straße", "ünïcödé"], "kwargs": {"valid_window": 7}, "ok": false}
+{"fn": "verify_code", "args": ["", "key_name-1hello"], "kwargs": {"valid_window": -2147483648}, "error": "TotpError: secret rỗng"}
+{"fn": "verify_code", "args": ["straße", "  padded  "], "kwargs": {"valid_window": 0}, "ok": false}
+{"fn": "verify_code", "args": [":", ":"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "verify_code", "args": ["rc/a/b.ts", "ΣΊΣΥΦΟΣsrc/a/b.ts"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'RC/A/B.TS'"}
+{"fn": "verify_code", "args": ["ΣΊΣΥΦΟΣ", "tab\tseparated"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "verify_code", "args": ["a", "A"], "kwargs": {"valid_window": 0}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["./x/**/*.json", "ns:key.path"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": [".leading", "a"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "verify_code", "args": ["tab\tseparated", "hello world  padded  "], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "verify_code", "args": ["tab\tseparated", "tab\tseparatedabc"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "verify_code", "args": ["parat", "trailing.tab\tseparated"], "kwargs": {}, "ok": false}
+{"fn": "verify_code", "args": ["😀", "abctrailing."], "kwargs": {"valid_window": 2}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "verify_code", "args": ["straße", "﻿bom"], "kwargs": {"valid_window": 255}, "ok": false}
+{"fn": "verify_code", "args": ["a", "a"], "kwargs": {"valid_window": 42}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["orld", "Hello World"], "kwargs": {}, "ok": false}
+{"fn": "verify_code", "args": ["ünïcödé", ".leading"], "kwargs": {"valid_window": 1}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["HELLO", "E"], "kwargs": {"valid_window": 0}, "ok": false}
+{"fn": "verify_code", "args": ["moji 👍🏽", "straßeemoji 👍🏽 mix"], "kwargs": {"valid_window": 1}, "error": "TotpError: secret chứa ký tự không phải base32: 'MOJI👍🏽'"}
+{"fn": "verify_code", "args": ["﻿bom", "İstanbul"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "verify_code", "args": ["a:b:c", "hello"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "verify_code", "args": ["HELLO", "hello"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["a😀b😀c./x/**/*.json", "Hello World"], "kwargs": {"valid_window": 9223372036854775807}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C./X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["hello", "hel"], "kwargs": {"valid_window": 42}, "ok": false}
+{"fn": "verify_code", "args": ["İstanbul", "a.b.c"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "verify_code", "args": ["src/a/b.tsΣΊΣΥΦΟΣ", "ΦΟ"], "kwargs": {"valid_window": -2147483648}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSΣΊΣΥΦΟΣ'"}
+{"fn": "verify_code", "args": ["İstanbul", ".leading"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "verify_code", "args": ["", ".leading"], "kwargs": {"valid_window": 9223372036854775807}, "error": "TotpError: secret rỗng"}
+{"fn": "verify_code", "args": ["a😀b😀c", "ΣΊΣΥΦΟΣ"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "verify_code", "args": ["﻿bom", "Hello Worldabc"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "verify_code", "args": ["tab\tseparatedtab\tseparated", "hello world"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDTAB\\tSEPARATED'"}
+{"fn": "verify_code", "args": ["y.pa", "ns:key.path"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: 'Y.PA'"}
+{"fn": "verify_code", "args": ["ns:key.path", "ATH"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "verify_code", "args": ["İstanbul", "nbu"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "verify_code", "args": ["ns:key.path", "./x/**/*.json"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "verify_code", "args": ["./x/**/*.json", "./X/**"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["PARATEDE", "tab\tseparatedemoji 👍🏽 mix"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["ab./x/**/*.json", "İstanbul"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: 'AB./X/**/*.JSON'"}
+{"fn": "verify_code", "args": [":ΣΊΣΥΦΟΣ", "line1\nline2trailing."], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: ':ΣΊΣΥΦΟΣ'"}
+{"fn": "verify_code", "args": ["./x/**/*.json", "a.b.c"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["İstanbul  padded  ", ""], "kwargs": {"valid_window": 1}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULPADDED'"}
+{"fn": "verify_code", "args": ["tab\tseparatedabc", ""], "kwargs": {"valid_window": 1}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATEDABC'"}
+{"fn": "verify_code", "args": ["😀", "HELLO😀"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "verify_code", "args": ["emoji 👍🏽 mix", "OJI 👍"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'EMOJI👍🏽MIX'"}
+{"fn": "verify_code", "args": ["tab\tseparated.leading", "日本語のテキストstraße"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED.LEADING'"}
+{"fn": "verify_code", "args": ["﻿bom日本語のテキスト", "a:b:c"], "kwargs": {"valid_window": 2}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM日本語のテキスト'"}
+{"fn": "verify_code", "args": ["a.b.cünïcödé", "emoji 👍🏽 mix"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["key_name-1", "M"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "verify_code", "args": ["日本語のテキスト﻿bom", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト\\ufeffBOM'"}
+{"fn": "verify_code", "args": ["ünïcödé", "ab"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["{name} has {count} items", "ITEM"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "verify_code", "args": ["./x/**/*.json", "a:b:c😀"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["a", "a..b"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["ng", ".leading"], "kwargs": {}, "ok": false}
+{"fn": "verify_code", "args": ["", "İstanbul"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret rỗng"}
+{"fn": "verify_code", "args": ["hello", "src/a/b.ts"], "kwargs": {"valid_window": 1}, "ok": false}
+{"fn": "verify_code", "args": ["di", ".leading"], "kwargs": {"valid_window": 42}, "ok": false}
+{"fn": "verify_code", "args": ["./x/**/*.json", "*/"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["hello", "l"], "kwargs": {"valid_window": 1}, "ok": false}
+{"fn": "verify_code", "args": ["HELLO", "日本語のテキスト"], "kwargs": {"valid_window": 100}, "ok": false}
+{"fn": "verify_code", "args": ["a", "A"], "kwargs": {"valid_window": 255}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["hellosrc/a/b.ts", "ellosrc"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOSRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["hello", "a😀b😀c"], "kwargs": {}, "ok": false}
+{"fn": "verify_code", "args": ["  padded  😀", "HELLO"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'PADDED😀'"}
+{"fn": "verify_code", "args": ["﻿bom", "tab\tseparated"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "verify_code", "args": ["hello", "straße"], "kwargs": {"valid_window": 2}, "ok": false}
+{"fn": "verify_code", "args": ["key_name-1", "{name} has {count} itemstab\tseparated"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "verify_code", "args": ["src/a/b.ts", "ünïcödé"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["ΣΊΣΥΦΟΣ", "helloa:b:c"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "verify_code", "args": ["/x/**/*.jso", "./x/**/*.json"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '/X/**/*.JSO'"}
+{"fn": "verify_code", "args": ["a..b", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A..B'"}
+{"fn": "verify_code", "args": ["Hello World", "a..b"], "kwargs": {"valid_window": -100}, "ok": false}
+{"fn": "verify_code", "args": ["ns:key.path", "straße"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "verify_code", "args": ["İstanbul", "bul"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "verify_code", "args": ["﻿bom😀", "a"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM😀'"}
+{"fn": "verify_code", "args": ["le", ".leading"], "kwargs": {"valid_window": 7}, "ok": false}
+{"fn": "verify_code", "args": ["Hello World", "src/a/b.ts"], "kwargs": {"valid_window": 0}, "ok": false}
+{"fn": "verify_code", "args": ["hello world", "a"], "kwargs": {"valid_window": 100}, "ok": false}
+{"fn": "verify_code", "args": [".leadingline1\nline2", ""], "kwargs": {"valid_window": 1}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADINGLINE1\\nLINE2'"}
+{"fn": "verify_code", "args": ["key_name-1", "straße"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'KEY_NAME1'"}
+{"fn": "verify_code", "args": ["tab\tseparated", "日本語のテキスト"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "verify_code", "args": ["L", "HELLO"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["a😀b😀c", "tab\tseparateda😀b😀c"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B😀C'"}
+{"fn": "verify_code", "args": ["straßea:b:c", "ünïcödéab"], "kwargs": {"valid_window": 100}, "error": "TotpError: secret chứa ký tự không phải base32: 'STRASSEA:B:C'"}
+{"fn": "verify_code", "args": ["} ite", "{name} has {count} items"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: '}ITE'"}
+{"fn": "verify_code", "args": ["ab", "straße"], "kwargs": {"valid_window": 7}, "ok": false}
+{"fn": "verify_code", "args": ["ab", "b"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["./x/**/*.json", "{name} has {count} items"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["a:b:c", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C'"}
+{"fn": "verify_code", "args": ["HELLO", "a.b.c"], "kwargs": {"valid_window": 100}, "ok": false}
+{"fn": "verify_code", "args": [" m", "emoji 👍🏽 mix"], "kwargs": {"valid_window": 2147483647}, "error": "ValueError: input must be positive integer"}
+{"fn": "verify_code", "args": ["Hello World", "a"], "kwargs": {"valid_window": 255}, "ok": false}
+{"fn": "verify_code", "args": ["t", "ns:key.path"], "kwargs": {"valid_window": -1}, "ok": false}
+{"fn": "verify_code", "args": ["trailing.", "emoji 👍🏽 mix"], "kwargs": {"valid_window": -2147483648}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["a", "tab\tseparatedİstanbul"], "kwargs": {"valid_window": 2147483647}, "error": "ValueError: input must be positive integer"}
+{"fn": "verify_code", "args": ["trailing.a:b:c", ".leading"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.A:B:C'"}
+{"fn": "verify_code", "args": ["o", ":hello"], "kwargs": {"valid_window": 7}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["😀", "src/a/b.ts"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "verify_code", "args": ["src/a/b.ts", "tab\tseparated"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["ünïcödé", "ünïcödé"], "kwargs": {"valid_window": 1}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["ns:key.pathHello World", "a:b:c"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATHHELLOWORLD'"}
+{"fn": "verify_code", "args": ["straße", ""], "kwargs": {"valid_window": 42}, "ok": false}
+{"fn": "verify_code", "args": ["hello", "{name} has {count} items"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": [":ns:key.path", "﻿bom"], "kwargs": {"valid_window": 2}, "error": "TotpError: secret chứa ký tự không phải base32: ':NS:KEY.PATH'"}
+{"fn": "verify_code", "args": ["  padded  ", "abab"], "kwargs": {"valid_window": 2147483647}, "error": "ValueError: input must be positive integer"}
+{"fn": "verify_code", "args": [".leading", "a😀b😀c"], "kwargs": {"valid_window": 42}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "verify_code", "args": ["Ö", "ünïcödé"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'Ö'"}
+{"fn": "verify_code", "args": ["src/a/b.ts", "ns:key.pathHello World"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TS'"}
+{"fn": "verify_code", "args": ["abc", "ünïcödé"], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["a.b.c", "a..b"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "verify_code", "args": ["{name} has {count} items", "a"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMS'"}
+{"fn": "verify_code", "args": ["hello", "emoji 👍🏽 mixtrailing."], "kwargs": {"valid_window": 100}, "ok": false}
+{"fn": "verify_code", "args": ["éHELLO", "emoji 👍🏽 mix"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÉHELLO'"}
+{"fn": "verify_code", "args": ["Hello World", "é"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["  padded  HELLO", "﻿bom"], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["日本語のテキスト", "./x/**/*.json"], "kwargs": {"valid_window": -2147483648}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "verify_code", "args": ["a.b.csrc/a/b.ts", "s"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.CSRC/A/B.TS'"}
+{"fn": "verify_code", "args": [":", ":"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "verify_code", "args": ["😀", "emoji 👍🏽 mix"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "verify_code", "args": ["a.b.c", "b"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "verify_code", "args": ["😀", ""], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "verify_code", "args": [".leading", "a"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "verify_code", "args": ["{name} has {count} itemsa", "İstanbul"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: '{NAME}HAS{COUNT}ITEMSA'"}
+{"fn": "verify_code", "args": ["trailing.", "ΣΊΣΥΦΟΣ"], "kwargs": {"valid_window": 9223372036854775807}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["a.b.c", "hello"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'A.B.C'"}
+{"fn": "verify_code", "args": ["Hello World", "Hello Worldhello"], "kwargs": {"valid_window": 1}, "ok": false}
+{"fn": "verify_code", "args": ["HELLO", "line1\nline2"], "kwargs": {"valid_window": -2147483648}, "ok": false}
+{"fn": "verify_code", "args": ["s", "{name} has {count} items"], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["😀", "hello"], "kwargs": {"valid_window": 2}, "error": "TotpError: secret chứa ký tự không phải base32: '😀'"}
+{"fn": "verify_code", "args": ["aabc", ".leading"], "kwargs": {"valid_window": 100}, "ok": false}
+{"fn": "verify_code", "args": ["hello world", "key_name-1"], "kwargs": {"valid_window": 9223372036854775807}, "error": "ValueError: input must be positive integer"}
+{"fn": "verify_code", "args": ["line1\nline2", "n"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'LINE1\\nLINE2'"}
+{"fn": "verify_code", "args": ["./x/**/*.json", "tab\tseparated"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: './X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["ns:key.path", "hello"], "kwargs": {"valid_window": 255}, "error": "TotpError: secret chứa ký tự không phải base32: 'NS:KEY.PATH'"}
+{"fn": "verify_code", "args": ["src/a/b.tsabc", "  padded  "], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'SRC/A/B.TSABC'"}
+{"fn": "verify_code", "args": ["a:b:c😀", "line1\nline2"], "kwargs": {"valid_window": -2147483648}, "error": "TotpError: secret chứa ký tự không phải base32: 'A:B:C😀'"}
+{"fn": "verify_code", "args": ["helloİstanbul", "hello world"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: 'HELLOİSTANBUL'"}
+{"fn": "verify_code", "args": [".leading", "İstanbultab\tseparated"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "verify_code", "args": [":", "hello world"], "kwargs": {"valid_window": 2}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "verify_code", "args": ["abc", ":.leading"], "kwargs": {"valid_window": 9223372036854775807}, "error": "ValueError: input must be positive integer"}
+{"fn": "verify_code", "args": ["İstanbul", "İstanbul"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "verify_code", "args": ["İstanbulline1\nline2", "hello"], "kwargs": {"valid_window": 1}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBULLINE1\\nLINE2'"}
+{"fn": "verify_code", "args": ["trailing.", "a..ba"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": [".leading", "ΣΊΣΥΦΟΣ"], "kwargs": {"valid_window": 2147483647}, "error": "TotpError: secret chứa ký tự không phải base32: '.LEADING'"}
+{"fn": "verify_code", "args": ["日本語のテキスト", "a😀b😀c./x/**/*.json"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語のテキスト'"}
+{"fn": "verify_code", "args": [":", "ünïcödéHELLO"], "kwargs": {"valid_window": -2147483648}, "error": "TotpError: secret chứa ký tự không phải base32: ':'"}
+{"fn": "verify_code", "args": ["trailing.", "ΣΊΣΥΦΟΣ"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["ünïcödé", "HELLO"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ÜNÏCÖDÉ'"}
+{"fn": "verify_code", "args": ["B.", "src/a/b.ts"], "kwargs": {"valid_window": 100}, "error": "TotpError: secret chứa ký tự không phải base32: 'B.'"}
+{"fn": "verify_code", "args": ["tab\tseparated", "😀"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'TAB\\tSEPARATED'"}
+{"fn": "verify_code", "args": ["  padded  ", ""], "kwargs": {"valid_window": 9223372036854775807}, "error": "ValueError: input must be positive integer"}
+{"fn": "verify_code", "args": ["  padded  a.b.c", "abcsrc/a/b.ts"], "kwargs": {"valid_window": 7}, "error": "TotpError: secret chứa ký tự không phải base32: 'PADDEDA.B.C'"}
+{"fn": "verify_code", "args": [":./x/**/*.json", "*/*.js"], "kwargs": {"valid_window": -100}, "error": "TotpError: secret chứa ký tự không phải base32: ':./X/**/*.JSON'"}
+{"fn": "verify_code", "args": ["d ", "  padded  "], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["trailing.", ".leading"], "kwargs": {"valid_window": 9223372036854775807}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["Hello World", "ns:key.patha:b:c"], "kwargs": {}, "ok": false}
+{"fn": "verify_code", "args": ["héllo wörld", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'HÉLLOWÖRLD'"}
+{"fn": "verify_code", "args": ["👍🏽 thumbs", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '👍🏽THUMBS'"}
+{"fn": "verify_code", "args": ["日本語", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '日本語'"}
+{"fn": "verify_code", "args": ["", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret rỗng"}
+{"fn": "verify_code", "args": ["é", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'É'"}
+{"fn": "verify_code", "args": ["İstanbul", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'İSTANBUL'"}
+{"fn": "verify_code", "args": ["straße", "ns:key.path"], "kwargs": {}, "ok": false}
+{"fn": "verify_code", "args": ["ılık ırmak", "ns:key.path"], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["👨‍👩‍👧 family", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '👨\\u200d👩\\u200d👧FAMILY'"}
+{"fn": "verify_code", "args": ["a b", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A\\xa0B'"}
+{"fn": "verify_code", "args": ["ΣΊΣΥΦΟΣ", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "verify_code", "args": ["a😀b", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A😀B'"}
+{"fn": "verify_code", "args": ["﻿bom", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '\\ufeffBOM'"}
+{"fn": "verify_code", "args": ["a²b x½ y①", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A²BX½Y①'"}
+{"fn": "verify_code", "args": ["aⅠb Ⅻ", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'AⅠBⅫ'"}
+{"fn": "verify_code", "args": ["a𐐀b 𝐀bc", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A𐐀B𝐀BC'"}
+{"fn": "verify_code", "args": ["कि ٣٤", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'कि٣٤'"}
+{"fn": "verify_code", "args": ["Iı İi", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'IIİI'"}
+{"fn": "verify_code", "args": ["K K k", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'KKK'"}
+{"fn": "verify_code", "args": ["ſ s S", "ns:key.path"], "kwargs": {}, "error": "Error: Incorrect padding"}
+{"fn": "verify_code", "args": ["x‍y 👨‍👩‍👧", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'X\\u200dY👨\\u200d👩\\u200d👧'"}
+{"fn": "verify_code", "args": ["a b c　d", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'A\\xa0B\\u2009C\\u3000D'"}
+{"fn": "verify_code", "args": ["١٢٣ ٤٥", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '١٢٣٤٥'"}
+{"fn": "verify_code", "args": ["𝟘𝟙 ²³", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: '𝟘𝟙²³'"}
+{"fn": "verify_code", "args": ["snake_case foo-bar o'neil", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: \"SNAKE_CASEFOOBARO'NEIL\""}
+{"fn": "verify_code", "args": ["ǅungla Ǆ", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ǄUNGLAǄ'"}
+{"fn": "verify_code", "args": ["one\r\ntwo threefour", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ONE\\r\\nTWO\\u2028THREE\\x85FOUR'"}
+{"fn": "verify_code", "args": ["café café", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'CAFÉCAFÉ'"}
+{"fn": "verify_code", "args": ["ΣΑΣ σας ς", "ns:key.path"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'ΣΑΣΣΑΣΣ'"}
+{"fn": "verify_code", "args": ["trailing.", "héllo wörld"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "👍🏽 thumbs"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "日本語"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", ""], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "é"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "İstanbul"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "straße"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ılık ırmak"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "👨‍👩‍👧 family"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "a b"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ΣΊΣΥΦΟΣ"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "a😀b"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "﻿bom"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "a²b x½ y①"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "aⅠb Ⅻ"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "a𐐀b 𝐀bc"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "कि ٣٤"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "Iı İi"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "K K k"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ſ s S"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "x‍y 👨‍👩‍👧"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "a b c　d"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "١٢٣ ٤٥"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "𝟘𝟙 ²³"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "snake_case foo-bar o'neil"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ǅungla Ǆ"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "one\r\ntwo threefour"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "café café"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ΣΑΣ σας ς"], "kwargs": {}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": -7}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": -1}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": 0}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": 2147483648}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": -2147483649}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": 9007199254740993}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": 9223372036854775807}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}
+{"fn": "verify_code", "args": ["trailing.", "ns:key.path"], "kwargs": {"valid_window": -9223372036854775808}, "error": "TotpError: secret chứa ký tự không phải base32: 'TRAILING.'"}

@@ -126,6 +126,16 @@ for sentinel_asset in ("sentinel_vm.dll", "openai_sentinel_quickjs.js"):
     if asset_path.is_file():
         datas.append((str(asset_path), "."))
 
+# Bundle compiled rust-anything PyO3 packages (`rust/<crate>/python/<pkg>/*`)
+rust_root = PROJECT_ROOT / "rust"
+if rust_root.is_dir():
+    for py_pkg_dir in rust_root.glob("*/python/*"):
+        if py_pkg_dir.is_dir() and not py_pkg_dir.name.startswith("__"):
+            rel_dest = str(py_pkg_dir.relative_to(PROJECT_ROOT)).replace("\\", "/")
+            for item in py_pkg_dir.iterdir():
+                if item.is_file():
+                    datas.append((str(item), rel_dest))
+
 
 block_cipher = None
 

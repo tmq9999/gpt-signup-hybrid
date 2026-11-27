@@ -1,0 +1,905 @@
+{"fn": "sanitize_proxy_text", "args": ["HELLO😀"], "ok": "HELLO😀"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparated"], "ok": "tab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": [".leading"], "ok": ".leading"}
+{"fn": "sanitize_proxy_text", "args": ["ünïcödé"], "ok": "ünïcödé"}
+{"fn": "sanitize_proxy_text", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ"}
+{"fn": "sanitize_proxy_text", "args": ["hellons:key.path"], "ok": "hellons:key.path"}
+{"fn": "sanitize_proxy_text", "args": ["HELLO"], "ok": "HELLO"}
+{"fn": "sanitize_proxy_text", "args": [""], "ok": ""}
+{"fn": "sanitize_proxy_text", "args": ["﻿boma"], "ok": "﻿boma"}
+{"fn": "sanitize_proxy_text", "args": [":"], "ok": ":"}
+{"fn": "sanitize_proxy_text", "args": ["a..b"], "ok": "a..b"}
+{"fn": "sanitize_proxy_text", "args": ["abcHELLO"], "ok": "abcHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["日本語のテキスト"], "ok": "日本語のテキスト"}
+{"fn": "sanitize_proxy_text", "args": ["  padded  "], "ok": "  padded  "}
+{"fn": "sanitize_proxy_text", "args": ["ns:key.pathtab\tseparated"], "ok": "ns:key.pathtab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["hello"], "ok": "hello"}
+{"fn": "sanitize_proxy_text", "args": ["Hello World"], "ok": "Hello World"}
+{"fn": "sanitize_proxy_text", "args": ["a.b.c😀"], "ok": "a.b.c😀"}
+{"fn": "sanitize_proxy_text", "args": ["emoji 👍🏽 mixé"], "ok": "emoji 👍🏽 mixé"}
+{"fn": "sanitize_proxy_text", "args": ["a.b.ctrailing."], "ok": "a.b.ctrailing."}
+{"fn": "sanitize_proxy_text", "args": ["trailing."], "ok": "trailing."}
+{"fn": "sanitize_proxy_text", "args": ["./x/**/*.json"], "ok": "./x/**/*.json"}
+{"fn": "sanitize_proxy_text", "args": ["a"], "ok": "a"}
+{"fn": "sanitize_proxy_text", "args": ["emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix"}
+{"fn": "sanitize_proxy_text", "args": ["abc"], "ok": "abc"}
+{"fn": "sanitize_proxy_text", "args": ["{name} has {count} itemsabc"], "ok": "{name} has {count} itemsabc"}
+{"fn": "sanitize_proxy_text", "args": ["a😀b😀c"], "ok": "a😀b😀c"}
+{"fn": "sanitize_proxy_text", "args": ["abcab"], "ok": "abcab"}
+{"fn": "sanitize_proxy_text", "args": ["src/a/b.ts"], "ok": "src/a/b.ts"}
+{"fn": "sanitize_proxy_text", "args": ["😀"], "ok": "😀"}
+{"fn": "sanitize_proxy_text", "args": ["ns:key.patha..b"], "ok": "ns:key.patha..b"}
+{"fn": "sanitize_proxy_text", "args": ["key_name-1HELLO"], "ok": "key_name-1HELLO"}
+{"fn": "sanitize_proxy_text", "args": ["😀./x/**/*.json"], "ok": "😀./x/**/*.json"}
+{"fn": "sanitize_proxy_text", "args": [":./x/**/*.json"], "ok": ":./x/**/*.json"}
+{"fn": "sanitize_proxy_text", "args": ["ΣΊΣΥΦΟΣa😀b😀c"], "ok": "ΣΊΣΥΦΟΣa😀b😀c"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparatedstraße"], "ok": "tab\tseparatedstraße"}
+{"fn": "sanitize_proxy_text", "args": ["helloHELLO"], "ok": "helloHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["a..b./x/**/*.json"], "ok": "a..b./x/**/*.json"}
+{"fn": "sanitize_proxy_text", "args": ["﻿bom"], "ok": "﻿bom"}
+{"fn": "sanitize_proxy_text", "args": ["  padded  a"], "ok": "  padded  a"}
+{"fn": "sanitize_proxy_text", "args": ["{name} has {count} items"], "ok": "{name} has {count} items"}
+{"fn": "sanitize_proxy_text", "args": ["ab"], "ok": "ab"}
+{"fn": "sanitize_proxy_text", "args": ["a.b.c"], "ok": "a.b.c"}
+{"fn": "sanitize_proxy_text", "args": ["straße"], "ok": "straße"}
+{"fn": "sanitize_proxy_text", "args": ["straßeline1\nline2"], "ok": "straßeline1\nline2"}
+{"fn": "sanitize_proxy_text", "args": ["helloHello World"], "ok": "helloHello World"}
+{"fn": "sanitize_proxy_text", "args": ["Hello World.leading"], "ok": "Hello World.leading"}
+{"fn": "sanitize_proxy_text", "args": ["src/a/b.tsa"], "ok": "src/a/b.tsa"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparatedns:key.path"], "ok": "tab\tseparatedns:key.path"}
+{"fn": "sanitize_proxy_text", "args": ["line1\nline2"], "ok": "line1\nline2"}
+{"fn": "sanitize_proxy_text", "args": ["a:b:c"], "ok": "a:b:c"}
+{"fn": "sanitize_proxy_text", "args": ["﻿bomünïcödé"], "ok": "﻿bomünïcödé"}
+{"fn": "sanitize_proxy_text", "args": [".leadinghello world"], "ok": ".leadinghello world"}
+{"fn": "sanitize_proxy_text", "args": ["hello world"], "ok": "hello world"}
+{"fn": "sanitize_proxy_text", "args": ["ab﻿bom"], "ok": "ab﻿bom"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbul日本語のテキスト"], "ok": "İstanbul日本語のテキスト"}
+{"fn": "sanitize_proxy_text", "args": ["日本語のテキストa:b:c"], "ok": "日本語のテキストa:b:c"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbul"], "ok": "İstanbul"}
+{"fn": "sanitize_proxy_text", "args": ["  padded  {name} has {count} items"], "ok": "  padded  {name} has {count} items"}
+{"fn": "sanitize_proxy_text", "args": ["key_name-1"], "ok": "key_name-1"}
+{"fn": "sanitize_proxy_text", "args": ["😀a..b"], "ok": "😀a..b"}
+{"fn": "sanitize_proxy_text", "args": ["src/a/b.tsHELLO"], "ok": "src/a/b.tsHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["é  padded  "], "ok": "é  padded  "}
+{"fn": "sanitize_proxy_text", "args": ["Hello WorldHELLO"], "ok": "Hello WorldHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["emoji 👍🏽 mixtrailing."], "ok": "emoji 👍🏽 mixtrailing."}
+{"fn": "sanitize_proxy_text", "args": ["日本語のテキスト  padded  "], "ok": "日本語のテキスト  padded  "}
+{"fn": "sanitize_proxy_text", "args": ["ns:key.path"], "ok": "ns:key.path"}
+{"fn": "sanitize_proxy_text", "args": [":😀"], "ok": ":😀"}
+{"fn": "sanitize_proxy_text", "args": ["Hello Worldtab\tseparated"], "ok": "Hello Worldtab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["aHello World"], "ok": "aHello World"}
+{"fn": "sanitize_proxy_text", "args": ["😀.leading"], "ok": "😀.leading"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparated.leading"], "ok": "tab\tseparated.leading"}
+{"fn": "sanitize_proxy_text", "args": ["éemoji 👍🏽 mix"], "ok": "éemoji 👍🏽 mix"}
+{"fn": "sanitize_proxy_text", "args": ["ünïcödéİstanbul"], "ok": "ünïcödéİstanbul"}
+{"fn": "sanitize_proxy_text", "args": ["é"], "ok": "é"}
+{"fn": "sanitize_proxy_text", "args": ["aba:b:c"], "ok": "aba:b:c"}
+{"fn": "sanitize_proxy_text", "args": ["straße.leading"], "ok": "straße.leading"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbul./x/**/*.json"], "ok": "İstanbul./x/**/*.json"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbula..b"], "ok": "İstanbula..b"}
+{"fn": "sanitize_proxy_text", "args": ["hello worldhello"], "ok": "hello worldhello"}
+{"fn": "sanitize_proxy_text", "args": ["ΣΊΣΥΦΟΣ😀"], "ok": "ΣΊΣΥΦΟΣ😀"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbulhello"], "ok": "İstanbulhello"}
+{"fn": "sanitize_proxy_text", "args": ["straße:"], "ok": "straße:"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbulabc"], "ok": "İstanbulabc"}
+{"fn": "sanitize_proxy_text", "args": ["a.b.ca:b:c"], "ok": "a.b.ca:b:c"}
+{"fn": "sanitize_proxy_text", "args": ["Hello WorldHello World"], "ok": "Hello WorldHello World"}
+{"fn": "sanitize_proxy_text", "args": ["ns:key.pathé"], "ok": "ns:key.pathé"}
+{"fn": "sanitize_proxy_text", "args": ["akey_name-1"], "ok": "akey_name-1"}
+{"fn": "sanitize_proxy_text", "args": ["a..bns:key.path"], "ok": "a..bns:key.path"}
+{"fn": "sanitize_proxy_text", "args": ["helloa..b"], "ok": "helloa..b"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbulhello world"], "ok": "İstanbulhello world"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbulHELLO"], "ok": "İstanbulHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["ns:key.patha.b.c"], "ok": "ns:key.patha.b.c"}
+{"fn": "sanitize_proxy_text", "args": ["ünïcödé{name} has {count} items"], "ok": "ünïcödé{name} has {count} items"}
+{"fn": "sanitize_proxy_text", "args": ["src/a/b.tsa.b.c"], "ok": "src/a/b.tsa.b.c"}
+{"fn": "sanitize_proxy_text", "args": ["atab\tseparated"], "ok": "atab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["line1\nline2a.b.c"], "ok": "line1\nline2a.b.c"}
+{"fn": "sanitize_proxy_text", "args": ["trailing.trailing."], "ok": "trailing.trailing."}
+{"fn": "sanitize_proxy_text", "args": ["  padded  Hello World"], "ok": "  padded  Hello World"}
+{"fn": "sanitize_proxy_text", "args": ["straßeabc"], "ok": "straßeabc"}
+{"fn": "sanitize_proxy_text", "args": ["HELLOa:b:c"], "ok": "HELLOa:b:c"}
+{"fn": "sanitize_proxy_text", "args": ["trailing.ab"], "ok": "trailing.ab"}
+{"fn": "sanitize_proxy_text", "args": ["HELLOabc"], "ok": "HELLOabc"}
+{"fn": "sanitize_proxy_text", "args": ["{name} has {count} itemsa..b"], "ok": "{name} has {count} itemsa..b"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparatedünïcödé"], "ok": "tab\tseparatedünïcödé"}
+{"fn": "sanitize_proxy_text", "args": ["./x/**/*.jsonünïcödé"], "ok": "./x/**/*.jsonünïcödé"}
+{"fn": "sanitize_proxy_text", "args": ["trailing..leading"], "ok": "trailing..leading"}
+{"fn": "sanitize_proxy_text", "args": ["  padded  ΣΊΣΥΦΟΣ"], "ok": "  padded  ΣΊΣΥΦΟΣ"}
+{"fn": "sanitize_proxy_text", "args": ["ns:key.pathhello"], "ok": "ns:key.pathhello"}
+{"fn": "sanitize_proxy_text", "args": ["é😀"], "ok": "é😀"}
+{"fn": "sanitize_proxy_text", "args": ["abcabc"], "ok": "abcabc"}
+{"fn": "sanitize_proxy_text", "args": ["a:b:chello world"], "ok": "a:b:chello world"}
+{"fn": "sanitize_proxy_text", "args": ["éabc"], "ok": "éabc"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbul.leading"], "ok": "İstanbul.leading"}
+{"fn": "sanitize_proxy_text", "args": ["trailing.tab\tseparated"], "ok": "trailing.tab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["emoji 👍🏽 mixabc"], "ok": "emoji 👍🏽 mixabc"}
+{"fn": "sanitize_proxy_text", "args": ["emoji 👍🏽 mixsrc/a/b.ts"], "ok": "emoji 👍🏽 mixsrc/a/b.ts"}
+{"fn": "sanitize_proxy_text", "args": ["abtab\tseparated"], "ok": "abtab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparated./x/**/*.json"], "ok": "tab\tseparated./x/**/*.json"}
+{"fn": "sanitize_proxy_text", "args": ["Hello Worlda..b"], "ok": "Hello Worlda..b"}
+{"fn": "sanitize_proxy_text", "args": ["a😀b😀cline1\nline2"], "ok": "a😀b😀cline1\nline2"}
+{"fn": "sanitize_proxy_text", "args": ["abHELLO"], "ok": "abHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["a..bΣΊΣΥΦΟΣ"], "ok": "a..bΣΊΣΥΦΟΣ"}
+{"fn": "sanitize_proxy_text", "args": ["./x/**/*.jsonabc"], "ok": "./x/**/*.jsonabc"}
+{"fn": "sanitize_proxy_text", "args": ["éİstanbul"], "ok": "éİstanbul"}
+{"fn": "sanitize_proxy_text", "args": ["Hello Worldhello"], "ok": "Hello Worldhello"}
+{"fn": "sanitize_proxy_text", "args": ["Hello World./x/**/*.json"], "ok": "Hello World./x/**/*.json"}
+{"fn": "sanitize_proxy_text", "args": ["::"], "ok": "::"}
+{"fn": "sanitize_proxy_text", "args": ["key_name-1key_name-1"], "ok": "key_name-1key_name-1"}
+{"fn": "sanitize_proxy_text", "args": ["HELLOab"], "ok": "HELLOab"}
+{"fn": "sanitize_proxy_text", "args": ["﻿bom日本語のテキスト"], "ok": "﻿bom日本語のテキスト"}
+{"fn": "sanitize_proxy_text", "args": ["./x/**/*.jsontab\tseparated"], "ok": "./x/**/*.jsontab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["aé"], "ok": "aé"}
+{"fn": "sanitize_proxy_text", "args": ["abemoji 👍🏽 mix"], "ok": "abemoji 👍🏽 mix"}
+{"fn": "sanitize_proxy_text", "args": ["Hello Worldtrailing."], "ok": "Hello Worldtrailing."}
+{"fn": "sanitize_proxy_text", "args": ["Hello World日本語のテキスト"], "ok": "Hello World日本語のテキスト"}
+{"fn": "sanitize_proxy_text", "args": [":hello"], "ok": ":hello"}
+{"fn": "sanitize_proxy_text", "args": ["emoji 👍🏽 mix{name} has {count} items"], "ok": "emoji 👍🏽 mix{name} has {count} items"}
+{"fn": "sanitize_proxy_text", "args": ["./x/**/*.jsonkey_name-1"], "ok": "./x/**/*.jsonkey_name-1"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbulsrc/a/b.ts"], "ok": "İstanbulsrc/a/b.ts"}
+{"fn": "sanitize_proxy_text", "args": ["./x/**/*.jsonhello"], "ok": "./x/**/*.jsonhello"}
+{"fn": "sanitize_proxy_text", "args": ["key_name-1İstanbul"], "ok": "key_name-1İstanbul"}
+{"fn": "sanitize_proxy_text", "args": ["emoji 👍🏽 mixHELLO"], "ok": "emoji 👍🏽 mixHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["abc.leading"], "ok": "abc.leading"}
+{"fn": "sanitize_proxy_text", "args": ["hello worldHELLO"], "ok": "hello worldHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["abca.b.c"], "ok": "abca.b.c"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbulline1\nline2"], "ok": "İstanbulline1\nline2"}
+{"fn": "sanitize_proxy_text", "args": ["helloİstanbul"], "ok": "helloİstanbul"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparatedhello"], "ok": "tab\tseparatedhello"}
+{"fn": "sanitize_proxy_text", "args": ["a.b.cstraße"], "ok": "a.b.cstraße"}
+{"fn": "sanitize_proxy_text", "args": ["ΣΊΣΥΦΟΣHELLO"], "ok": "ΣΊΣΥΦΟΣHELLO"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbulns:key.path"], "ok": "İstanbulns:key.path"}
+{"fn": "sanitize_proxy_text", "args": ["helloé"], "ok": "helloé"}
+{"fn": "sanitize_proxy_text", "args": ["﻿bomΣΊΣΥΦΟΣ"], "ok": "﻿bomΣΊΣΥΦΟΣ"}
+{"fn": "sanitize_proxy_text", "args": ["line1\nline2ns:key.path"], "ok": "line1\nline2ns:key.path"}
+{"fn": "sanitize_proxy_text", "args": [":a"], "ok": ":a"}
+{"fn": "sanitize_proxy_text", "args": ["ab  padded  "], "ok": "ab  padded  "}
+{"fn": "sanitize_proxy_text", "args": ["HELLOemoji 👍🏽 mix"], "ok": "HELLOemoji 👍🏽 mix"}
+{"fn": "sanitize_proxy_text", "args": ["hello worldΣΊΣΥΦΟΣ"], "ok": "hello worldΣΊΣΥΦΟΣ"}
+{"fn": "sanitize_proxy_text", "args": ["{name} has {count} itemskey_name-1"], "ok": "{name} has {count} itemskey_name-1"}
+{"fn": "sanitize_proxy_text", "args": ["a:b:ca😀b😀c"], "ok": "a:b:ca😀b😀c"}
+{"fn": "sanitize_proxy_text", "args": ["aa"], "ok": "aa"}
+{"fn": "sanitize_proxy_text", "args": ["straßens:key.path"], "ok": "straßens:key.path"}
+{"fn": "sanitize_proxy_text", "args": ["key_name-1Hello World"], "ok": "key_name-1Hello World"}
+{"fn": "sanitize_proxy_text", "args": ["key_name-1trailing."], "ok": "key_name-1trailing."}
+{"fn": "sanitize_proxy_text", "args": ["a.b.chello"], "ok": "a.b.chello"}
+{"fn": "sanitize_proxy_text", "args": ["hello world😀"], "ok": "hello world😀"}
+{"fn": "sanitize_proxy_text", "args": ["ünïcödéa.b.c"], "ok": "ünïcödéa.b.c"}
+{"fn": "sanitize_proxy_text", "args": ["straßeünïcödé"], "ok": "straßeünïcödé"}
+{"fn": "sanitize_proxy_text", "args": ["src/a/b.ts😀"], "ok": "src/a/b.ts😀"}
+{"fn": "sanitize_proxy_text", "args": ["src/a/b.ts.leading"], "ok": "src/a/b.ts.leading"}
+{"fn": "sanitize_proxy_text", "args": ["日本語のテキストline1\nline2"], "ok": "日本語のテキストline1\nline2"}
+{"fn": "sanitize_proxy_text", "args": ["asrc/a/b.ts"], "ok": "asrc/a/b.ts"}
+{"fn": "sanitize_proxy_text", "args": [".leadinga😀b😀c"], "ok": ".leadinga😀b😀c"}
+{"fn": "sanitize_proxy_text", "args": ["tab\tseparateda😀b😀c"], "ok": "tab\tseparateda😀b😀c"}
+{"fn": "sanitize_proxy_text", "args": ["日本語のテキストsrc/a/b.ts"], "ok": "日本語のテキストsrc/a/b.ts"}
+{"fn": "sanitize_proxy_text", "args": ["helloabc"], "ok": "helloabc"}
+{"fn": "sanitize_proxy_text", "args": ["ünïcödékey_name-1"], "ok": "ünïcödékey_name-1"}
+{"fn": "sanitize_proxy_text", "args": ["a..ba😀b😀c"], "ok": "a..ba😀b😀c"}
+{"fn": "sanitize_proxy_text", "args": ["日本語のテキスト:"], "ok": "日本語のテキスト:"}
+{"fn": "sanitize_proxy_text", "args": ["./x/**/*.json{name} has {count} items"], "ok": "./x/**/*.json{name} has {count} items"}
+{"fn": "sanitize_proxy_text", "args": ["helloa"], "ok": "helloa"}
+{"fn": "sanitize_proxy_text", "args": ["line1\nline2é"], "ok": "line1\nline2é"}
+{"fn": "sanitize_proxy_text", "args": ["{name} has {count} itemstab\tseparated"], "ok": "{name} has {count} itemstab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["a😀b😀ca"], "ok": "a😀b😀ca"}
+{"fn": "sanitize_proxy_text", "args": [".leadingtrailing."], "ok": ".leadingtrailing."}
+{"fn": "sanitize_proxy_text", "args": ["a😀b😀c﻿bom"], "ok": "a😀b😀c﻿bom"}
+{"fn": "sanitize_proxy_text", "args": ["a.b.c:"], "ok": "a.b.c:"}
+{"fn": "sanitize_proxy_text", "args": ["abckey_name-1"], "ok": "abckey_name-1"}
+{"fn": "sanitize_proxy_text", "args": ["a..bünïcödé"], "ok": "a..bünïcödé"}
+{"fn": "sanitize_proxy_text", "args": ["ünïcödésrc/a/b.ts"], "ok": "ünïcödésrc/a/b.ts"}
+{"fn": "sanitize_proxy_text", "args": ["ΣΊΣΥΦΟΣa.b.c"], "ok": "ΣΊΣΥΦΟΣa.b.c"}
+{"fn": "sanitize_proxy_text", "args": ["  padded  İstanbul"], "ok": "  padded  İstanbul"}
+{"fn": "sanitize_proxy_text", "args": ["Hello Worldab"], "ok": "Hello Worldab"}
+{"fn": "sanitize_proxy_text", "args": ["abc日本語のテキスト"], "ok": "abc日本語のテキスト"}
+{"fn": "sanitize_proxy_text", "args": ["İstanbula:b:c"], "ok": "İstanbula:b:c"}
+{"fn": "sanitize_proxy_text", "args": ["Hello Worldİstanbul"], "ok": "Hello Worldİstanbul"}
+{"fn": "sanitize_proxy_text", "args": ["﻿bomtab\tseparated"], "ok": "﻿bomtab\tseparated"}
+{"fn": "sanitize_proxy_text", "args": ["日本語のテキストtrailing."], "ok": "日本語のテキストtrailing."}
+{"fn": "sanitize_proxy_text", "args": ["ns:key.path﻿bom"], "ok": "ns:key.path﻿bom"}
+{"fn": "sanitize_proxy_text", "args": ["héllo wörld"], "ok": "héllo wörld"}
+{"fn": "sanitize_proxy_text", "args": ["👍🏽 thumbs"], "ok": "👍🏽 thumbs"}
+{"fn": "sanitize_proxy_text", "args": ["日本語"], "ok": "日本語"}
+{"fn": "sanitize_proxy_text", "args": ["ılık ırmak"], "ok": "ılık ırmak"}
+{"fn": "sanitize_proxy_text", "args": ["👨‍👩‍👧 family"], "ok": "👨‍👩‍👧 family"}
+{"fn": "sanitize_proxy_text", "args": ["a b"], "ok": "a b"}
+{"fn": "sanitize_proxy_text", "args": ["a😀b"], "ok": "a😀b"}
+{"fn": "sanitize_proxy_text", "args": ["a²b x½ y①"], "ok": "a²b x½ y①"}
+{"fn": "sanitize_proxy_text", "args": ["aⅠb Ⅻ"], "ok": "aⅠb Ⅻ"}
+{"fn": "sanitize_proxy_text", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b 𝐀bc"}
+{"fn": "sanitize_proxy_text", "args": ["कि ٣٤"], "ok": "कि ٣٤"}
+{"fn": "sanitize_proxy_text", "args": ["Iı İi"], "ok": "Iı İi"}
+{"fn": "sanitize_proxy_text", "args": ["K K k"], "ok": "K K k"}
+{"fn": "sanitize_proxy_text", "args": ["ſ s S"], "ok": "ſ s S"}
+{"fn": "sanitize_proxy_text", "args": ["x‍y 👨‍👩‍👧"], "ok": "x‍y 👨‍👩‍👧"}
+{"fn": "sanitize_proxy_text", "args": ["a b c　d"], "ok": "a b c　d"}
+{"fn": "sanitize_proxy_text", "args": ["١٢٣ ٤٥"], "ok": "١٢٣ ٤٥"}
+{"fn": "sanitize_proxy_text", "args": ["𝟘𝟙 ²³"], "ok": "𝟘𝟙 ²³"}
+{"fn": "sanitize_proxy_text", "args": ["snake_case foo-bar o'neil"], "ok": "snake_case foo-bar o'neil"}
+{"fn": "sanitize_proxy_text", "args": ["ǅungla Ǆ"], "ok": "ǅungla Ǆ"}
+{"fn": "sanitize_proxy_text", "args": ["one\r\ntwo threefour"], "ok": "one\r\ntwo threefour"}
+{"fn": "sanitize_proxy_text", "args": ["café café"], "ok": "café café"}
+{"fn": "sanitize_proxy_text", "args": ["ΣΑΣ σας ς"], "ok": "ΣΑΣ σας ς"}
+{"fn": "gen_sid", "args": [-2147483648], "ok": ""}
+{"fn": "gen_sid", "args": [42], "ok": "a7r135izpj5ezsmc1sn8m3pju0pjiqdpzthcs6kiky"}
+{"fn": "gen_sid", "args": [-100], "ok": ""}
+{"fn": "gen_sid", "args": [], "ok": "a7r135iz"}
+{"fn": "gen_sid", "args": [2], "ok": "a7"}
+{"fn": "gen_sid", "args": [-1], "ok": ""}
+{"fn": "gen_sid", "args": [{"$undefined": true}], "ok": "a7r135iz"}
+{"fn": "gen_sid", "args": [1], "ok": "a"}
+{"fn": "gen_sid", "args": [255], "ok": "a7r135izpj5ezsmc1sn8m3pju0pjiqdpzthcs6kikyhzu68erktsj9uhjeth67nqalbvgqogj08stpytnqkvecypjt71wp8dnbu1wwa8hejrs8ehlc7yqfahz7yis8ckpjbebzbb8xgfya695eznglcv31njckjra5u4aclzzpky61hhaoucpdtu0j4g03mxd2pa63t1l98x65czm9c9v9oirtsfyk8n5ajwy7zze6cuf55bqdwzldl463vf9w6"}
+{"fn": "gen_sid", "args": [7], "ok": "a7r135i"}
+{"fn": "gen_sid", "args": [100], "ok": "a7r135izpj5ezsmc1sn8m3pju0pjiqdpzthcs6kikyhzu68erktsj9uhjeth67nqalbvgqogj08stpytnqkvecypjt71wp8dnbu1"}
+{"fn": "gen_sid", "args": [0], "ok": ""}
+{"fn": "gen_sid", "args": [-7], "ok": ""}
+{"fn": "gen_sid", "args": [-2147483649], "ok": ""}
+{"fn": "gen_sid", "args": [-9223372036854775808], "ok": ""}
+{"fn": "has_template", "args": ["straße"], "ok": false}
+{"fn": "has_template", "args": ["ΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "has_template", "args": ["a😀b😀c"], "ok": false}
+{"fn": "has_template", "args": ["HELLO"], "ok": false}
+{"fn": "has_template", "args": ["key_name-1"], "ok": false}
+{"fn": "has_template", "args": ["a"], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} items"], "ok": false}
+{"fn": "has_template", "args": ["hello"], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキストHello World"], "ok": false}
+{"fn": "has_template", "args": ["﻿boma😀b😀c"], "ok": false}
+{"fn": "has_template", "args": ["abc"], "ok": false}
+{"fn": "has_template", "args": ["::"], "ok": false}
+{"fn": "has_template", "args": ["a..b"], "ok": false}
+{"fn": "has_template", "args": ["hello world"], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキスト"], "ok": false}
+{"fn": "has_template", "args": ["a:b:c"], "ok": false}
+{"fn": "has_template", "args": ["ünïcödé"], "ok": false}
+{"fn": "has_template", "args": ["trailing.a:b:c"], "ok": false}
+{"fn": "has_template", "args": ["ab"], "ok": false}
+{"fn": "has_template", "args": ["﻿bom"], "ok": false}
+{"fn": "has_template", "args": ["ΣΊΣΥΦΟΣ日本語のテキスト"], "ok": false}
+{"fn": "has_template", "args": ["tab\tseparated"], "ok": false}
+{"fn": "has_template", "args": ["Hello Worldab"], "ok": false}
+{"fn": "has_template", "args": ["./x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["😀straße"], "ok": false}
+{"fn": "has_template", "args": ["Hello World"], "ok": false}
+{"fn": "has_template", "args": [""], "ok": false}
+{"fn": "has_template", "args": ["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "has_template", "args": ["trailing."], "ok": false}
+{"fn": "has_template", "args": ["ns:key.path"], "ok": false}
+{"fn": "has_template", "args": [":"], "ok": false}
+{"fn": "has_template", "args": [".leading"], "ok": false}
+{"fn": "has_template", "args": ["ΣΊΣΥΦΟΣtrailing."], "ok": false}
+{"fn": "has_template", "args": ["src/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["line1\nline2{name} has {count} items"], "ok": false}
+{"fn": "has_template", "args": ["ünïcödésrc/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["hello worldhello"], "ok": false}
+{"fn": "has_template", "args": ["abkey_name-1"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mixline1\nline2"], "ok": false}
+{"fn": "has_template", "args": ["  padded  "], "ok": false}
+{"fn": "has_template", "args": ["😀"], "ok": false}
+{"fn": "has_template", "args": ["İstanbultab\tseparated"], "ok": false}
+{"fn": "has_template", "args": ["./x/**/*.jsonhello world"], "ok": false}
+{"fn": "has_template", "args": ["tab\tseparateda"], "ok": false}
+{"fn": "has_template", "args": ["İstanbul"], "ok": false}
+{"fn": "has_template", "args": ["line1\nline2"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mix﻿bom"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mixstraße"], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキスト😀"], "ok": false}
+{"fn": "has_template", "args": ["Hello Worlda:b:c"], "ok": false}
+{"fn": "has_template", "args": ["tab\tseparateda:b:c"], "ok": false}
+{"fn": "has_template", "args": ["a.b.c.leading"], "ok": false}
+{"fn": "has_template", "args": ["é{name} has {count} items"], "ok": false}
+{"fn": "has_template", "args": ["a.b.c"], "ok": false}
+{"fn": "has_template", "args": ["./x/**/*.json.leading"], "ok": false}
+{"fn": "has_template", "args": ["abc:"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mixHello World"], "ok": false}
+{"fn": "has_template", "args": ["ns:key.path  padded  "], "ok": false}
+{"fn": "has_template", "args": ["é"], "ok": false}
+{"fn": "has_template", "args": ["key_name-1ünïcödé"], "ok": false}
+{"fn": "has_template", "args": ["Hello World./x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["abab"], "ok": false}
+{"fn": "has_template", "args": ["src/a/b.ts.leading"], "ok": false}
+{"fn": "has_template", "args": ["ns:key.path./x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["ünïcödétab\tseparated"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mixtab\tseparated"], "ok": false}
+{"fn": "has_template", "args": ["tab\tseparatedsrc/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["trailing.hello world"], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキストemoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["hellotrailing."], "ok": false}
+{"fn": "has_template", "args": ["HELLOa😀b😀c"], "ok": false}
+{"fn": "has_template", "args": ["a:b:cstraße"], "ok": false}
+{"fn": "has_template", "args": ["ünïcödéΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "has_template", "args": ["straßekey_name-1"], "ok": false}
+{"fn": "has_template", "args": ["trailing../x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["﻿bom😀"], "ok": false}
+{"fn": "has_template", "args": ["atrailing."], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキストline1\nline2"], "ok": false}
+{"fn": "has_template", "args": ["a😀b😀c😀"], "ok": false}
+{"fn": "has_template", "args": ["a:b:cünïcödé"], "ok": false}
+{"fn": "has_template", "args": ["trailing.a..b"], "ok": false}
+{"fn": "has_template", "args": ["İstanbulé"], "ok": false}
+{"fn": "has_template", "args": ["İstanbul./x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["hello:"], "ok": false}
+{"fn": "has_template", "args": ["./x/**/*.jsonkey_name-1"], "ok": false}
+{"fn": "has_template", "args": ["line1\nline2a..b"], "ok": false}
+{"fn": "has_template", "args": ["abchello world"], "ok": false}
+{"fn": "has_template", "args": [":a..b"], "ok": false}
+{"fn": "has_template", "args": ["éa..b"], "ok": false}
+{"fn": "has_template", "args": ["ns:key.pathHello World"], "ok": false}
+{"fn": "has_template", "args": ["./x/**/*.jsontrailing."], "ok": false}
+{"fn": "has_template", "args": ["ns:key.patha.b.c"], "ok": false}
+{"fn": "has_template", "args": ["key_name-1Hello World"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mix  padded  "], "ok": false}
+{"fn": "has_template", "args": ["a😀b😀cemoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["./x/**/*.jsonΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "has_template", "args": ["key_name-1a.b.c"], "ok": false}
+{"fn": "has_template", "args": ["HELLOns:key.path"], "ok": false}
+{"fn": "has_template", "args": ["😀a.b.c"], "ok": false}
+{"fn": "has_template", "args": ["Hello World  padded  "], "ok": false}
+{"fn": "has_template", "args": ["a:b:cé"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mixsrc/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["a.b.ctrailing."], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mixé"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mix:"], "ok": false}
+{"fn": "has_template", "args": [".leadingab"], "ok": false}
+{"fn": "has_template", "args": ["Hello Worldé"], "ok": false}
+{"fn": "has_template", "args": ["ünïcödéns:key.path"], "ok": false}
+{"fn": "has_template", "args": [":hello"], "ok": false}
+{"fn": "has_template", "args": ["hello worldtab\tseparated"], "ok": false}
+{"fn": "has_template", "args": ["HELLOtab\tseparated"], "ok": false}
+{"fn": "has_template", "args": ["absrc/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["trailing.hello"], "ok": false}
+{"fn": "has_template", "args": ["hello worldİstanbul"], "ok": false}
+{"fn": "has_template", "args": ["trailing.straße"], "ok": false}
+{"fn": "has_template", "args": ["straßehello world"], "ok": false}
+{"fn": "has_template", "args": ["a.b.c﻿bom"], "ok": false}
+{"fn": "has_template", "args": ["abHELLO"], "ok": false}
+{"fn": "has_template", "args": ["éa😀b😀c"], "ok": false}
+{"fn": "has_template", "args": ["a😀b😀csrc/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["é😀"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mixünïcödé"], "ok": false}
+{"fn": "has_template", "args": [".leadingé"], "ok": false}
+{"fn": "has_template", "args": ["./x/**/*.jsonünïcödé"], "ok": false}
+{"fn": "has_template", "args": ["ns:key.pathab"], "ok": false}
+{"fn": "has_template", "args": ["a..bhello"], "ok": false}
+{"fn": "has_template", "args": ["ns:key.pathhello world"], "ok": false}
+{"fn": "has_template", "args": ["Hello Worlda.b.c"], "ok": false}
+{"fn": "has_template", "args": ["a..bİstanbul"], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} items﻿bom"], "ok": false}
+{"fn": "has_template", "args": ["ab日本語のテキスト"], "ok": false}
+{"fn": "has_template", "args": ["﻿bom  padded  "], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} items  padded  "], "ok": false}
+{"fn": "has_template", "args": ["abckey_name-1"], "ok": false}
+{"fn": "has_template", "args": ["hello worldhello world"], "ok": false}
+{"fn": "has_template", "args": [".leadingstraße"], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} itemsemoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} items./x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["ünïcödéhello"], "ok": false}
+{"fn": "has_template", "args": ["abns:key.path"], "ok": false}
+{"fn": "has_template", "args": ["key_name-1a😀b😀c"], "ok": false}
+{"fn": "has_template", "args": ["ΣΊΣΥΦΟΣemoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["trailing.日本語のテキスト"], "ok": false}
+{"fn": "has_template", "args": ["straßea:b:c"], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} itemshello"], "ok": false}
+{"fn": "has_template", "args": ["😀é"], "ok": false}
+{"fn": "has_template", "args": ["a..bab"], "ok": false}
+{"fn": "has_template", "args": ["İstanbulΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "has_template", "args": [".leadinga"], "ok": false}
+{"fn": "has_template", "args": ["key_name-1ΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "has_template", "args": ["a:b:c  padded  "], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} itemstrailing."], "ok": false}
+{"fn": "has_template", "args": ["straße:"], "ok": false}
+{"fn": "has_template", "args": ["a.b.chello"], "ok": false}
+{"fn": "has_template", "args": [":abc"], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキストa.b.c"], "ok": false}
+{"fn": "has_template", "args": ["trailing.emoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["  padded  😀"], "ok": false}
+{"fn": "has_template", "args": ["trailing.﻿bom"], "ok": false}
+{"fn": "has_template", "args": ["ΣΊΣΥΦΟΣ  padded  "], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキストünïcödé"], "ok": false}
+{"fn": "has_template", "args": ["a..bkey_name-1"], "ok": false}
+{"fn": "has_template", "args": ["abcé"], "ok": false}
+{"fn": "has_template", "args": ["Hello World日本語のテキスト"], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} itemstab\tseparated"], "ok": false}
+{"fn": "has_template", "args": ["emoji 👍🏽 mix./x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["tab\tseparated./x/**/*.json"], "ok": false}
+{"fn": "has_template", "args": ["{name} has {count} itemsa.b.c"], "ok": false}
+{"fn": "has_template", "args": ["hello world:"], "ok": false}
+{"fn": "has_template", "args": ["straßehello"], "ok": false}
+{"fn": "has_template", "args": ["a:b:ca😀b😀c"], "ok": false}
+{"fn": "has_template", "args": ["tab\tseparatedhello world"], "ok": false}
+{"fn": "has_template", "args": ["straßeHello World"], "ok": false}
+{"fn": "has_template", "args": ["a..bΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "has_template", "args": ["ésrc/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["abca"], "ok": false}
+{"fn": "has_template", "args": ["src/a/b.tsa"], "ok": false}
+{"fn": "has_template", "args": ["src/a/b.tsabc"], "ok": false}
+{"fn": "has_template", "args": ["éline1\nline2"], "ok": false}
+{"fn": "has_template", "args": ["﻿bomline1\nline2"], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキストkey_name-1"], "ok": false}
+{"fn": "has_template", "args": ["日本語のテキストhello world"], "ok": false}
+{"fn": "has_template", "args": ["﻿bomab"], "ok": false}
+{"fn": "has_template", "args": ["abcline1\nline2"], "ok": false}
+{"fn": "has_template", "args": ["ns:key.pathİstanbul"], "ok": false}
+{"fn": "has_template", "args": ["é  padded  "], "ok": false}
+{"fn": "has_template", "args": ["﻿bomünïcödé"], "ok": false}
+{"fn": "has_template", "args": ["a.b.ckey_name-1"], "ok": false}
+{"fn": "has_template", "args": ["trailing.😀"], "ok": false}
+{"fn": "has_template", "args": ["key_name-1src/a/b.ts"], "ok": false}
+{"fn": "has_template", "args": ["hello😀"], "ok": false}
+{"fn": "has_template", "args": ["ünïcödé日本語のテキスト"], "ok": false}
+{"fn": "has_template", "args": ["  padded  a"], "ok": false}
+{"fn": "has_template", "args": ["ns:key.pathemoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["hello worldemoji 👍🏽 mix"], "ok": false}
+{"fn": "has_template", "args": ["src/a/b.tsstraße"], "ok": false}
+{"fn": "has_template", "args": ["a:b:ca:b:c"], "ok": false}
+{"fn": "has_template", "args": ["HELLOa.b.c"], "ok": false}
+{"fn": "has_template", "args": [".leadingtrailing."], "ok": false}
+{"fn": "has_template", "args": ["héllo wörld"], "ok": false}
+{"fn": "has_template", "args": ["👍🏽 thumbs"], "ok": false}
+{"fn": "has_template", "args": ["日本語"], "ok": false}
+{"fn": "has_template", "args": ["ılık ırmak"], "ok": false}
+{"fn": "has_template", "args": ["👨‍👩‍👧 family"], "ok": false}
+{"fn": "has_template", "args": ["a b"], "ok": false}
+{"fn": "has_template", "args": ["a😀b"], "ok": false}
+{"fn": "has_template", "args": ["a²b x½ y①"], "ok": false}
+{"fn": "has_template", "args": ["aⅠb Ⅻ"], "ok": false}
+{"fn": "has_template", "args": ["a𐐀b 𝐀bc"], "ok": false}
+{"fn": "has_template", "args": ["कि ٣٤"], "ok": false}
+{"fn": "has_template", "args": ["Iı İi"], "ok": false}
+{"fn": "has_template", "args": ["K K k"], "ok": false}
+{"fn": "has_template", "args": ["ſ s S"], "ok": false}
+{"fn": "has_template", "args": ["x‍y 👨‍👩‍👧"], "ok": false}
+{"fn": "has_template", "args": ["a b c　d"], "ok": false}
+{"fn": "has_template", "args": ["١٢٣ ٤٥"], "ok": false}
+{"fn": "has_template", "args": ["𝟘𝟙 ²³"], "ok": false}
+{"fn": "has_template", "args": ["snake_case foo-bar o'neil"], "ok": false}
+{"fn": "has_template", "args": ["ǅungla Ǆ"], "ok": false}
+{"fn": "has_template", "args": ["one\r\ntwo threefour"], "ok": false}
+{"fn": "has_template", "args": ["café café"], "ok": false}
+{"fn": "has_template", "args": ["ΣΑΣ σας ς"], "ok": false}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["a..bns:key.path"], "kwargs": {}, "ok": "http://a..bns:key.path"}
+{"fn": "materialize_proxy", "args": ["key_name-1"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1'"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} itemsline1\nline2"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} itemsline1\\nline2'"}
+{"fn": "materialize_proxy", "args": [":line1\nline2"], "kwargs": {}, "ok": "http://:line1\nline2"}
+{"fn": "materialize_proxy", "args": ["key_name-1"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1'"}
+{"fn": "materialize_proxy", "args": ["a..bkey_name-1"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..bkey_name-1'"}
+{"fn": "materialize_proxy", "args": ["tab\tseparated"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'tab\\tseparated'"}
+{"fn": "materialize_proxy", "args": ["a😀b😀c"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} items"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": [":"], "kwargs": {}, "ok": "http://:"}
+{"fn": "materialize_proxy", "args": ["日本語のテキスト"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '日本語のテキスト'"}
+{"fn": "materialize_proxy", "args": [".leading"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '.leading'"}
+{"fn": "materialize_proxy", "args": ["ns:key.path"], "kwargs": {}, "ok": "http://ns:key.path"}
+{"fn": "materialize_proxy", "args": ["ns:key.path"], "kwargs": {}, "ok": "http://ns:key.path"}
+{"fn": "materialize_proxy", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ΣΊΣΥΦΟΣ'"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["trailing."], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'trailing.'"}
+{"fn": "materialize_proxy", "args": ["a"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a'"}
+{"fn": "materialize_proxy", "args": ["  padded  "], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'padded'"}
+{"fn": "materialize_proxy", "args": ["key_name-1"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["./x/**/*.jsonsrc/a/b.ts"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): './x/**/*.jsonsrc/a/b.ts'"}
+{"fn": "materialize_proxy", "args": ["a"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a'"}
+{"fn": "materialize_proxy", "args": ["tab\tseparated"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'tab\\tseparated'"}
+{"fn": "materialize_proxy", "args": ["emoji 👍🏽 mix"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'emoji 👍🏽 mix'"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["İstanbul"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'İstanbul'"}
+{"fn": "materialize_proxy", "args": ["helloa:b:c"], "kwargs": {"sid_len": 2}, "ok": "http://c@helloa:b"}
+{"fn": "materialize_proxy", "args": ["hello world"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello world'"}
+{"fn": "materialize_proxy", "args": ["a.b.c"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a.b.c'"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["  padded  "], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'padded'"}
+{"fn": "materialize_proxy", "args": ["hello world"], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello world'"}
+{"fn": "materialize_proxy", "args": ["a.b.c﻿bom"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a.b.c\\ufeffbom'"}
+{"fn": "materialize_proxy", "args": ["trailing."], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'trailing.'"}
+{"fn": "materialize_proxy", "args": ["hello world"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello world'"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["étrailing."], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'étrailing.'"}
+{"fn": "materialize_proxy", "args": ["﻿bom"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '\\ufeffbom'"}
+{"fn": "materialize_proxy", "args": ["日本語のテキスト"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '日本語のテキスト'"}
+{"fn": "materialize_proxy", "args": [":"], "kwargs": {"sid_len": -2147483648}, "ok": "http://:"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} items"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["日本語のテキストİstanbul"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '日本語のテキストİstanbul'"}
+{"fn": "materialize_proxy", "args": ["日本語のテキスト"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '日本語のテキスト'"}
+{"fn": "materialize_proxy", "args": ["Hello World"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'Hello World'"}
+{"fn": "materialize_proxy", "args": [""], "kwargs": {"sid_len": 42}, "error": "ValueError: empty proxy line"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": ["İstanbul"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'İstanbul'"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} items"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["  padded  "], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'padded'"}
+{"fn": "materialize_proxy", "args": ["line1\nline2trailing."], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'line1\\nline2trailing.'"}
+{"fn": "materialize_proxy", "args": [".leadinga"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '.leadinga'"}
+{"fn": "materialize_proxy", "args": ["  padded  "], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'padded'"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": ["a:b:cHELLO"], "kwargs": {}, "ok": "http://cHELLO@a:b"}
+{"fn": "materialize_proxy", "args": ["é"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'é'"}
+{"fn": "materialize_proxy", "args": ["a..b"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..b'"}
+{"fn": "materialize_proxy", "args": [".leading"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '.leading'"}
+{"fn": "materialize_proxy", "args": ["./x/**/*.json"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): './x/**/*.json'"}
+{"fn": "materialize_proxy", "args": ["Hello World"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'Hello World'"}
+{"fn": "materialize_proxy", "args": ["a"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a'"}
+{"fn": "materialize_proxy", "args": ["hello"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello'"}
+{"fn": "materialize_proxy", "args": ["a{name} has {count} items"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["./x/**/*.json"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): './x/**/*.json'"}
+{"fn": "materialize_proxy", "args": [""], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: empty proxy line"}
+{"fn": "materialize_proxy", "args": [":"], "kwargs": {"sid_len": 0}, "ok": "http://:"}
+{"fn": "materialize_proxy", "args": ["a😀b😀c"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["İstanbul"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'İstanbul'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["key_name-1"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1'"}
+{"fn": "materialize_proxy", "args": [":"], "kwargs": {"sid_len": 9223372036854775807}, "ok": "http://:"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": ["src/a/b.ts"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'src/a/b.ts'"}
+{"fn": "materialize_proxy", "args": ["aab"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'aab'"}
+{"fn": "materialize_proxy", "args": ["a:b:c"], "kwargs": {"sid_len": -1}, "ok": "http://c@a:b"}
+{"fn": "materialize_proxy", "args": ["emoji 👍🏽 mixİstanbul"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'emoji 👍🏽 mixİstanbul'"}
+{"fn": "materialize_proxy", "args": ["ab  padded  "], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ab  padded'"}
+{"fn": "materialize_proxy", "args": ["./x/**/*.json"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): './x/**/*.json'"}
+{"fn": "materialize_proxy", "args": ["a:b:c  padded  "], "kwargs": {"sid_len": 9223372036854775807}, "ok": "http://c%20%20padded@a:b"}
+{"fn": "materialize_proxy", "args": ["Hello World"], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'Hello World'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["src/a/b.ts"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'src/a/b.ts'"}
+{"fn": "materialize_proxy", "args": ["ab"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ab'"}
+{"fn": "materialize_proxy", "args": ["a..b"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..b'"}
+{"fn": "materialize_proxy", "args": ["hello"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello'"}
+{"fn": "materialize_proxy", "args": ["  padded  Hello World"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'padded  Hello World'"}
+{"fn": "materialize_proxy", "args": ["a.b.c{name} has {count} items"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a.b.c{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["emoji 👍🏽 mix"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'emoji 👍🏽 mix'"}
+{"fn": "materialize_proxy", "args": ["hello"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello'"}
+{"fn": "materialize_proxy", "args": ["  padded  a:b:c"], "kwargs": {"sid_len": -100}, "ok": "http://c@padded  a:b"}
+{"fn": "materialize_proxy", "args": ["a😀b😀c"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["key_name-1"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1'"}
+{"fn": "materialize_proxy", "args": ["tab\tseparatedhello"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'tab\\tseparatedhello'"}
+{"fn": "materialize_proxy", "args": ["é"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'é'"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} items"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": [""], "kwargs": {"sid_len": 100}, "error": "ValueError: empty proxy line"}
+{"fn": "materialize_proxy", "args": ["a😀b😀c"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["a  padded  "], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a  padded'"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": ["tab\tseparated"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'tab\\tseparated'"}
+{"fn": "materialize_proxy", "args": ["hello world"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello world'"}
+{"fn": "materialize_proxy", "args": ["é:"], "kwargs": {"sid_len": 42}, "ok": "http://é:"}
+{"fn": "materialize_proxy", "args": ["tab\tseparated"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'tab\\tseparated'"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ΣΊΣΥΦΟΣ'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["emoji 👍🏽 mix:"], "kwargs": {"sid_len": 7}, "ok": "http://emoji 👍🏽 mix:"}
+{"fn": "materialize_proxy", "args": ["hello world"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello world'"}
+{"fn": "materialize_proxy", "args": ["a"], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["a..ba😀b😀c"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..ba😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["a:b:c"], "kwargs": {"sid_len": 0}, "ok": "http://c@a:b"}
+{"fn": "materialize_proxy", "args": ["a..bstraße"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..bstraße'"}
+{"fn": "materialize_proxy", "args": ["key_name-1src/a/b.ts"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1src/a/b.ts'"}
+{"fn": "materialize_proxy", "args": ["line1\nline2src/a/b.ts"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'line1\\nline2src/a/b.ts'"}
+{"fn": "materialize_proxy", "args": ["é"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'é'"}
+{"fn": "materialize_proxy", "args": ["a:b:c"], "kwargs": {"sid_len": 2}, "ok": "http://c@a:b"}
+{"fn": "materialize_proxy", "args": [""], "kwargs": {"sid_len": 0}, "error": "ValueError: empty proxy line"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["src/a/b.ts"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'src/a/b.ts'"}
+{"fn": "materialize_proxy", "args": ["HELLO./x/**/*.json"], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'HELLO./x/**/*.json'"}
+{"fn": "materialize_proxy", "args": ["İstanbulHELLO"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'İstanbulHELLO'"}
+{"fn": "materialize_proxy", "args": ["hello world:"], "kwargs": {}, "ok": "http://hello world:"}
+{"fn": "materialize_proxy", "args": ["a:b:cHello World"], "kwargs": {"sid_len": 42}, "ok": "http://cHello%20World@a:b"}
+{"fn": "materialize_proxy", "args": ["a..b"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..b'"}
+{"fn": "materialize_proxy", "args": ["ns:key.path"], "kwargs": {"sid_len": 7}, "ok": "http://ns:key.path"}
+{"fn": "materialize_proxy", "args": ["İstanbul"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'İstanbul'"}
+{"fn": "materialize_proxy", "args": ["HELLO"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'HELLO'"}
+{"fn": "materialize_proxy", "args": ["a..b.leading"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..b.leading'"}
+{"fn": "materialize_proxy", "args": ["hello world"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello world'"}
+{"fn": "materialize_proxy", "args": ["straße日本語のテキスト"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße日本語のテキスト'"}
+{"fn": "materialize_proxy", "args": ["Hello World"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'Hello World'"}
+{"fn": "materialize_proxy", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ΣΊΣΥΦΟΣ'"}
+{"fn": "materialize_proxy", "args": [":é"], "kwargs": {"sid_len": -2147483648}, "ok": "http://:é"}
+{"fn": "materialize_proxy", "args": ["trailing."], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'trailing.'"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} itemstab\tseparated"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} itemstab\\tseparated'"}
+{"fn": "materialize_proxy", "args": ["trailing."], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'trailing.'"}
+{"fn": "materialize_proxy", "args": ["emoji 👍🏽 mixHello World"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'emoji 👍🏽 mixHello World'"}
+{"fn": "materialize_proxy", "args": ["src/a/b.ts"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'src/a/b.ts'"}
+{"fn": "materialize_proxy", "args": ["HELLOHELLO"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'HELLOHELLO'"}
+{"fn": "materialize_proxy", "args": ["a..b"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..b'"}
+{"fn": "materialize_proxy", "args": ["﻿bom"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '\\ufeffbom'"}
+{"fn": "materialize_proxy", "args": ["ns:key.pathünïcödé"], "kwargs": {"sid_len": 100}, "ok": "http://ns:key.pathünïcödé"}
+{"fn": "materialize_proxy", "args": ["﻿bom"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '\\ufeffbom'"}
+{"fn": "materialize_proxy", "args": ["./x/**/*.json"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): './x/**/*.json'"}
+{"fn": "materialize_proxy", "args": ["a"], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a'"}
+{"fn": "materialize_proxy", "args": ["line1\nline2Hello World"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'line1\\nline2Hello World'"}
+{"fn": "materialize_proxy", "args": ["😀"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '😀'"}
+{"fn": "materialize_proxy", "args": ["a:b:c"], "kwargs": {"sid_len": 255}, "ok": "http://c@a:b"}
+{"fn": "materialize_proxy", "args": [".leading"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '.leading'"}
+{"fn": "materialize_proxy", "args": ["line1\nline2"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'line1\\nline2'"}
+{"fn": "materialize_proxy", "args": ["key_name-1"], "kwargs": {"sid_len": 1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1'"}
+{"fn": "materialize_proxy", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ΣΊΣΥΦΟΣ'"}
+{"fn": "materialize_proxy", "args": ["a😀b😀c"], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": [".leading"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '.leading'"}
+{"fn": "materialize_proxy", "args": ["HELLO"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'HELLO'"}
+{"fn": "materialize_proxy", "args": ["a:b:c"], "kwargs": {}, "ok": "http://c@a:b"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": ["é"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'é'"}
+{"fn": "materialize_proxy", "args": ["a😀b😀chello world"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b😀chello world'"}
+{"fn": "materialize_proxy", "args": ["😀"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '😀'"}
+{"fn": "materialize_proxy", "args": ["line1\nline2a..b"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'line1\\nline2a..b'"}
+{"fn": "materialize_proxy", "args": ["emoji 👍🏽 mixa😀b😀c"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'emoji 👍🏽 mixa😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["a:b:c"], "kwargs": {}, "ok": "http://c@a:b"}
+{"fn": "materialize_proxy", "args": ["a.b.c"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a.b.c'"}
+{"fn": "materialize_proxy", "args": ["😀"], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '😀'"}
+{"fn": "materialize_proxy", "args": ["😀"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '😀'"}
+{"fn": "materialize_proxy", "args": ["ünïcödé"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ünïcödé'"}
+{"fn": "materialize_proxy", "args": ["a:b:c"], "kwargs": {"sid_len": 9223372036854775807}, "ok": "http://c@a:b"}
+{"fn": "materialize_proxy", "args": ["hello"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello'"}
+{"fn": "materialize_proxy", "args": [""], "kwargs": {"sid_len": 7}, "error": "ValueError: empty proxy line"}
+{"fn": "materialize_proxy", "args": ["Hello World"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'Hello World'"}
+{"fn": "materialize_proxy", "args": ["key_name-1"], "kwargs": {"sid_len": 2147483647}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'key_name-1'"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["é"], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'é'"}
+{"fn": "materialize_proxy", "args": ["a..b"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..b'"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} items"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["a..b"], "kwargs": {"sid_len": -2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a..b'"}
+{"fn": "materialize_proxy", "args": [":"], "kwargs": {"sid_len": -1}, "ok": "http://:"}
+{"fn": "materialize_proxy", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ΣΊΣΥΦΟΣ\\ufeffbom'"}
+{"fn": "materialize_proxy", "args": ["a"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a'"}
+{"fn": "materialize_proxy", "args": ["line1\nline2"], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'line1\\nline2'"}
+{"fn": "materialize_proxy", "args": ["a.b.c"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a.b.c'"}
+{"fn": "materialize_proxy", "args": [""], "kwargs": {}, "error": "ValueError: empty proxy line"}
+{"fn": "materialize_proxy", "args": ["abc"], "kwargs": {"sid_len": 100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc'"}
+{"fn": "materialize_proxy", "args": ["a😀b😀c"], "kwargs": {"sid_len": 42}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b😀c'"}
+{"fn": "materialize_proxy", "args": ["line1\nline2"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'line1\\nline2'"}
+{"fn": "materialize_proxy", "args": ["abc{name} has {count} items"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'abc{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["HELLO"], "kwargs": {}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'HELLO'"}
+{"fn": "materialize_proxy", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ΣΊΣΥΦΟΣ'"}
+{"fn": "materialize_proxy", "args": ["hello world"], "kwargs": {"sid_len": 7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'hello world'"}
+{"fn": "materialize_proxy", "args": ["日本語のテキスト./x/**/*.json"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '日本語のテキスト./x/**/*.json'"}
+{"fn": "materialize_proxy", "args": ["ns:key.path"], "kwargs": {"sid_len": 42}, "ok": "http://ns:key.path"}
+{"fn": "materialize_proxy", "args": ["{name} has {count} items"], "kwargs": {"sid_len": -1}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '{name} has {count} items'"}
+{"fn": "materialize_proxy", "args": ["é"], "kwargs": {"sid_len": -100}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'é'"}
+{"fn": "materialize_proxy", "args": ["Hello World"], "kwargs": {"sid_len": 2}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'Hello World'"}
+{"fn": "materialize_proxy", "args": ["héllo wörld"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'héllo wörld'"}
+{"fn": "materialize_proxy", "args": ["👍🏽 thumbs"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '👍🏽 thumbs'"}
+{"fn": "materialize_proxy", "args": ["日本語"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '日本語'"}
+{"fn": "materialize_proxy", "args": [""], "kwargs": {"sid_len": 255}, "error": "ValueError: empty proxy line"}
+{"fn": "materialize_proxy", "args": ["İstanbul"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'İstanbul'"}
+{"fn": "materialize_proxy", "args": ["ılık ırmak"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ılık ırmak'"}
+{"fn": "materialize_proxy", "args": ["👨‍👩‍👧 family"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '👨\\u200d👩\\u200d👧 family'"}
+{"fn": "materialize_proxy", "args": ["a b"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a\\xa0b'"}
+{"fn": "materialize_proxy", "args": ["a😀b"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a😀b'"}
+{"fn": "materialize_proxy", "args": ["﻿bom"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '\\ufeffbom'"}
+{"fn": "materialize_proxy", "args": ["a²b x½ y①"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a²b x½ y①'"}
+{"fn": "materialize_proxy", "args": ["aⅠb Ⅻ"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'aⅠb Ⅻ'"}
+{"fn": "materialize_proxy", "args": ["a𐐀b 𝐀bc"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a𐐀b 𝐀bc'"}
+{"fn": "materialize_proxy", "args": ["कि ٣٤"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'कि ٣٤'"}
+{"fn": "materialize_proxy", "args": ["Iı İi"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'Iı İi'"}
+{"fn": "materialize_proxy", "args": ["K K k"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'K K k'"}
+{"fn": "materialize_proxy", "args": ["ſ s S"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ſ s S'"}
+{"fn": "materialize_proxy", "args": ["x‍y 👨‍👩‍👧"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'x\\u200dy 👨\\u200d👩\\u200d👧'"}
+{"fn": "materialize_proxy", "args": ["a b c　d"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'a\\xa0b\\u2009c\\u3000d'"}
+{"fn": "materialize_proxy", "args": ["١٢٣ ٤٥"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '١٢٣ ٤٥'"}
+{"fn": "materialize_proxy", "args": ["𝟘𝟙 ²³"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): '𝟘𝟙 ²³'"}
+{"fn": "materialize_proxy", "args": ["snake_case foo-bar o'neil"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): \"snake_case foo-bar o'neil\""}
+{"fn": "materialize_proxy", "args": ["ǅungla Ǆ"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ǅungla Ǆ'"}
+{"fn": "materialize_proxy", "args": ["one\r\ntwo threefour"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'one\\r\\ntwo\\u2028three\\x85four'"}
+{"fn": "materialize_proxy", "args": ["café café"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'café café'"}
+{"fn": "materialize_proxy", "args": ["ΣΑΣ σας ς"], "kwargs": {"sid_len": 255}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'ΣΑΣ σας ς'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": -7}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 0}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 2147483648}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": -2147483649}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 9007199254740993}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": 9223372036854775807}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "materialize_proxy", "args": ["straße"], "kwargs": {"sid_len": -9223372036854775808}, "error": "ValueError: invalid proxy format (need host:port[:user[:pass]]): 'straße'"}
+{"fn": "mask_proxy", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ"}
+{"fn": "mask_proxy", "args": [], "error": "TypeError: mask_proxy() missing 1 required positional argument: 'url'"}
+{"fn": "mask_proxy", "args": ["﻿bom"], "ok": "﻿bom"}
+{"fn": "mask_proxy", "args": ["ünïcödé"], "ok": "ünïcödé"}
+{"fn": "mask_proxy", "args": ["ünïcödéHELLO"], "ok": "ünïcödéHELLO"}
+{"fn": "mask_proxy", "args": ["straße"], "ok": "straße"}
+{"fn": "mask_proxy", "args": ["a"], "ok": "a"}
+{"fn": "mask_proxy", "args": ["a..b"], "ok": "a..b"}
+{"fn": "mask_proxy", "args": ["a😀b😀c"], "ok": "a😀b😀c"}
+{"fn": "mask_proxy", "args": ["  padded  line1\nline2"], "ok": "  padded  line1\nline2"}
+{"fn": "mask_proxy", "args": [":"], "ok": ":"}
+{"fn": "mask_proxy", "args": ["  padded  "], "ok": "  padded  "}
+{"fn": "mask_proxy", "args": ["ns:key.pathline1\nline2"], "ok": "ns:key.pathline1\nline2"}
+{"fn": "mask_proxy", "args": [{"$undefined": true}], "error": "TypeError: mask_proxy() missing 1 required positional argument: 'url'"}
+{"fn": "mask_proxy", "args": ["./x/**/*.json"], "ok": "./x/**/*.json"}
+{"fn": "mask_proxy", "args": ["HELLO"], "ok": "HELLO"}
+{"fn": "mask_proxy", "args": ["emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix"}
+{"fn": "mask_proxy", "args": ["line1\nline2"], "ok": "line1\nline2"}
+{"fn": "mask_proxy", "args": ["😀"], "ok": "😀"}
+{"fn": "mask_proxy", "args": ["a:b:c"], "ok": "***@a:b"}
+{"fn": "mask_proxy", "args": ["HELLOtab\tseparated"], "ok": "HELLOtab\tseparated"}
+{"fn": "mask_proxy", "args": ["日本語のテキスト"], "ok": "日本語のテキスト"}
+{"fn": "mask_proxy", "args": ["é"], "ok": "é"}
+{"fn": "mask_proxy", "args": ["src/a/b.tsstraße"], "ok": "src/a/b.tsstraße"}
+{"fn": "mask_proxy", "args": ["tab\tseparated"], "ok": "tab\tseparated"}
+{"fn": "mask_proxy", "args": ["Hello Worldünïcödé"], "ok": "Hello Worldünïcödé"}
+{"fn": "mask_proxy", "args": ["abc"], "ok": "abc"}
+{"fn": "mask_proxy", "args": ["tab\tseparatedstraße"], "ok": "tab\tseparatedstraße"}
+{"fn": "mask_proxy", "args": ["key_name-1"], "ok": "key_name-1"}
+{"fn": "mask_proxy", "args": ["line1\nline2a..b"], "ok": "line1\nline2a..b"}
+{"fn": "mask_proxy", "args": ["trailing.a..b"], "ok": "trailing.a..b"}
+{"fn": "mask_proxy", "args": ["  padded  HELLO"], "ok": "  padded  HELLO"}
+{"fn": "mask_proxy", "args": ["Hello World"], "ok": "Hello World"}
+{"fn": "mask_proxy", "args": ["ΣΊΣΥΦΟΣtab\tseparated"], "ok": "ΣΊΣΥΦΟΣtab\tseparated"}
+{"fn": "mask_proxy", "args": [".leading"], "ok": ".leading"}
+{"fn": "mask_proxy", "args": ["İstanbula..b"], "ok": "İstanbula..b"}
+{"fn": "mask_proxy", "args": ["key_name-1ünïcödé"], "ok": "key_name-1ünïcödé"}
+{"fn": "mask_proxy", "args": ["ns:key.path"], "ok": "ns:key.path"}
+{"fn": "mask_proxy", "args": ["ΣΊΣΥΦΟΣa:b:c"], "ok": "***@ΣΊΣΥΦΟΣa:b"}
+{"fn": "mask_proxy", "args": ["ab"], "ok": "ab"}
+{"fn": "mask_proxy", "args": ["src/a/b.tsa..b"], "ok": "src/a/b.tsa..b"}
+{"fn": "mask_proxy", "args": ["ünïcödéa:b:c"], "ok": "***@ünïcödéa:b"}
+{"fn": "mask_proxy", "args": ["{name} has {count} items"], "ok": "{name} has {count} items"}
+{"fn": "mask_proxy", "args": ["ΣΊΣΥΦΟΣ:"], "ok": "ΣΊΣΥΦΟΣ:"}
+{"fn": "mask_proxy", "args": ["a😀b😀cé"], "ok": "a😀b😀cé"}
+{"fn": "mask_proxy", "args": ["trailing."], "ok": "trailing."}
+{"fn": "mask_proxy", "args": [":İstanbul"], "ok": ":İstanbul"}
+{"fn": "mask_proxy", "args": ["hello"], "ok": "hello"}
+{"fn": "mask_proxy", "args": ["src/a/b.ts"], "ok": "src/a/b.ts"}
+{"fn": "mask_proxy", "args": ["aa😀b😀c"], "ok": "aa😀b😀c"}
+{"fn": "mask_proxy", "args": ["abc﻿bom"], "ok": "abc﻿bom"}
+{"fn": "mask_proxy", "args": ["İstanbulline1\nline2"], "ok": "İstanbulline1\nline2"}
+{"fn": "mask_proxy", "args": [""], "ok": "direct"}
+{"fn": "mask_proxy", "args": ["ns:key.pathHello World"], "ok": "ns:key.pathHello World"}
+{"fn": "mask_proxy", "args": ["aa"], "ok": "aa"}
+{"fn": "mask_proxy", "args": ["İstanbula.b.c"], "ok": "İstanbula.b.c"}
+{"fn": "mask_proxy", "args": ["a.leading"], "ok": "a.leading"}
+{"fn": "mask_proxy", "args": ["straßeabc"], "ok": "straßeabc"}
+{"fn": "mask_proxy", "args": ["a.b.c"], "ok": "a.b.c"}
+{"fn": "mask_proxy", "args": ["😀日本語のテキスト"], "ok": "😀日本語のテキスト"}
+{"fn": "mask_proxy", "args": ["aline1\nline2"], "ok": "aline1\nline2"}
+{"fn": "mask_proxy", "args": ["key_name-1Hello World"], "ok": "key_name-1Hello World"}
+{"fn": "mask_proxy", "args": ["hello world"], "ok": "hello world"}
+{"fn": "mask_proxy", "args": ["a.b.chello"], "ok": "a.b.chello"}
+{"fn": "mask_proxy", "args": ["HELLOİstanbul"], "ok": "HELLOİstanbul"}
+{"fn": "mask_proxy", "args": ["tab\tseparatedns:key.path"], "ok": "tab\tseparatedns:key.path"}
+{"fn": "mask_proxy", "args": ["İstanbul"], "ok": "İstanbul"}
+{"fn": "mask_proxy", "args": ["ünïcödé日本語のテキスト"], "ok": "ünïcödé日本語のテキスト"}
+{"fn": "mask_proxy", "args": ["HELLOa:b:c"], "ok": "***@HELLOa:b"}
+{"fn": "mask_proxy", "args": ["ünïcödé:"], "ok": "ünïcödé:"}
+{"fn": "mask_proxy", "args": ["😀ns:key.path"], "ok": "😀ns:key.path"}
+{"fn": "mask_proxy", "args": ["trailing.straße"], "ok": "trailing.straße"}
+{"fn": "mask_proxy", "args": ["﻿boma:b:c"], "ok": "***@﻿boma:b"}
+{"fn": "mask_proxy", "args": ["abé"], "ok": "abé"}
+{"fn": "mask_proxy", "args": ["abctab\tseparated"], "ok": "abctab\tseparated"}
+{"fn": "mask_proxy", "args": ["ünïcödéhello world"], "ok": "ünïcödéhello world"}
+{"fn": "mask_proxy", "args": [".leadingİstanbul"], "ok": ".leadingİstanbul"}
+{"fn": "mask_proxy", "args": ["😀﻿bom"], "ok": "😀﻿bom"}
+{"fn": "mask_proxy", "args": ["trailing.hello world"], "ok": "trailing.hello world"}
+{"fn": "mask_proxy", "args": [".leadinga:b:c"], "ok": "***@.leadinga:b"}
+{"fn": "mask_proxy", "args": ["﻿bomünïcödé"], "ok": "﻿bomünïcödé"}
+{"fn": "mask_proxy", "args": ["straße./x/**/*.json"], "ok": "straße./x/**/*.json"}
+{"fn": "mask_proxy", "args": ["ns:key.pathünïcödé"], "ok": "ns:key.pathünïcödé"}
+{"fn": "mask_proxy", "args": ["src/a/b.tsa.b.c"], "ok": "src/a/b.tsa.b.c"}
+{"fn": "mask_proxy", "args": ["日本語のテキストa..b"], "ok": "日本語のテキストa..b"}
+{"fn": "mask_proxy", "args": ["İstanbula:b:c"], "ok": "***@İstanbula:b"}
+{"fn": "mask_proxy", "args": ["ns:key.pathns:key.path"], "ok": "***@ns:key.pathns"}
+{"fn": "mask_proxy", "args": ["key_name-1  padded  "], "ok": "key_name-1  padded  "}
+{"fn": "mask_proxy", "args": ["straßestraße"], "ok": "straßestraße"}
+{"fn": "mask_proxy", "args": ["tab\tseparated  padded  "], "ok": "tab\tseparated  padded  "}
+{"fn": "mask_proxy", "args": ["src/a/b.tstrailing."], "ok": "src/a/b.tstrailing."}
+{"fn": "mask_proxy", "args": ["ünïcödé.leading"], "ok": "ünïcödé.leading"}
+{"fn": "mask_proxy", "args": ["a..b{name} has {count} items"], "ok": "a..b{name} has {count} items"}
+{"fn": "mask_proxy", "args": ["helloa..b"], "ok": "helloa..b"}
+{"fn": "mask_proxy", "args": ["hello worlda..b"], "ok": "hello worlda..b"}
+{"fn": "mask_proxy", "args": ["a:b:c日本語のテキスト"], "ok": "***@a:b"}
+{"fn": "mask_proxy", "args": ["a😀b😀cünïcödé"], "ok": "a😀b😀cünïcödé"}
+{"fn": "mask_proxy", "args": ["aé"], "ok": "aé"}
+{"fn": "mask_proxy", "args": ["trailing.a"], "ok": "trailing.a"}
+{"fn": "mask_proxy", "args": ["Hello World:"], "ok": "Hello World:"}
+{"fn": "mask_proxy", "args": ["a😀b😀c  padded  "], "ok": "a😀b😀c  padded  "}
+{"fn": "mask_proxy", "args": [".leadinga.b.c"], "ok": ".leadinga.b.c"}
+{"fn": "mask_proxy", "args": ["straßeİstanbul"], "ok": "straßeİstanbul"}
+{"fn": "mask_proxy", "args": ["日本語のテキストkey_name-1"], "ok": "日本語のテキストkey_name-1"}
+{"fn": "mask_proxy", "args": ["straße  padded  "], "ok": "straße  padded  "}
+{"fn": "mask_proxy", "args": ["a.b.cline1\nline2"], "ok": "a.b.cline1\nline2"}
+{"fn": "mask_proxy", "args": ["HELLO{name} has {count} items"], "ok": "HELLO{name} has {count} items"}
+{"fn": "mask_proxy", "args": ["a:b:c:"], "ok": "***@a:b"}
+{"fn": "mask_proxy", "args": ["straßeΣΊΣΥΦΟΣ"], "ok": "straßeΣΊΣΥΦΟΣ"}
+{"fn": "mask_proxy", "args": ["src/a/b.tsé"], "ok": "src/a/b.tsé"}
+{"fn": "mask_proxy", "args": ["tab\tseparated./x/**/*.json"], "ok": "tab\tseparated./x/**/*.json"}
+{"fn": "mask_proxy", "args": ["﻿bomtrailing."], "ok": "﻿bomtrailing."}
+{"fn": "mask_proxy", "args": ["a..b./x/**/*.json"], "ok": "a..b./x/**/*.json"}
+{"fn": "mask_proxy", "args": ["aa:b:c"], "ok": "***@aa:b"}
+{"fn": "mask_proxy", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "ok": "src/a/b.tsΣΊΣΥΦΟΣ"}
+{"fn": "mask_proxy", "args": ["😀ΣΊΣΥΦΟΣ"], "ok": "😀ΣΊΣΥΦΟΣ"}
+{"fn": "mask_proxy", "args": ["a😀b😀cns:key.path"], "ok": "a😀b😀cns:key.path"}
+{"fn": "mask_proxy", "args": ["trailing.line1\nline2"], "ok": "trailing.line1\nline2"}
+{"fn": "mask_proxy", "args": ["aünïcödé"], "ok": "aünïcödé"}
+{"fn": "mask_proxy", "args": ["tab\tseparated😀"], "ok": "tab\tseparated😀"}
+{"fn": "mask_proxy", "args": ["é{name} has {count} items"], "ok": "é{name} has {count} items"}
+{"fn": "mask_proxy", "args": ["HELLOünïcödé"], "ok": "HELLOünïcödé"}
+{"fn": "mask_proxy", "args": ["a:b:chello world"], "ok": "***@a:b"}
+{"fn": "mask_proxy", "args": ["a.b.c﻿bom"], "ok": "a.b.c﻿bom"}
+{"fn": "mask_proxy", "args": ["trailing.trailing."], "ok": "trailing.trailing."}
+{"fn": "mask_proxy", "args": ["İstanbulab"], "ok": "İstanbulab"}
+{"fn": "mask_proxy", "args": ["Hello World.leading"], "ok": "Hello World.leading"}
+{"fn": "mask_proxy", "args": ["abcemoji 👍🏽 mix"], "ok": "abcemoji 👍🏽 mix"}
+{"fn": "mask_proxy", "args": ["hello world😀"], "ok": "hello world😀"}
+{"fn": "mask_proxy", "args": ["éhello"], "ok": "éhello"}
+{"fn": "mask_proxy", "args": ["日本語のテキストa.b.c"], "ok": "日本語のテキストa.b.c"}
+{"fn": "mask_proxy", "args": [":tab\tseparated"], "ok": ":tab\tseparated"}
+{"fn": "mask_proxy", "args": ["😀😀"], "ok": "😀😀"}
+{"fn": "mask_proxy", "args": ["İstanbul./x/**/*.json"], "ok": "İstanbul./x/**/*.json"}
+{"fn": "mask_proxy", "args": ["😀key_name-1"], "ok": "😀key_name-1"}
+{"fn": "mask_proxy", "args": ["abİstanbul"], "ok": "abİstanbul"}
+{"fn": "mask_proxy", "args": ["Hello World{name} has {count} items"], "ok": "Hello World{name} has {count} items"}
+{"fn": "mask_proxy", "args": [":a.b.c"], "ok": ":a.b.c"}
+{"fn": "mask_proxy", "args": ["abns:key.path"], "ok": "abns:key.path"}
+{"fn": "mask_proxy", "args": ["ünïcödéünïcödé"], "ok": "ünïcödéünïcödé"}
+{"fn": "mask_proxy", "args": ["ns:key.patha.b.c"], "ok": "ns:key.patha.b.c"}
+{"fn": "mask_proxy", "args": ["{name} has {count} items{name} has {count} items"], "ok": "{name} has {count} items{name} has {count} items"}
+{"fn": "mask_proxy", "args": ["abHello World"], "ok": "abHello World"}
+{"fn": "mask_proxy", "args": ["straße日本語のテキスト"], "ok": "straße日本語のテキスト"}
+{"fn": "mask_proxy", "args": ["  padded  a.b.c"], "ok": "  padded  a.b.c"}
+{"fn": "mask_proxy", "args": ["tab\tseparatedab"], "ok": "tab\tseparatedab"}
+{"fn": "mask_proxy", "args": ["./x/**/*.jsonline1\nline2"], "ok": "./x/**/*.jsonline1\nline2"}
+{"fn": "mask_proxy", "args": ["a.b.cabc"], "ok": "a.b.cabc"}
+{"fn": "mask_proxy", "args": ["a.b.chello world"], "ok": "a.b.chello world"}
+{"fn": "mask_proxy", "args": ["éab"], "ok": "éab"}
+{"fn": "mask_proxy", "args": ["ans:key.path"], "ok": "ans:key.path"}
+{"fn": "mask_proxy", "args": ["straße:"], "ok": "straße:"}
+{"fn": "mask_proxy", "args": ["a./x/**/*.json"], "ok": "a./x/**/*.json"}
+{"fn": "mask_proxy", "args": [".leadinga😀b😀c"], "ok": ".leadinga😀b😀c"}
+{"fn": "mask_proxy", "args": ["﻿bomemoji 👍🏽 mix"], "ok": "﻿bomemoji 👍🏽 mix"}
+{"fn": "mask_proxy", "args": ["aba"], "ok": "aba"}
+{"fn": "mask_proxy", "args": ["ünïcödétab\tseparated"], "ok": "ünïcödétab\tseparated"}
+{"fn": "mask_proxy", "args": ["abcsrc/a/b.ts"], "ok": "abcsrc/a/b.ts"}
+{"fn": "mask_proxy", "args": ["abc  padded  "], "ok": "abc  padded  "}
+{"fn": "mask_proxy", "args": ["日本語のテキストline1\nline2"], "ok": "日本語のテキストline1\nline2"}
+{"fn": "mask_proxy", "args": ["trailing.key_name-1"], "ok": "trailing.key_name-1"}
+{"fn": "mask_proxy", "args": ["Hello Worldabc"], "ok": "Hello Worldabc"}
+{"fn": "mask_proxy", "args": ["tab\tseparateda😀b😀c"], "ok": "tab\tseparateda😀b😀c"}
+{"fn": "mask_proxy", "args": ["Hello Worldsrc/a/b.ts"], "ok": "Hello Worldsrc/a/b.ts"}
+{"fn": "mask_proxy", "args": ["😀src/a/b.ts"], "ok": "😀src/a/b.ts"}
+{"fn": "mask_proxy", "args": ["HELLOHELLO"], "ok": "HELLOHELLO"}
+{"fn": "mask_proxy", "args": ["a😀b😀cİstanbul"], "ok": "a😀b😀cİstanbul"}
+{"fn": "mask_proxy", "args": ["Hello Worldtrailing."], "ok": "Hello Worldtrailing."}
+{"fn": "mask_proxy", "args": ["src/a/b.tskey_name-1"], "ok": "src/a/b.tskey_name-1"}
+{"fn": "mask_proxy", "args": ["ünïcödéé"], "ok": "ünïcödéé"}
+{"fn": "mask_proxy", "args": ["日本語のテキストabc"], "ok": "日本語のテキストabc"}
+{"fn": "mask_proxy", "args": ["HELLOns:key.path"], "ok": "HELLOns:key.path"}
+{"fn": "mask_proxy", "args": ["ékey_name-1"], "ok": "ékey_name-1"}
+{"fn": "mask_proxy", "args": [":straße"], "ok": ":straße"}
+{"fn": "mask_proxy", "args": ["hello worlda:b:c"], "ok": "***@hello worlda:b"}
+{"fn": "mask_proxy", "args": ["helloemoji 👍🏽 mix"], "ok": "helloemoji 👍🏽 mix"}
+{"fn": "mask_proxy", "args": ["helloline1\nline2"], "ok": "helloline1\nline2"}
+{"fn": "mask_proxy", "args": ["HELLO./x/**/*.json"], "ok": "HELLO./x/**/*.json"}
+{"fn": "mask_proxy", "args": ["  padded  abc"], "ok": "  padded  abc"}
+{"fn": "mask_proxy", "args": ["é:"], "ok": "é:"}
+{"fn": "mask_proxy", "args": ["abca.b.c"], "ok": "abca.b.c"}
+{"fn": "mask_proxy", "args": ["ünïcödé  padded  "], "ok": "ünïcödé  padded  "}
+{"fn": "mask_proxy", "args": ["İstanbul😀"], "ok": "İstanbul😀"}
+{"fn": "mask_proxy", "args": ["﻿bom.leading"], "ok": "﻿bom.leading"}
+{"fn": "mask_proxy", "args": ["Hello Worlda😀b😀c"], "ok": "Hello Worlda😀b😀c"}
+{"fn": "mask_proxy", "args": ["﻿bomHello World"], "ok": "﻿bomHello World"}
+{"fn": "mask_proxy", "args": ["ΣΊΣΥΦΟΣline1\nline2"], "ok": "ΣΊΣΥΦΟΣline1\nline2"}
+{"fn": "mask_proxy", "args": ["İstanbulhello world"], "ok": "İstanbulhello world"}
+{"fn": "mask_proxy", "args": ["a😀b😀ctab\tseparated"], "ok": "a😀b😀ctab\tseparated"}
+{"fn": "mask_proxy", "args": ["aba.b.c"], "ok": "aba.b.c"}
+{"fn": "mask_proxy", "args": ["😀{name} has {count} items"], "ok": "😀{name} has {count} items"}
+{"fn": "mask_proxy", "args": ["line1\nline2hello"], "ok": "line1\nline2hello"}
+{"fn": "mask_proxy", "args": ["a:b:ca"], "ok": "***@a:b"}
+{"fn": "mask_proxy", "args": [":hello world"], "ok": ":hello world"}
+{"fn": "mask_proxy", "args": ["a.b.ctab\tseparated"], "ok": "a.b.ctab\tseparated"}
+{"fn": "mask_proxy", "args": ["HELLOé"], "ok": "HELLOé"}
+{"fn": "mask_proxy", "args": ["./x/**/*.jsonHELLO"], "ok": "./x/**/*.jsonHELLO"}
+{"fn": "mask_proxy", "args": ["src/a/b.tsİstanbul"], "ok": "src/a/b.tsİstanbul"}
+{"fn": "mask_proxy", "args": ["aa.b.c"], "ok": "aa.b.c"}
+{"fn": "mask_proxy", "args": ["ns:key.path{name} has {count} items"], "ok": "ns:key.path{name} has {count} items"}
+{"fn": "mask_proxy", "args": ["héllo wörld"], "ok": "héllo wörld"}
+{"fn": "mask_proxy", "args": ["👍🏽 thumbs"], "ok": "👍🏽 thumbs"}
+{"fn": "mask_proxy", "args": ["日本語"], "ok": "日本語"}
+{"fn": "mask_proxy", "args": ["ılık ırmak"], "ok": "ılık ırmak"}
+{"fn": "mask_proxy", "args": ["👨‍👩‍👧 family"], "ok": "👨‍👩‍👧 family"}
+{"fn": "mask_proxy", "args": ["a b"], "ok": "a b"}
+{"fn": "mask_proxy", "args": ["a😀b"], "ok": "a😀b"}
+{"fn": "mask_proxy", "args": ["a²b x½ y①"], "ok": "a²b x½ y①"}
+{"fn": "mask_proxy", "args": ["aⅠb Ⅻ"], "ok": "aⅠb Ⅻ"}
+{"fn": "mask_proxy", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b 𝐀bc"}
+{"fn": "mask_proxy", "args": ["कि ٣٤"], "ok": "कि ٣٤"}
