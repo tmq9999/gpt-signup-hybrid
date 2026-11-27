@@ -149,3 +149,25 @@ class SessionStore:
             return True
         except (FileNotFoundError, OSError):
             return False
+# >>> rust-anything: safe-email-slug-rs is on. `rust-anything disable ./rust/safe-email-slug-rs` removes this block.
+def _rust_anything_safe_email_slug_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_SAFE_EMAIL_SLUG") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/safe-email-slug-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("safe_email_slug_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["safe_email_slug"]})
+
+
+_rust_anything_safe_email_slug_rs()
+del _rust_anything_safe_email_slug_rs
+# <<< rust-anything: safe-email-slug-rs

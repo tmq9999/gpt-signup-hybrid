@@ -1,0 +1,218 @@
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemsline1\nline2"], "ok": "_name__has__count__itemsline1_line2"}
+{"fn": "safe_email_slug", "args": ["😀"], "ok": "_"}
+{"fn": "safe_email_slug", "args": ["ab日本語のテキスト"], "ok": "ab日本語のテキスト"}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mix"], "ok": "emoji____mix"}
+{"fn": "safe_email_slug", "args": ["İstanbulé"], "ok": "İstanbule_"}
+{"fn": "safe_email_slug", "args": [":straße"], "ok": "_straße"}
+{"fn": "safe_email_slug", "args": ["é"], "ok": "e_"}
+{"fn": "safe_email_slug", "args": ["abc"], "ok": "abc"}
+{"fn": "safe_email_slug", "args": ["ab"], "ok": "ab"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.json"], "ok": "._x_____.json"}
+{"fn": "safe_email_slug", "args": [":a:b:c"], "ok": "_a_b_c"}
+{"fn": "safe_email_slug", "args": [""], "ok": "unknown"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.jsona"], "ok": "._x_____.jsona"}
+{"fn": "safe_email_slug", "args": ["tab\tseparated"], "ok": "tab_separated"}
+{"fn": "safe_email_slug", "args": ["日本語のテキスト"], "ok": "日本語のテキスト"}
+{"fn": "safe_email_slug", "args": ["😀{name} has {count} items"], "ok": "__name__has__count__items"}
+{"fn": "safe_email_slug", "args": ["a.b.c"], "ok": "a.b.c"}
+{"fn": "safe_email_slug", "args": ["a"], "ok": "a"}
+{"fn": "safe_email_slug", "args": ["é😀"], "ok": "e__"}
+{"fn": "safe_email_slug", "args": ["hello"], "ok": "hello"}
+{"fn": "safe_email_slug", "args": [".leading"], "ok": ".leading"}
+{"fn": "safe_email_slug", "args": ["a😀b😀c"], "ok": "a_b_c"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemsa:b:c"], "ok": "_name__has__count__itemsa_b_c"}
+{"fn": "safe_email_slug", "args": ["helloabc"], "ok": "helloabc"}
+{"fn": "safe_email_slug", "args": ["key_name-1"], "ok": "key_name-1"}
+{"fn": "safe_email_slug", "args": ["a..b"], "ok": "a..b"}
+{"fn": "safe_email_slug", "args": ["straße"], "ok": "straße"}
+{"fn": "safe_email_slug", "args": ["Hello World:"], "ok": "Hello_World_"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} items"], "ok": "_name__has__count__items"}
+{"fn": "safe_email_slug", "args": ["İstanbul"], "ok": "İstanbul"}
+{"fn": "safe_email_slug", "args": ["src/a/b.ts"], "ok": "src_a_b.ts"}
+{"fn": "safe_email_slug", "args": ["Hello World"], "ok": "Hello_World"}
+{"fn": "safe_email_slug", "args": ["hello world"], "ok": "hello_world"}
+{"fn": "safe_email_slug", "args": ["  padded  "], "ok": "__padded__"}
+{"fn": "safe_email_slug", "args": ["  padded  emoji 👍🏽 mix"], "ok": "__padded__emoji____mix"}
+{"fn": "safe_email_slug", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["a:b:c"], "ok": "a_b_c"}
+{"fn": "safe_email_slug", "args": ["ünïcödéhello"], "ok": "ünïcödéhello"}
+{"fn": "safe_email_slug", "args": ["trailing.😀"], "ok": "trailing._"}
+{"fn": "safe_email_slug", "args": ["HELLO"], "ok": "HELLO"}
+{"fn": "safe_email_slug", "args": ["line1\nline2"], "ok": "line1_line2"}
+{"fn": "safe_email_slug", "args": ["İstanbultrailing."], "ok": "İstanbultrailing."}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mixünïcödé"], "ok": "emoji____mixünïcödé"}
+{"fn": "safe_email_slug", "args": ["hello worldünïcödé"], "ok": "hello_worldünïcödé"}
+{"fn": "safe_email_slug", "args": ["hello﻿bom"], "ok": "hello_bom"}
+{"fn": "safe_email_slug", "args": ["ünïcödé"], "ok": "ünïcödé"}
+{"fn": "safe_email_slug", "args": ["ns:key.path﻿bom"], "ok": "ns_key.path_bom"}
+{"fn": "safe_email_slug", "args": ["ns:key.path"], "ok": "ns_key.path"}
+{"fn": "safe_email_slug", "args": ["日本語のテキストhello world"], "ok": "日本語のテキストhello_world"}
+{"fn": "safe_email_slug", "args": [":"], "ok": "_"}
+{"fn": "safe_email_slug", "args": ["a😀b😀cİstanbul"], "ok": "a_b_cİstanbul"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.json:"], "ok": "._x_____.json_"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.jsona.b.c"], "ok": "._x_____.jsona.b.c"}
+{"fn": "safe_email_slug", "args": ["  padded  a..b"], "ok": "__padded__a..b"}
+{"fn": "safe_email_slug", "args": ["日本語のテキストsrc/a/b.ts"], "ok": "日本語のテキストsrc_a_b.ts"}
+{"fn": "safe_email_slug", "args": ["HELLOhello world"], "ok": "HELLOhello_world"}
+{"fn": "safe_email_slug", "args": ["key_name-1.leading"], "ok": "key_name-1.leading"}
+{"fn": "safe_email_slug", "args": ["﻿bom"], "ok": "_bom"}
+{"fn": "safe_email_slug", "args": ["key_name-1日本語のテキスト"], "ok": "key_name-1日本語のテキスト"}
+{"fn": "safe_email_slug", "args": ["ΣΊΣΥΦΟΣa:b:c"], "ok": "ΣΊΣΥΦΟΣa_b_c"}
+{"fn": "safe_email_slug", "args": ["日本語のテキストemoji 👍🏽 mix"], "ok": "日本語のテキストemoji____mix"}
+{"fn": "safe_email_slug", "args": ["﻿bom日本語のテキスト"], "ok": "_bom日本語のテキスト"}
+{"fn": "safe_email_slug", "args": ["line1\nline2{name} has {count} items"], "ok": "line1_line2_name__has__count__items"}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mixa😀b😀c"], "ok": "emoji____mixa_b_c"}
+{"fn": "safe_email_slug", "args": [".leadingns:key.path"], "ok": ".leadingns_key.path"}
+{"fn": "safe_email_slug", "args": ["Hello Worlda"], "ok": "Hello_Worlda"}
+{"fn": "safe_email_slug", "args": ["line1\nline2a"], "ok": "line1_line2a"}
+{"fn": "safe_email_slug", "args": ["éé"], "ok": "e_e_"}
+{"fn": "safe_email_slug", "args": ["aa.b.c"], "ok": "aa.b.c"}
+{"fn": "safe_email_slug", "args": ["a:b:ca"], "ok": "a_b_ca"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.jsonabc"], "ok": "._x_____.jsonabc"}
+{"fn": "safe_email_slug", "args": ["😀日本語のテキスト"], "ok": "_日本語のテキスト"}
+{"fn": "safe_email_slug", "args": ["  padded  hello world"], "ok": "__padded__hello_world"}
+{"fn": "safe_email_slug", "args": ["ns:key.path日本語のテキスト"], "ok": "ns_key.path日本語のテキスト"}
+{"fn": "safe_email_slug", "args": ["日本語のテキストa"], "ok": "日本語のテキストa"}
+{"fn": "safe_email_slug", "args": ["trailing.HELLO"], "ok": "trailing.HELLO"}
+{"fn": "safe_email_slug", "args": [":é"], "ok": "_e_"}
+{"fn": "safe_email_slug", "args": ["a:b:csrc/a/b.ts"], "ok": "a_b_csrc_a_b.ts"}
+{"fn": "safe_email_slug", "args": ["İstanbula"], "ok": "İstanbula"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemsé"], "ok": "_name__has__count__itemse_"}
+{"fn": "safe_email_slug", "args": ["ns:key.patha..b"], "ok": "ns_key.patha..b"}
+{"fn": "safe_email_slug", "args": ["ab:"], "ok": "ab_"}
+{"fn": "safe_email_slug", "args": ["trailing.tab\tseparated"], "ok": "trailing.tab_separated"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemsΣΊΣΥΦΟΣ"], "ok": "_name__has__count__itemsΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["absrc/a/b.ts"], "ok": "absrc_a_b.ts"}
+{"fn": "safe_email_slug", "args": ["trailing."], "ok": "trailing."}
+{"fn": "safe_email_slug", "args": [":hello"], "ok": "_hello"}
+{"fn": "safe_email_slug", "args": ["abΣΊΣΥΦΟΣ"], "ok": "abΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["tab\tseparatedline1\nline2"], "ok": "tab_separatedline1_line2"}
+{"fn": "safe_email_slug", "args": ["trailing.ünïcödé"], "ok": "trailing.ünïcödé"}
+{"fn": "safe_email_slug", "args": ["key_name-1  padded  "], "ok": "key_name-1__padded__"}
+{"fn": "safe_email_slug", "args": [":line1\nline2"], "ok": "_line1_line2"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemsHello World"], "ok": "_name__has__count__itemsHello_World"}
+{"fn": "safe_email_slug", "args": ["helloa😀b😀c"], "ok": "helloa_b_c"}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mixsrc/a/b.ts"], "ok": "emoji____mixsrc_a_b.ts"}
+{"fn": "safe_email_slug", "args": [".leading./x/**/*.json"], "ok": ".leading._x_____.json"}
+{"fn": "safe_email_slug", "args": ["  padded  line1\nline2"], "ok": "__padded__line1_line2"}
+{"fn": "safe_email_slug", "args": ["  padded  a😀b😀c"], "ok": "__padded__a_b_c"}
+{"fn": "safe_email_slug", "args": ["HELLOΣΊΣΥΦΟΣ"], "ok": "HELLOΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["straßehello"], "ok": "straßehello"}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mixΣΊΣΥΦΟΣ"], "ok": "emoji____mixΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["straßeemoji 👍🏽 mix"], "ok": "straßeemoji____mix"}
+{"fn": "safe_email_slug", "args": ["😀a.b.c"], "ok": "_a.b.c"}
+{"fn": "safe_email_slug", "args": ["İstanbula😀b😀c"], "ok": "İstanbula_b_c"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.jsona😀b😀c"], "ok": "._x_____.jsona_b_c"}
+{"fn": "safe_email_slug", "args": ["日本語のテキスト😀"], "ok": "日本語のテキスト_"}
+{"fn": "safe_email_slug", "args": ["a.b.cİstanbul"], "ok": "a.b.cİstanbul"}
+{"fn": "safe_email_slug", "args": ["ékey_name-1"], "ok": "e_key_name-1"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemsns:key.path"], "ok": "_name__has__count__itemsns_key.path"}
+{"fn": "safe_email_slug", "args": ["﻿bomabc"], "ok": "_bomabc"}
+{"fn": "safe_email_slug", "args": ["line1\nline2:"], "ok": "line1_line2_"}
+{"fn": "safe_email_slug", "args": ["abHello World"], "ok": "abHello_World"}
+{"fn": "safe_email_slug", "args": ["HELLOhello"], "ok": "HELLOhello"}
+{"fn": "safe_email_slug", "args": ["ünïcödéns:key.path"], "ok": "ünïcödéns_key.path"}
+{"fn": "safe_email_slug", "args": ["Hello WorldHello World"], "ok": "Hello_WorldHello_World"}
+{"fn": "safe_email_slug", "args": ["  padded  straße"], "ok": "__padded__straße"}
+{"fn": "safe_email_slug", "args": ["helloHELLO"], "ok": "helloHELLO"}
+{"fn": "safe_email_slug", "args": ["ns:key.pathabc"], "ok": "ns_key.pathabc"}
+{"fn": "safe_email_slug", "args": ["日本語のテキストHELLO"], "ok": "日本語のテキストHELLO"}
+{"fn": "safe_email_slug", "args": ["a😀b😀cΣΊΣΥΦΟΣ"], "ok": "a_b_cΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["a.leading"], "ok": "a.leading"}
+{"fn": "safe_email_slug", "args": ["日本語のテキストline1\nline2"], "ok": "日本語のテキストline1_line2"}
+{"fn": "safe_email_slug", "args": ["abc﻿bom"], "ok": "abc_bom"}
+{"fn": "safe_email_slug", "args": ["Hello Worldemoji 👍🏽 mix"], "ok": "Hello_Worldemoji____mix"}
+{"fn": "safe_email_slug", "args": ["hello worldabc"], "ok": "hello_worldabc"}
+{"fn": "safe_email_slug", "args": ["İstanbulünïcödé"], "ok": "İstanbulünïcödé"}
+{"fn": "safe_email_slug", "args": [".leadingline1\nline2"], "ok": ".leadingline1_line2"}
+{"fn": "safe_email_slug", "args": ["ΣΊΣΥΦΟΣabc"], "ok": "ΣΊΣΥΦΟΣabc"}
+{"fn": "safe_email_slug", "args": [":src/a/b.ts"], "ok": "_src_a_b.ts"}
+{"fn": "safe_email_slug", "args": ["a:b:chello world"], "ok": "a_b_chello_world"}
+{"fn": "safe_email_slug", "args": ["a:b:cstraße"], "ok": "a_b_cstraße"}
+{"fn": "safe_email_slug", "args": ["line1\nline2ns:key.path"], "ok": "line1_line2ns_key.path"}
+{"fn": "safe_email_slug", "args": ["trailing.key_name-1"], "ok": "trailing.key_name-1"}
+{"fn": "safe_email_slug", "args": [":İstanbul"], "ok": "_İstanbul"}
+{"fn": "safe_email_slug", "args": ["İstanbulΣΊΣΥΦΟΣ"], "ok": "İstanbulΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["a..bstraße"], "ok": "a..bstraße"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.jsonHello World"], "ok": "._x_____.jsonHello_World"}
+{"fn": "safe_email_slug", "args": ["ünïcödéline1\nline2"], "ok": "ünïcödéline1_line2"}
+{"fn": "safe_email_slug", "args": ["hello worldHello World"], "ok": "hello_worldHello_World"}
+{"fn": "safe_email_slug", "args": ["﻿bom😀"], "ok": "_bom_"}
+{"fn": "safe_email_slug", "args": ["HELLOé"], "ok": "HELLOe_"}
+{"fn": "safe_email_slug", "args": ["line1\nline2./x/**/*.json"], "ok": "line1_line2._x_____.json"}
+{"fn": "safe_email_slug", "args": ["ns:key.patha:b:c"], "ok": "ns_key.patha_b_c"}
+{"fn": "safe_email_slug", "args": ["tab\tseparatedemoji 👍🏽 mix"], "ok": "tab_separatedemoji____mix"}
+{"fn": "safe_email_slug", "args": ["ns:key.path./x/**/*.json"], "ok": "ns_key.path._x_____.json"}
+{"fn": "safe_email_slug", "args": ["ünïcödé  padded  "], "ok": "ünïcödé__padded__"}
+{"fn": "safe_email_slug", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": "ΣΊΣΥΦΟΣ_bom"}
+{"fn": "safe_email_slug", "args": ["tab\tseparatedHello World"], "ok": "tab_separatedHello_World"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} items﻿bom"], "ok": "_name__has__count__items_bom"}
+{"fn": "safe_email_slug", "args": ["Hello WorldHELLO"], "ok": "Hello_WorldHELLO"}
+{"fn": "safe_email_slug", "args": ["İstanbulemoji 👍🏽 mix"], "ok": "İstanbulemoji____mix"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.jsonhello"], "ok": "._x_____.jsonhello"}
+{"fn": "safe_email_slug", "args": ["a:b:c.leading"], "ok": "a_b_c.leading"}
+{"fn": "safe_email_slug", "args": ["src/a/b.tsns:key.path"], "ok": "src_a_b.tsns_key.path"}
+{"fn": "safe_email_slug", "args": ["trailing.trailing."], "ok": "trailing.trailing."}
+{"fn": "safe_email_slug", "args": ["straßeabc"], "ok": "straßeabc"}
+{"fn": "safe_email_slug", "args": ["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["a..b  padded  "], "ok": "a..b__padded__"}
+{"fn": "safe_email_slug", "args": ["İstanbulhello"], "ok": "İstanbulhello"}
+{"fn": "safe_email_slug", "args": ["key_name-1ünïcödé"], "ok": "key_name-1ünïcödé"}
+{"fn": "safe_email_slug", "args": ["abca"], "ok": "abca"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemstrailing."], "ok": "_name__has__count__itemstrailing."}
+{"fn": "safe_email_slug", "args": ["Hello Worldé"], "ok": "Hello_Worlde_"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemskey_name-1"], "ok": "_name__has__count__itemskey_name-1"}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mixhello world"], "ok": "emoji____mixhello_world"}
+{"fn": "safe_email_slug", "args": ["HELLOtab\tseparated"], "ok": "HELLOtab_separated"}
+{"fn": "safe_email_slug", "args": ["key_name-1HELLO"], "ok": "key_name-1HELLO"}
+{"fn": "safe_email_slug", "args": ["ünïcödéa:b:c"], "ok": "ünïcödéa_b_c"}
+{"fn": "safe_email_slug", "args": ["{name} has {count} itemshello world"], "ok": "_name__has__count__itemshello_world"}
+{"fn": "safe_email_slug", "args": ["abcΣΊΣΥΦΟΣ"], "ok": "abcΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["abctrailing."], "ok": "abctrailing."}
+{"fn": "safe_email_slug", "args": ["a:b:ckey_name-1"], "ok": "a_b_ckey_name-1"}
+{"fn": "safe_email_slug", "args": ["ns:key.path  padded  "], "ok": "ns_key.path__padded__"}
+{"fn": "safe_email_slug", "args": ["  padded  ./x/**/*.json"], "ok": "__padded__._x_____.json"}
+{"fn": "safe_email_slug", "args": ["trailing.a😀b😀c"], "ok": "trailing.a_b_c"}
+{"fn": "safe_email_slug", "args": ["tab\tseparatedHELLO"], "ok": "tab_separatedHELLO"}
+{"fn": "safe_email_slug", "args": ["a{name} has {count} items"], "ok": "a_name__has__count__items"}
+{"fn": "safe_email_slug", "args": ["abca.b.c"], "ok": "abca.b.c"}
+{"fn": "safe_email_slug", "args": ["abcünïcödé"], "ok": "abcünïcödé"}
+{"fn": "safe_email_slug", "args": [".leadingΣΊΣΥΦΟΣ"], "ok": ".leadingΣΊΣΥΦΟΣ"}
+{"fn": "safe_email_slug", "args": ["a😀b😀cline1\nline2"], "ok": "a_b_cline1_line2"}
+{"fn": "safe_email_slug", "args": ["éhello"], "ok": "e_hello"}
+{"fn": "safe_email_slug", "args": ["a:b:cİstanbul"], "ok": "a_b_cİstanbul"}
+{"fn": "safe_email_slug", "args": ["line1\nline2é"], "ok": "line1_line2e_"}
+{"fn": "safe_email_slug", "args": ["akey_name-1"], "ok": "akey_name-1"}
+{"fn": "safe_email_slug", "args": ["İstanbul日本語のテキスト"], "ok": "İstanbul日本語のテキスト"}
+{"fn": "safe_email_slug", "args": ["a..ba😀b😀c"], "ok": "a..ba_b_c"}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mixkey_name-1"], "ok": "emoji____mixkey_name-1"}
+{"fn": "safe_email_slug", "args": ["HELLOline1\nline2"], "ok": "HELLOline1_line2"}
+{"fn": "safe_email_slug", "args": ["a😀b😀ctrailing."], "ok": "a_b_ctrailing."}
+{"fn": "safe_email_slug", "args": ["a😀b😀cHello World"], "ok": "a_b_cHello_World"}
+{"fn": "safe_email_slug", "args": ["abc:"], "ok": "abc_"}
+{"fn": "safe_email_slug", "args": ["emoji 👍🏽 mixns:key.path"], "ok": "emoji____mixns_key.path"}
+{"fn": "safe_email_slug", "args": ["./x/**/*.jsonab"], "ok": "._x_____.jsonab"}
+{"fn": "safe_email_slug", "args": ["tab\tseparateda..b"], "ok": "tab_separateda..b"}
+{"fn": "safe_email_slug", "args": [".leading:"], "ok": ".leading_"}
+{"fn": "safe_email_slug", "args": ["İstanbulİstanbul"], "ok": "İstanbulİstanbul"}
+{"fn": "safe_email_slug", "args": ["hellokey_name-1"], "ok": "hellokey_name-1"}
+{"fn": "safe_email_slug", "args": ["abcemoji 👍🏽 mix"], "ok": "abcemoji____mix"}
+{"fn": "safe_email_slug", "args": ["a:b:cünïcödé"], "ok": "a_b_cünïcödé"}
+{"fn": "safe_email_slug", "args": ["héllo wörld"], "ok": "héllo_wörld"}
+{"fn": "safe_email_slug", "args": ["👍🏽 thumbs"], "ok": "___thumbs"}
+{"fn": "safe_email_slug", "args": ["日本語"], "ok": "日本語"}
+{"fn": "safe_email_slug", "args": ["ılık ırmak"], "ok": "ılık_ırmak"}
+{"fn": "safe_email_slug", "args": ["👨‍👩‍👧 family"], "ok": "______family"}
+{"fn": "safe_email_slug", "args": ["a b"], "ok": "a_b"}
+{"fn": "safe_email_slug", "args": ["a😀b"], "ok": "a_b"}
+{"fn": "safe_email_slug", "args": ["a²b x½ y①"], "ok": "a²b_x½_y①"}
+{"fn": "safe_email_slug", "args": ["aⅠb Ⅻ"], "ok": "aⅠb_Ⅻ"}
+{"fn": "safe_email_slug", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b_𝐀bc"}
+{"fn": "safe_email_slug", "args": ["कि ٣٤"], "ok": "क__٣٤"}
+{"fn": "safe_email_slug", "args": ["nancy.campbell+050@gmail.com"], "ok": "nancy.campbell_050@gmail.com"}
+{"fn": "safe_email_slug", "args": ["dorothy.lewis+o288@outlook.com"], "ok": "dorothy.lewis_o288@outlook.com"}
+{"fn": "safe_email_slug", "args": ["betty-jones+f505@icloud.com"], "ok": "betty-jones_f505@icloud.com"}
+{"fn": "safe_email_slug", "args": ["helen.carter/t090@hotmail.com"], "ok": "helen.carter_t090@hotmail.com"}
+{"fn": "safe_email_slug", "args": ["user+alias.tag#2026@sub.domain.org"], "ok": "user_alias.tag_2026@sub.domain.org"}
+{"fn": "safe_email_slug", "args": ["   "], "ok": "___"}
+{"fn": "safe_email_slug", "args": [""], "ok": "unknown"}

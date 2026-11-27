@@ -1,0 +1,61 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "session_store.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "safe-email-slug-rs",
+  "exports": [
+    {
+      "name": "safe_email_slug",
+      "file": "session_store.py",
+      "line": 32,
+      "params": [
+        {
+          "name": "email",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "has_session_token",
+      "file": "session_store.py",
+      "line": 37,
+      "reason": "not hot in the profiled run; `go` ports one function"
+    },
+    {
+      "name": "session_token_from_cookies",
+      "file": "session_store.py",
+      "line": 47,
+      "reason": "not hot in the profiled run; `go` ports one function"
+    },
+    {
+      "name": "now_iso",
+      "file": "session_store.py",
+      "line": 58,
+      "reason": "not hot in the profiled run; `go` ports one function"
+    },
+    {
+      "name": "resolve_instance_id",
+      "file": "session_store.py",
+      "line": 62,
+      "reason": "not hot in the profiled run; `go` ports one function"
+    },
+    {
+      "name": "SessionStore",
+      "file": "session_store.py",
+      "line": 74,
+      "reason": "class: not hot in the profiled run; `go` ports one function"
+    }
+  ]
+}

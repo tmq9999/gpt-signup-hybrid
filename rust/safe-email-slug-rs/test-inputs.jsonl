@@ -1,0 +1,7 @@
+{"fn": "safe_email_slug", "args": ["nancy.campbell+050@gmail.com"]}
+{"fn": "safe_email_slug", "args": ["dorothy.lewis+o288@outlook.com"]}
+{"fn": "safe_email_slug", "args": ["betty-jones+f505@icloud.com"]}
+{"fn": "safe_email_slug", "args": ["helen.carter/t090@hotmail.com"]}
+{"fn": "safe_email_slug", "args": ["user+alias.tag#2026@sub.domain.org"]}
+{"fn": "safe_email_slug", "args": ["   "]}
+{"fn": "safe_email_slug", "args": [""]}
