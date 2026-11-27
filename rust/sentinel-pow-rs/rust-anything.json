@@ -1,0 +1,111 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "sentinel_pow.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "sentinel-pow-rs",
+  "exports": [
+    {
+      "name": "fnv1a_32",
+      "file": "sentinel_pow.py",
+      "line": 86,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "solve_pow",
+      "file": "sentinel_pow.py",
+      "line": 149,
+      "params": [
+        {
+          "name": "seed",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "difficulty",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "device_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_agent",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "impersonate",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "generate_requirements_token",
+      "file": "sentinel_pow.py",
+      "line": 169,
+      "params": [
+        {
+          "name": "device_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_agent",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "impersonate",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "get_sentinel_token",
+      "file": "sentinel_pow.py",
+      "line": 245,
+      "reason": "performs HTTP I/O on curl_cffi Session"
+    }
+  ]
+}

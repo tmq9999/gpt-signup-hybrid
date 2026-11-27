@@ -605,3 +605,25 @@ __all__ = [
     "build_coupon_badges",
     "check_account_coupons",
 ]
+# >>> rust-anything: coupon-check-rs is on. `rust-anything disable ./rust/coupon-check-rs` removes this block.
+def _rust_anything_coupon_check_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_COUPON_CHECK") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/coupon-check-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("coupon_check_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["build_coupon_badges"]})
+
+
+_rust_anything_coupon_check_rs()
+del _rust_anything_coupon_check_rs
+# <<< rust-anything: coupon-check-rs

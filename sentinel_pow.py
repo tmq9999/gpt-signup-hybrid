@@ -83,7 +83,7 @@ def _make_fresh_session(template_session):
     return fresh
 
 
-def _fnv1a_32(text: str) -> str:
+def fnv1a_32(text: str) -> str:
     h = 2166136261
     for ch in text:
         h ^= ord(ch)
@@ -94,6 +94,9 @@ def _fnv1a_32(text: str) -> str:
     h = (h * 3266489909) & 0xFFFFFFFF
     h ^= h >> 16
     return format(h & 0xFFFFFFFF, "08x")
+
+
+_fnv1a_32 = fnv1a_32
 
 
 def _b64_encode(data) -> str:
@@ -143,25 +146,34 @@ def _get_config(device_id: str, user_agent: str, impersonate: str | None = None)
     ]
 
 
-def _solve_pow(seed: str, difficulty: str, device_id: str, user_agent: str, impersonate: str | None = None) -> str:
+def solve_pow(seed: str, difficulty: str, device_id: str, user_agent: str, impersonate: str | None = None) -> str:
     """Run FNV-1a PoW until digest prefix <= difficulty."""
     config = _get_config(device_id, user_agent, impersonate=impersonate)
+    min_hex = "0" * min(8, len(difficulty))
+    if min_hex > difficulty:
+        return "gAAAAAB" + ERROR_PREFIX + _b64_encode(str(None))
     start_time = time.time()
     for nonce in range(MAX_ATTEMPTS):
         config[3] = nonce
         config[9] = round((time.time() - start_time) * 1000)
         encoded = _b64_encode(config)
-        digest = _fnv1a_32(seed + encoded)
+        digest = fnv1a_32(seed + encoded)
         if digest[: len(difficulty)] <= difficulty:
             return "gAAAAAB" + encoded + "~S"
     return "gAAAAAB" + ERROR_PREFIX + _b64_encode(str(None))
 
 
-def _generate_requirements_token(device_id: str, user_agent: str, impersonate: str | None = None) -> str:
+_solve_pow = solve_pow
+
+
+def generate_requirements_token(device_id: str, user_agent: str, impersonate: str | None = None) -> str:
     config = _get_config(device_id, user_agent, impersonate=impersonate)
     config[3] = 1
     config[9] = round(random.uniform(5, 50))
     return "gAAAAAC" + _b64_encode(config) + "~S"
+
+
+_generate_requirements_token = generate_requirements_token
 
 
 def _fetch_challenge(session, device_id: str, flow: str, request_p: str) -> dict | None:
@@ -240,7 +252,7 @@ def get_sentinel_token(
     did = device_id or str(uuid.uuid4())
     imp = getattr(session, "_impersonate_token", None)
     ua = user_agent_for_impersonate(imp) if imp else user_agent
-    req_p = _generate_requirements_token(did, ua, impersonate=imp)
+    req_p = generate_requirements_token(did, ua, impersonate=imp)
 
     challenge = _fetch_challenge(session, did, flow, req_p)
     if not challenge:
@@ -254,7 +266,7 @@ def get_sentinel_token(
     pow_data = challenge.get("proofofwork") or {}
 
     if pow_data.get("required") and pow_data.get("seed"):
-        p_value = _solve_pow(
+        p_value = solve_pow(
             seed=pow_data["seed"],
             difficulty=pow_data.get("difficulty", "0"),
             device_id=did,
@@ -270,3 +282,25 @@ def get_sentinel_token(
     )
     logger.info("Sentinel token built (Python PoW 25-tuple, len=%d)", len(token))
     return token
+# >>> rust-anything: sentinel-pow-rs is on. `rust-anything disable ./rust/sentinel-pow-rs` removes this block.
+def _rust_anything_sentinel_pow_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_SENTINEL_POW") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/sentinel-pow-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("sentinel_pow_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["fnv1a_32", "solve_pow", "generate_requirements_token"]})
+
+
+_rust_anything_sentinel_pow_rs()
+del _rust_anything_sentinel_pow_rs
+# <<< rust-anything: sentinel-pow-rs

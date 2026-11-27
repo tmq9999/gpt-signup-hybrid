@@ -1,0 +1,690 @@
+{"fn": "caesar_shift", "args": ["src/a/b.ts", -1], "ok": "rqb.`.a-sr"}
+{"fn": "caesar_shift", "args": ["abc", 2147483647], "ok": "cde"}
+{"fn": "caesar_shift", "args": ["key_name-1ΣΊΣΥΦΟΣ", 9223372036854775807], "ok": "|v+p r~v>B]D]_`Y]"}
+{"fn": "caesar_shift", "args": ["﻿bom", 255], "ok": "ODQO"}
+{"fn": "caesar_shift", "args": ["日本語のテキスト", 9223372036854775807], "ok": "HrDA:!-<"}
+{"fn": "caesar_shift", "args": ["日本語のテキスト", 2], "ok": "9c52+q}-"}
+{"fn": "caesar_shift", "args": ["😀", 255], "ok": "*"}
+{"fn": "caesar_shift", "args": ["hello", 100], "ok": "mjqqt"}
+{"fn": "caesar_shift", "args": ["ünïcödésrc/a/b.ts", 255], "ok": " PrEyFlUTEpCpDoVU"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", -2147483648], "ok": "I0IKLEI"}
+{"fn": "caesar_shift", "args": ["hello world", 9223372036854775807], "ok": "yv}}!1)!$}u"}
+{"fn": "caesar_shift", "args": ["a", 0], "ok": "a"}
+{"fn": "caesar_shift", "args": ["İstanbul", 7], "ok": "yz{hui|s"}
+{"fn": "caesar_shift", "args": ["", 255], "ok": ""}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", 255], "ok": ".t.01*."}
+{"fn": "caesar_shift", "args": ["﻿bom", -100], "ok": "h]jh"}
+{"fn": "caesar_shift", "args": ["  padded  ", 2], "ok": "\"\"rcffgf\"\""}
+{"fn": "caesar_shift", "args": ["İstanbul", -2147483648], "ok": "opq^k_ri"}
+{"fn": "caesar_shift", "args": ["a.b.c", 7], "ok": "h5i5j"}
+{"fn": "caesar_shift", "args": ["﻿bom", 1], "ok": "ncpn"}
+{"fn": "caesar_shift", "args": ["line1\nline2{name} has {count} items", 100], "ok": "qnsj6nqnsj7!sfrj#%mfx%!htzsy#%nyjrx"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mix", 42], "ok": "08:54J;JJ84C"}
+{"fn": "caesar_shift", "args": ["😀", -2147483648], "ok": "E"}
+{"fn": "caesar_shift", "args": ["line1\nline2", 7], "ok": "spul8pspul9"}
+{"fn": "caesar_shift", "args": ["straße", -1], "ok": "rsq` d"}
+{"fn": "caesar_shift", "args": ["hello worldhello world", 1], "ok": "ifmmp!xpsmeifmmp!xpsme"}
+{"fn": "caesar_shift", "args": [":emoji 👍🏽 mix", 2147483647], "ok": "<goqlk\"r\"\"okz"}
+{"fn": "caesar_shift", "args": ["a..bİstanbul", 2147483647], "ok": "c00dtuvcpdwn"}
+{"fn": "caesar_shift", "args": ["HELLO", -2147483648], "ok": "EBIIL"}
+{"fn": "caesar_shift", "args": ["HELLO", 7], "ok": "OLSSV"}
+{"fn": "caesar_shift", "args": ["", -2147483648], "ok": ""}
+{"fn": "caesar_shift", "args": [".leadingé", 0], "ok": ".leadingeh"}
+{"fn": "caesar_shift", "args": ["a:b:c", 1], "ok": "b;c;d"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mixHELLO", 1], "ok": "fnpkj!q!!njyIFMMP"}
+{"fn": "caesar_shift", "args": ["é", 7], "ok": "lo"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", 100], "ok": "!sfrj#%mfx%!htzsy#%nyjrx"}
+{"fn": "caesar_shift", "args": ["HELLO", -100], "ok": "C@GGJ"}
+{"fn": "caesar_shift", "args": ["a:b:c", -100], "ok": "\\5]5^"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", 2], "ok": "}pcog \"jcu\"}eqwpv \"kvgou"}
+{"fn": "caesar_shift", "args": ["", -1], "ok": ""}
+{"fn": "caesar_shift", "args": ["key_name-1", 255], "ok": "MG[APCOGnr"}
+{"fn": "caesar_shift", "args": ["a", 100], "ok": "f"}
+{"fn": "caesar_shift", "args": ["İstanbul", 0], "ok": "rstanbul"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", 2147483647], "ok": "N5NPQJN"}
+{"fn": "caesar_shift", "args": ["./x/**/*.json", 1], "ok": "/0y0++0+/ktpo"}
+{"fn": "caesar_shift", "args": ["abc", 255], "ok": "CDE"}
+{"fn": "caesar_shift", "args": ["HELLO", 1], "ok": "IFMMP"}
+{"fn": "caesar_shift", "args": [".leading", -1], "ok": "-kd`chmf"}
+{"fn": "caesar_shift", "args": ["trailing.", 9223372036854775807], "ok": "&$rz}z x?"}
+{"fn": "caesar_shift", "args": ["😀😀", 7], "ok": "OO"}
+{"fn": "caesar_shift", "args": [":", 0], "ok": ":"}
+{"fn": "caesar_shift", "args": ["", 2], "ok": ""}
+{"fn": "caesar_shift", "args": ["a.b.c", 0], "ok": "a.b.c"}
+{"fn": "caesar_shift", "args": ["trailing.", -2147483648], "ok": "qo^fifkd+"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", 100], "ok": "Q8QSTMQ"}
+{"fn": "caesar_shift", "args": ["a😀b😀c", -1], "ok": "`GaGb"}
+{"fn": "caesar_shift", "args": ["😀", -100], "ok": "C"}
+{"fn": "caesar_shift", "args": ["key_name-1", -2147483648], "ok": "hbv\\k^jb*."}
+{"fn": "caesar_shift", "args": ["  padded  ", 1], "ok": "!!qbeefe!!"}
+{"fn": "caesar_shift", "args": ["straße", 42], "ok": ">?=,K0"}
+{"fn": "caesar_shift", "args": ["a😀b😀c", 9223372036854775807], "ok": "rYsYt"}
+{"fn": "caesar_shift", "args": ["abc", 0], "ok": "abc"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", -100], "ok": "G.GIJCG"}
+{"fn": "caesar_shift", "args": ["tab\tseparated", 9223372036854775807], "ok": "&rsy%v\"r$r&vu"}
+{"fn": "caesar_shift", "args": ["HELLO", 9223372036854775807], "ok": "YV]]`"}
+{"fn": "caesar_shift", "args": ["é", 255], "ok": "GJ"}
+{"fn": "caesar_shift", "args": ["é", 9223372036854775807], "ok": "vy"}
+{"fn": "caesar_shift", "args": ["tab\tseparated", 0], "ok": "tabhseparated"}
+{"fn": "caesar_shift", "args": ["ab", 255], "ok": "CD"}
+{"fn": "caesar_shift", "args": ["hello world", -1], "ok": "gdkkn~vnqkc"}
+{"fn": "caesar_shift", "args": ["  padded  ", 100], "ok": "%%ufiiji%%"}
+{"fn": "caesar_shift", "args": ["abc", -2147483648], "ok": "^_`"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", -100], "ok": "vi\\h`xzc\\nzv^jpioxzdo`hn"}
+{"fn": "caesar_shift", "args": ["﻿bom", 100], "ok": "rgtr"}
+{"fn": "caesar_shift", "args": ["Hello World", 2], "ok": "Jgnnq\"Yqtnf"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix", 42], "ok": "08:54J;JJ84C08:54J;JJ84C"}
+{"fn": "caesar_shift", "args": ["abc", 1], "ok": "bcd"}
+{"fn": "caesar_shift", "args": ["ünïcödé", 42], "ok": "h9[.b/U"}
+{"fn": "caesar_shift", "args": ["key_name-1", 2147483647], "ok": "mg{apcog/3"}
+{"fn": "caesar_shift", "args": ["hello", 1], "ok": "ifmmp"}
+{"fn": "caesar_shift", "args": ["a.b.ca😀b😀c", -100], "ok": "\\)])^\\C]C^"}
+{"fn": "caesar_shift", "args": ["﻿bom", 2], "ok": "odqo"}
+{"fn": "caesar_shift", "args": ["日本語のテキストtrailing.", -100], "ok": "2\\.+$jv&om\\dgdib)"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", 7], "ok": "zyj6h6i5{z"}
+{"fn": "caesar_shift", "args": ["ns:key.path", 2147483647], "ok": "pu<mg{0rcvj"}
+{"fn": "caesar_shift", "args": ["ab", 2], "ok": "cd"}
+{"fn": "caesar_shift", "args": [":", -100], "ok": "5"}
+{"fn": "caesar_shift", "args": ["ünïcödé", 2], "ok": "@p3e:f-"}
+{"fn": "caesar_shift", "args": ["trailing.", 255], "ok": "VTCKNKPIo"}
+{"fn": "caesar_shift", "args": ["a.b.c", -100], "ok": "\\)])^"}
+{"fn": "caesar_shift", "args": ["hello world", -100], "ok": "c`ggjzrjmg_"}
+{"fn": "caesar_shift", "args": ["  padded  src/a/b.ts", 2147483647], "ok": "\"\"rcffgf\"\"ute1c1d0vu"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mix", -100], "ok": "`hjedzkzzhds"}
+{"fn": "caesar_shift", "args": ["a", 255], "ok": "C"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mix", 100], "ok": "jrton%u%%rn}"}
+{"fn": "caesar_shift", "args": ["a😀b😀c", 7], "ok": "hOiOj"}
+{"fn": "caesar_shift", "args": ["tab\tseparated.leading", 0], "ok": "tabhseparated.leading"}
+{"fn": "caesar_shift", "args": ["straße", 7], "ok": "z{yh(l"}
+{"fn": "caesar_shift", "args": [":", 255], "ok": "{"}
+{"fn": "caesar_shift", "args": ["a😀b😀c", 100], "ok": "fMgMh"}
+{"fn": "caesar_shift", "args": ["a", 1], "ok": "b"}
+{"fn": "caesar_shift", "args": ["😀", 42], "ok": "r"}
+{"fn": "caesar_shift", "args": ["a:b:c", -2147483648], "ok": "^7_7`"}
+{"fn": "caesar_shift", "args": ["日本語のテキストa", 255], "ok": "xCtqjQ]lC"}
+{"fn": "caesar_shift", "args": [".leading", 0], "ok": ".leading"}
+{"fn": "caesar_shift", "args": ["straße", 100], "ok": "xywf&j"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", 1], "ok": "|obnf~!ibt!|dpvou~!jufnt"}
+{"fn": "caesar_shift", "args": ["ns:key.path", 255], "ok": "PU{MG[oRCVJ"}
+{"fn": "caesar_shift", "args": ["abc", 42], "ok": ",-."}
+{"fn": "caesar_shift", "args": ["a.b.c", 100], "ok": "f3g3h"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", 0], "ok": "{name} has {count} items"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", 42], "ok": ">=.Y,Y-X?>"}
+{"fn": "caesar_shift", "args": ["./x/**/*.json", -2147483648], "ok": "+,u,'','+gplk"}
+{"fn": "caesar_shift", "args": ["abc", 100], "ok": "fgh"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mixé", 7], "ok": "ltvqp'w''tp lo"}
+{"fn": "caesar_shift", "args": ["a", 42], "ok": ","}
+{"fn": "caesar_shift", "args": ["HELLO", 255], "ok": "*'..1"}
+{"fn": "caesar_shift", "args": ["a", 2147483647], "ok": "c"}
+{"fn": "caesar_shift", "args": ["", 42], "ok": ""}
+{"fn": "caesar_shift", "args": ["a", 9223372036854775807], "ok": "r"}
+{"fn": "caesar_shift", "args": ["line1\nline2", 2], "ok": "nkpg3knkpg4"}
+{"fn": "caesar_shift", "args": ["straße", 2], "ok": "uvtc#g"}
+{"fn": "caesar_shift", "args": ["é", 100], "ok": "jm"}
+{"fn": "caesar_shift", "args": ["trailing.ab", 2147483647], "ok": "vtcknkpi0cd"}
+{"fn": "caesar_shift", "args": [".leadingΣΊΣΥΦΟΣ", 1], "ok": "/mfbejohM4MOPIM"}
+{"fn": "caesar_shift", "args": ["﻿bom./x/**/*.json", 2147483647], "ok": "odqo01z1,,1,0luqp"}
+{"fn": "caesar_shift", "args": ["tab\tseparated", 100], "ok": "yfgmxjufwfyji"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mixns:key.path", 7], "ok": "ltvqp'w''tp uzArl!5wh{o"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", 42], "ok": "F9,80HJ3,>JF.:@9?HJ4?08>"}
+{"fn": "caesar_shift", "args": ["ünïcödé:", 100], "ok": "Cs6h=i0?"}
+{"fn": "caesar_shift", "args": [".leadinga.b.c", -100], "ok": ")g`\\_dib\\)])^"}
+{"fn": "caesar_shift", "args": ["key_name-1", 100], "ok": "pj~dsfrj26"}
+{"fn": "caesar_shift", "args": ["a..bab", 9223372036854775807], "ok": "r??srs"}
+{"fn": "caesar_shift", "args": ["a.b.c", 2], "ok": "c0d0e"}
+{"fn": "caesar_shift", "args": ["é", 0], "ok": "eh"}
+{"fn": "caesar_shift", "args": ["a:b:c{name} has {count} items", -1], "ok": "`9a9bzm`ld|~g`r~zbntms|~hsdlr"}
+{"fn": "caesar_shift", "args": ["src/a/b.tsİstanbul", -2147483648], "ok": "po`,^,_+qpopq^k_ri"}
+{"fn": "caesar_shift", "args": [".leading", 9223372036854775807], "ok": "?}vruz x"}
+{"fn": "caesar_shift", "args": [":", 42], "ok": "d"}
+{"fn": "caesar_shift", "args": ["tab\tseparated", 2147483647], "ok": "vcdjugrctcvgf"}
+{"fn": "caesar_shift", "args": ["key_name-1ns:key.path", 100], "ok": "pj~dsfrj26sx?pj~3ufym"}
+{"fn": "caesar_shift", "args": ["hello world", 255], "ok": "JGNNQaYQTNF"}
+{"fn": "caesar_shift", "args": ["hello worldline1\nline2", 100], "ok": "mjqqt%|twqiqnsj6nqnsj7"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", 0], "ok": "L3LNOHL"}
+{"fn": "caesar_shift", "args": ["a:b:c", 9223372036854775807], "ok": "rKsKt"}
+{"fn": "caesar_shift", "args": ["hello", 7], "ok": "olssv"}
+{"fn": "caesar_shift", "args": ["a.b.c", -1], "ok": "`-a-b"}
+{"fn": "caesar_shift", "args": ["ünïcödé", 1], "ok": "?o2d9e,"}
+{"fn": "caesar_shift", "args": ["a.b.c", 255], "ok": "CoDoE"}
+{"fn": "caesar_shift", "args": ["  padded  hello", 255], "ok": "aaRCFFGFaaJGNNQ"}
+{"fn": "caesar_shift", "args": ["日本語のテキスト", 0], "ok": "7a30)o{+"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", 9223372036854775807], "ok": "%$t@r@s?&%"}
+{"fn": "caesar_shift", "args": ["a😀b😀c", 255], "ok": "C*D*E"}
+{"fn": "caesar_shift", "args": ["straße", 0], "ok": "stra!e"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", -2147483648], "ok": "xk^jbz|e^p|x`lrkqz|fqbjp"}
+{"fn": "caesar_shift", "args": [":", -2147483648], "ok": "7"}
+{"fn": "caesar_shift", "args": ["ns:key.path", 1], "ok": "ot;lfz/qbui"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", -100], "ok": "nm^*\\*])on"}
+{"fn": "caesar_shift", "args": [".leading", 42], "ok": "X70,/492"}
+{"fn": "caesar_shift", "args": ["😀", 9223372036854775807], "ok": "Y"}
+{"fn": "caesar_shift", "args": ["HELLOHELLO", 1], "ok": "IFMMPIFMMP"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣHELLO", -100], "ok": "G.GIJCGC@GGJ"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", 9223372036854775807], "ok": "- r~v/1yr%1-t!' &/1z&v~%"}
+{"fn": "caesar_shift", "args": ["a😀b😀c", 0], "ok": "aHbHc"}
+{"fn": "caesar_shift", "args": ["hello worldstraße", -1], "ok": "gdkkn~vnqkcrsq` d"}
+{"fn": "caesar_shift", "args": ["İstanbul", 255], "ok": "TUVCPDWN"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", 42], "ok": "v]vxyrv"}
+{"fn": "caesar_shift", "args": ["é", 2], "ok": "gj"}
+{"fn": "caesar_shift", "args": ["a😀b😀c  padded  ", -2147483648], "ok": "^E_E`||m^aaba||"}
+{"fn": "caesar_shift", "args": ["a", 7], "ok": "h"}
+{"fn": "caesar_shift", "args": ["Hello World", 255], "ok": "*GNNQa9QTNF"}
+{"fn": "caesar_shift", "args": ["{name} has {count} items", 7], "ok": "#uhtl%'ohz'#jv|u{%'p{ltz"}
+{"fn": "caesar_shift", "args": ["", -100], "ok": ""}
+{"fn": "caesar_shift", "args": ["Hello World", -2147483648], "ok": "Ebiil|Tloia"}
+{"fn": "caesar_shift", "args": ["emoji 👍🏽 mix", 7], "ok": "ltvqp'w''tp "}
+{"fn": "caesar_shift", "args": ["abc", 7], "ok": "hij"}
+{"fn": "caesar_shift", "args": ["hello world", -2147483648], "ok": "ebiil|tloia"}
+{"fn": "caesar_shift", "args": ["abc", -100], "ok": "\\]^"}
+{"fn": "caesar_shift", "args": ["a.b.c", -2147483648], "ok": "^+_+`"}
+{"fn": "caesar_shift", "args": [":./x/**/*.json", 7], "ok": "A56 611615qzvu"}
+{"fn": "caesar_shift", "args": ["﻿bomé", -1], "ok": "lanldg"}
+{"fn": "caesar_shift", "args": ["src/a/b.tskey_name-1", 100], "ok": "xwh4f4g3yxpj~dsfrj26"}
+{"fn": "caesar_shift", "args": ["日本語のテキスト", 2147483647], "ok": "9c52+q}-"}
+{"fn": "caesar_shift", "args": ["日本語のテキスト", 42], "ok": "a,]ZS:FU"}
+{"fn": "caesar_shift", "args": ["İstanbulİstanbul", 2147483647], "ok": "tuvcpdwntuvcpdwn"}
+{"fn": "caesar_shift", "args": ["hello worldab", 2], "ok": "jgnnq\"yqtnfcd"}
+{"fn": "caesar_shift", "args": ["straße", 2147483647], "ok": "uvtc#g"}
+{"fn": "caesar_shift", "args": ["éΣΊΣΥΦΟΣ", 9223372036854775807], "ok": "vy]D]_`Y]"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣ", -1], "ok": "K2KMNGK"}
+{"fn": "caesar_shift", "args": ["./x/**/*.json", 100], "ok": "34}4//4/3oxts"}
+{"fn": "caesar_shift", "args": ["a", -100], "ok": "\\"}
+{"fn": "caesar_shift", "args": ["﻿bom﻿bom", 2147483647], "ok": "odqoodqo"}
+{"fn": "caesar_shift", "args": ["  padded  ", -1], "ok": "~~o`ccdc~~"}
+{"fn": "caesar_shift", "args": [".leading", 7], "ok": "5slhkpun"}
+{"fn": "caesar_shift", "args": ["İstanbul", 9223372036854775807], "ok": "$%&r s'}"}
+{"fn": "caesar_shift", "args": ["  padded  ", 9223372036854775807], "ok": "11\"ruuvu11"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", 1], "ok": "tsd0b0c/ut"}
+{"fn": "caesar_shift", "args": ["a😀b😀ckey_name-1", 255], "ok": "C*D*EMG[APCOGnr"}
+{"fn": "caesar_shift", "args": ["tab\tseparateda😀b😀c", 2147483647], "ok": "vcdjugrctcvgfcJdJe"}
+{"fn": "caesar_shift", "args": ["ΣΊΣΥΦΟΣHELLO", 1], "ok": "M4MOPIMIFMMP"}
+{"fn": "caesar_shift", "args": ["héllo wörld", -1], "ok": "g*kkn~v7qkc"}
+{"fn": "caesar_shift", "args": ["👍🏽 thumbs", -1], "ok": "o~~sgtlar"}
+{"fn": "caesar_shift", "args": ["日本語", -1], "ok": "6`2"}
+{"fn": "caesar_shift", "args": ["é", -1], "ok": "dg"}
+{"fn": "caesar_shift", "args": ["İstanbul", -1], "ok": "qrs`matk"}
+{"fn": "caesar_shift", "args": ["ılık ırmak", -1], "ok": "rkrj~rql`j"}
+{"fn": "caesar_shift", "args": ["👨‍👩‍👧 family", -1], "ok": "+\",\"*~e`lhkx"}
+{"fn": "caesar_shift", "args": ["a b", -1], "ok": "`@a"}
+{"fn": "caesar_shift", "args": ["a😀b", -1], "ok": "`Ga"}
+{"fn": "caesar_shift", "args": ["﻿bom", -1], "ok": "lanl"}
+{"fn": "caesar_shift", "args": ["a²b x½ y①", -1], "ok": "`Ra~w]~x`"}
+{"fn": "caesar_shift", "args": ["aⅠb Ⅻ", -1], "ok": "`Xa~c"}
+{"fn": "caesar_shift", "args": ["a𐐀b 𝐀bc", -1], "ok": "`;a~kab"}
+{"fn": "caesar_shift", "args": ["कि ٣٤", -1], "ok": ",V~rs"}
+{"fn": "caesar_shift", "args": ["Iı İi", -1], "ok": "Hr~qh"}
+{"fn": "caesar_shift", "args": ["K K k", -1], "ok": "J~\"~j"}
+{"fn": "caesar_shift", "args": ["ſ s S", -1], "ok": "a~r~R"}
+{"fn": "caesar_shift", "args": ["x‍y 👨‍👩‍👧", -1], "ok": "w\"x~+\",\"*"}
+{"fn": "caesar_shift", "args": ["a b c　d", -1], "ok": "`@a}b c"}
+{"fn": "caesar_shift", "args": ["١٢٣ ٤٥", -1], "ok": "pqr~st"}
+{"fn": "caesar_shift", "args": ["𝟘𝟙 ²³", -1], "ok": "./~RS"}
+{"fn": "caesar_shift", "args": ["snake_case foo-bar o'neil", -1], "ok": "rm`jd^b`rd~enn,a`q~n&mdhk"}
+{"fn": "caesar_shift", "args": ["ǅungla Ǆ", -1], "ok": "Htmfk`~G"}
+{"fn": "caesar_shift", "args": ["one\r\ntwo threefour", -1], "ok": "nmdkhsvn=sgqdd%entq"}
+{"fn": "caesar_shift", "args": ["café café", -1], "ok": "b`edg~b`e*"}
+{"fn": "caesar_shift", "args": ["ΣΑΣ σας ς", -1], "ok": "K9K~kYj~j"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", -7], "ok": "lk\\(Z(['ml"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", 0], "ok": "src/a/b.ts"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", 2147483648], "ok": "vuf2d2e1wv"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", -2147483649], "ok": "on_+]+^*po"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", 9007199254740993], "ok": "XWHsFsGrYX"}
+{"fn": "caesar_shift", "args": ["src/a/b.ts", -9223372036854775808], "ok": "a`Q|O|P{ba"}
+{"fn": "stripe_encode", "args": ["line1\nline2./x/**/*.json"], "ok": "aWxrYDQPaWxrYDcrKn0qLy8qLytvdmprJSUl"}
+{"fn": "stripe_encode", "args": ["😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a😀b😀cstraße"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a.b.c"], "ok": "ZCtnK2Yl"}
+{"fn": "stripe_encode", "args": ["ab"], "ok": "ZGcl"}
+{"fn": "stripe_encode", "args": ["HELLO"], "ok": "TUBJSUol"}
+{"fn": "stripe_encode", "args": ["hello world"], "ok": "bWBpaWolcmp3aWEl"}
+{"fn": "stripe_encode", "args": ["./x/**/*.json"], "ok": "Kyp9Ki8vKi8rb3ZqayUl"}
+{"fn": "stripe_encode", "args": ["ns:key.path"], "ok": "a3Y%2FbmB8K3VkcW0l"}
+{"fn": "stripe_encode", "args": ["ΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": [""], "ok": "JSUl"}
+{"fn": "stripe_encode", "args": ["日本語のテキスト"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["line1\nline2"], "ok": "aWxrYDQPaWxrYDcl"}
+{"fn": "stripe_encode", "args": ["emoji 👍🏽 mix"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ünïcödé"], "ok": "%2BWvqZvNh7CUl"}
+{"fn": "stripe_encode", "args": ["tab\tseparated"], "ok": "cWRnDHZgdWR3ZHFgYSUl"}
+{"fn": "stripe_encode", "args": ["a"], "ok": "ZCUl"}
+{"fn": "stripe_encode", "args": ["hello"], "ok": "bWBpaWol"}
+{"fn": "stripe_encode", "args": [":"], "ok": "PyUl"}
+{"fn": "stripe_encode", "args": ["straße"], "ok": "dnF3ZNpgJSUl"}
+{"fn": "stripe_encode", "args": ["  padded  "], "ok": "JSV1ZGFhYGElJSUl"}
+{"fn": "stripe_encode", "args": ["a😀b😀c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["src/a/b.ts"], "ok": "dndmKmQqZytxdiUl"}
+{"fn": "stripe_encode", "args": ["HELLOab"], "ok": "TUBJSUpkZyUl"}
+{"fn": "stripe_encode", "args": ["Hello World"], "ok": "TWBpaWolUmp3aWEl"}
+{"fn": "stripe_encode", "args": ["{name} has {count} items"], "ok": "fmtkaGB4JW1kdiV%2BZmpwa3F4JWxxYGh2JSUl"}
+{"fn": "stripe_encode", "args": ["straßea:b:c"], "ok": "dnF3ZNpgZD9nP2Yl"}
+{"fn": "stripe_encode", "args": ["a..b"], "ok": "ZCsrZyUl"}
+{"fn": "stripe_encode", "args": ["  padded  a"], "ok": "JSV1ZGFhYGElJWQl"}
+{"fn": "stripe_encode", "args": ["éns:key.path"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abchello world"], "ok": "ZGdmbWBpaWolcmp3aWEl"}
+{"fn": "stripe_encode", "args": ["a..bkey_name-1"], "ok": "ZCsrZ25gfFprZGhgKDQl"}
+{"fn": "stripe_encode", "args": ["ünïcödé日本語のテキスト"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a..bHello World"], "ok": "ZCsrZ01gaWlqJVJqd2lhJSUl"}
+{"fn": "stripe_encode", "args": ["abc"], "ok": "ZGdmJSUl"}
+{"fn": "stripe_encode", "args": [".leading"], "ok": "K2lgZGFsa2Il"}
+{"fn": "stripe_encode", "args": ["ünïcödéünïcödé"], "ok": "%2BWvqZvNh7Plr6mbzYewl"}
+{"fn": "stripe_encode", "args": ["日本語のテキスト😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["é"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["İstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["trailing."], "ok": "cXdkbGlsa2IrJSUl"}
+{"fn": "stripe_encode", "args": ["﻿bom"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a.b.c./x/**/*.json"], "ok": "ZCtnK2YrKn0qLy8qLytvdmprJSUl"}
+{"fn": "stripe_encode", "args": ["ΣΊΣΥΦΟΣé"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["key_name-1"], "ok": "bmB8WmtkaGAoNCUl"}
+{"fn": "stripe_encode", "args": ["a:b:c"], "ok": "ZD9nP2Yl"}
+{"fn": "stripe_encode", "args": ["line1\nline2hello world"], "ok": "aWxrYDQPaWxrYDdtYGlpaiVyandpYSUl"}
+{"fn": "stripe_encode", "args": ["src/a/b.tsa😀b😀c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["日本語のテキストstraße"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["  padded  a:b:c"], "ok": "JSV1ZGFhYGElJWQ%2FZz9mJSUl"}
+{"fn": "stripe_encode", "args": ["trailing.line1\nline2"], "ok": "cXdkbGlsa2IraWxrYDQPaWxrYDcl"}
+{"fn": "stripe_encode", "args": ["éHELLO"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a.b.cé"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["{name} has {count} itemsa:b:c"], "ok": "fmtkaGB4JW1kdiV%2BZmpwa3F4JWxxYGh2ZD9nP2Yl"}
+{"fn": "stripe_encode", "args": ["İstanbula..b"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a:b:cΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["  padded  ab"], "ok": "JSV1ZGFhYGElJWRnJSUl"}
+{"fn": "stripe_encode", "args": ["HELLO.leading"], "ok": "TUBJSUoraWBkYWxrYiUl"}
+{"fn": "stripe_encode", "args": ["hellons:key.path"], "ok": "bWBpaWprdj9uYHwrdWRxbSUl"}
+{"fn": "stripe_encode", "args": ["Hello Worldstraße"], "ok": "TWBpaWolUmp3aWF2cXdk2mAl"}
+{"fn": "stripe_encode", "args": ["line1\nline2{name} has {count} items"], "ok": "aWxrYDQPaWxrYDd%2Ba2RoYHglbWR2JX5manBrcXglbHFgaHYl"}
+{"fn": "stripe_encode", "args": ["ünïcödé.leading"], "ok": "%2BWvqZvNh7CtpYGRhbGtiJSUl"}
+{"fn": "stripe_encode", "args": ["hellotrailing."], "ok": "bWBpaWpxd2RsaWxrYisl"}
+{"fn": "stripe_encode", "args": ["a:b:c{name} has {count} items"], "ok": "ZD9nP2Z%2Ba2RoYHglbWR2JX5manBrcXglbHFgaHYl"}
+{"fn": "stripe_encode", "args": ["  padded    padded  "], "ok": "JSV1ZGFhYGElJSUldWRhYWBhJSUl"}
+{"fn": "stripe_encode", "args": ["./x/**/*.jsona😀b😀c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a:b:c  padded  "], "ok": "ZD9nP2YlJXVkYWFgYSUlJSUl"}
+{"fn": "stripe_encode", "args": ["{name} has {count} items.leading"], "ok": "fmtkaGB4JW1kdiV%2BZmpwa3F4JWxxYGh2K2lgZGFsa2Il"}
+{"fn": "stripe_encode", "args": [".leadingHELLO"], "ok": "K2lgZGFsa2JNQElJSiUl"}
+{"fn": "stripe_encode", "args": ["😀.leading"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["{name} has {count} itemskey_name-1"], "ok": "fmtkaGB4JW1kdiV%2BZmpwa3F4JWxxYGh2bmB8WmtkaGAoNCUl"}
+{"fn": "stripe_encode", "args": ["straße.leading"], "ok": "dnF3ZNpgK2lgZGFsa2Il"}
+{"fn": "stripe_encode", "args": [".leadingİstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a😀b😀cΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a..btrailing."], "ok": "ZCsrZ3F3ZGxpbGtiKyUl"}
+{"fn": "stripe_encode", "args": ["HELLOa:b:c"], "ok": "TUBJSUpkP2c%2FZiUl"}
+{"fn": "stripe_encode", "args": ["straßens:key.path"], "ok": "dnF3ZNpga3Y%2FbmB8K3VkcW0l"}
+{"fn": "stripe_encode", "args": ["trailing.HELLO"], "ok": "cXdkbGlsa2IrTUBJSUol"}
+{"fn": "stripe_encode", "args": ["emoji 👍🏽 mix😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a:b:c﻿bom"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ünïcödéab"], "ok": "%2BWvqZvNh7GRnJSUl"}
+{"fn": "stripe_encode", "args": ["﻿bomkey_name-1"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abctab\tseparated"], "ok": "ZGdmcWRnDHZgdWR3ZHFgYSUl"}
+{"fn": "stripe_encode", "args": ["key_name-1tab\tseparated"], "ok": "bmB8WmtkaGAoNHFkZwx2YHVkd2RxYGEl"}
+{"fn": "stripe_encode", "args": ["﻿bomns:key.path"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["helloa.b.c"], "ok": "bWBpaWpkK2crZiUl"}
+{"fn": "stripe_encode", "args": ["abcab"], "ok": "ZGdmZGcl"}
+{"fn": "stripe_encode", "args": ["ns:key.pathemoji 👍🏽 mix"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["😀ünïcödé"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["HELLOns:key.path"], "ok": "TUBJSUprdj9uYHwrdWRxbSUl"}
+{"fn": "stripe_encode", "args": ["日本語のテキスト.leading"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a..bab"], "ok": "ZCsrZ2RnJSUl"}
+{"fn": "stripe_encode", "args": ["./x/**/*.jsonns:key.path"], "ok": "Kyp9Ki8vKi8rb3Zqa2t2P25gfCt1ZHFtJSUl"}
+{"fn": "stripe_encode", "args": ["straßeİstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["  padded  😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["::"], "ok": "Pz8l"}
+{"fn": "stripe_encode", "args": ["astraße"], "ok": "ZHZxd2TaYCUl"}
+{"fn": "stripe_encode", "args": ["﻿bomtrailing."], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abcΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a.b.cΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abns:key.path"], "ok": "ZGdrdj9uYHwrdWRxbSUl"}
+{"fn": "stripe_encode", "args": ["İstanbul:"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ns:key.pathhello world"], "ok": "a3Y%2FbmB8K3VkcW1tYGlpaiVyandpYSUl"}
+{"fn": "stripe_encode", "args": ["Hello WorldΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ΣΊΣΥΦΟΣünïcödé"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a.b.ca"], "ok": "ZCtnK2ZkJSUl"}
+{"fn": "stripe_encode", "args": ["ns:key.path{name} has {count} items"], "ok": "a3Y%2FbmB8K3VkcW1%2Ba2RoYHglbWR2JX5manBrcXglbHFgaHYl"}
+{"fn": "stripe_encode", "args": ["éHello World"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abcns:key.path"], "ok": "ZGdma3Y%2FbmB8K3VkcW0l"}
+{"fn": "stripe_encode", "args": ["ns:key.pathHello World"], "ok": "a3Y%2FbmB8K3VkcW1NYGlpaiVSandpYSUl"}
+{"fn": "stripe_encode", "args": ["a😀b😀ca..b"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["straßeabc"], "ok": "dnF3ZNpgZGdmJSUl"}
+{"fn": "stripe_encode", "args": ["é😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["trailing.ünïcödé"], "ok": "cXdkbGlsa2Ir%2BWvqZvNh7CUl"}
+{"fn": "stripe_encode", "args": ["emoji 👍🏽 mixHello World"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["😀日本語のテキスト"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abkey_name-1"], "ok": "ZGduYHxaa2RoYCg0JSUl"}
+{"fn": "stripe_encode", "args": ["hello worlda..b"], "ok": "bWBpaWolcmp3aWFkKytnJSUl"}
+{"fn": "stripe_encode", "args": ["HELLO:"], "ok": "TUBJSUo%2FJSUl"}
+{"fn": "stripe_encode", "args": ["{name} has {count} items日本語のテキスト"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["é﻿bom"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["😀a:b:c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a:b:ca😀b😀c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["Hello Worlda"], "ok": "TWBpaWolUmp3aWFkJSUl"}
+{"fn": "stripe_encode", "args": ["éünïcödé"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["line1\nline2ab"], "ok": "aWxrYDQPaWxrYDdkZyUl"}
+{"fn": "stripe_encode", "args": ["  padded  ünïcödé"], "ok": "JSV1ZGFhYGElJflr6mbzYewl"}
+{"fn": "stripe_encode", "args": ["abc{name} has {count} items"], "ok": "ZGdmfmtkaGB4JW1kdiV%2BZmpwa3F4JWxxYGh2JSUl"}
+{"fn": "stripe_encode", "args": ["HELLOİstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": [":a😀b😀c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a😀b😀chello world"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["İstanbula:b:c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["tab\tseparatedİstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["😀é"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["﻿bom.leading"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["{name} has {count} itemsns:key.path"], "ok": "fmtkaGB4JW1kdiV%2BZmpwa3F4JWxxYGh2a3Y%2FbmB8K3VkcW0l"}
+{"fn": "stripe_encode", "args": [":é"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["Hello Worldsrc/a/b.ts"], "ok": "TWBpaWolUmp3aWF2d2YqZCpnK3F2JSUl"}
+{"fn": "stripe_encode", "args": ["HELLOhello"], "ok": "TUBJSUptYGlpaiUl"}
+{"fn": "stripe_encode", "args": ["ns:key.pathHELLO"], "ok": "a3Y%2FbmB8K3VkcW1NQElJSiUl"}
+{"fn": "stripe_encode", "args": ["﻿boma:b:c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["key_name-1{name} has {count} items"], "ok": "bmB8WmtkaGAoNH5rZGhgeCVtZHYlfmZqcGtxeCVscWBodiUl"}
+{"fn": "stripe_encode", "args": ["Hello World﻿bom"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["line1\nline2İstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["Hello Worldünïcödé"], "ok": "TWBpaWolUmp3aWH5a%2Bpm82HsJSUl"}
+{"fn": "stripe_encode", "args": ["./x/**/*.jsonİstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a😀b😀cHello World"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["{name} has {count} items😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["HELLOabc"], "ok": "TUBJSUpkZ2Yl"}
+{"fn": "stripe_encode", "args": ["a..bİstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ünïcödétrailing."], "ok": "%2BWvqZvNh7HF3ZGxpbGtiKyUl"}
+{"fn": "stripe_encode", "args": ["straßea"], "ok": "dnF3ZNpgZCUl"}
+{"fn": "stripe_encode", "args": ["atrailing."], "ok": "ZHF3ZGxpbGtiKyUl"}
+{"fn": "stripe_encode", "args": ["  padded  emoji 👍🏽 mix"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["straßea.b.c"], "ok": "dnF3ZNpgZCtnK2Yl"}
+{"fn": "stripe_encode", "args": ["line1\nline2straße"], "ok": "aWxrYDQPaWxrYDd2cXdk2mAl"}
+{"fn": "stripe_encode", "args": ["  padded  ΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["{name} has {count} itemsé"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": [".leadingkey_name-1"], "ok": "K2lgZGFsa2JuYHxaa2RoYCg0JSUl"}
+{"fn": "stripe_encode", "args": ["😀./x/**/*.json"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["Hello Worldhello world"], "ok": "TWBpaWolUmp3aWFtYGlpaiVyandpYSUl"}
+{"fn": "stripe_encode", "args": ["hello world:"], "ok": "bWBpaWolcmp3aWE%2FJSUl"}
+{"fn": "stripe_encode", "args": ["tab\tseparatedHELLO"], "ok": "cWRnDHZgdWR3ZHFgYU1ASUlKJSUl"}
+{"fn": "stripe_encode", "args": ["emoji 👍🏽 mixa..b"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ab😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["😀key_name-1"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": [".leading  padded  "], "ok": "K2lgZGFsa2IlJXVkYWFgYSUlJSUl"}
+{"fn": "stripe_encode", "args": ["Hello Worldtrailing."], "ok": "TWBpaWolUmp3aWFxd2RsaWxrYisl"}
+{"fn": "stripe_encode", "args": ["abcünïcödé"], "ok": "ZGdm%2BWvqZvNh7CUl"}
+{"fn": "stripe_encode", "args": ["ab  padded  "], "ok": "ZGclJXVkYWFgYSUlJSUl"}
+{"fn": "stripe_encode", "args": ["hello﻿bom"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abcİstanbul"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["emoji 👍🏽 mix.leading"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["./x/**/*.jsoné"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["aabc"], "ok": "ZGRnZiUl"}
+{"fn": "stripe_encode", "args": ["key_name-1a:b:c"], "ok": "bmB8WmtkaGAoNGQ%2FZz9mJSUl"}
+{"fn": "stripe_encode", "args": ["a:b:c:"], "ok": "ZD9nP2Y%2FJSUl"}
+{"fn": "stripe_encode", "args": ["a😀b😀ca😀b😀c"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["hello:"], "ok": "bWBpaWo%2FJSUl"}
+{"fn": "stripe_encode", "args": ["src/a/b.tsünïcödé"], "ok": "dndmKmQqZytxdvlr6mbzYewl"}
+{"fn": "stripe_encode", "args": ["😀emoji 👍🏽 mix"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": [".leadingé"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": [".leadingHello World"], "ok": "K2lgZGFsa2JNYGlpaiVSandpYSUl"}
+{"fn": "stripe_encode", "args": ["hello worlda.b.c"], "ok": "bWBpaWolcmp3aWFkK2crZiUl"}
+{"fn": "stripe_encode", "args": ["src/a/b.ts{name} has {count} items"], "ok": "dndmKmQqZytxdn5rZGhgeCVtZHYlfmZqcGtxeCVscWBodiUl"}
+{"fn": "stripe_encode", "args": ["ΣΊΣΥΦΟΣab"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["  padded  ./x/**/*.json"], "ok": "JSV1ZGFhYGElJSsqfSovLyovK292amsl"}
+{"fn": "stripe_encode", "args": ["ΣΊΣΥΦΟΣemoji 👍🏽 mix"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["helloΣΊΣΥΦΟΣ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["{name} has {count} itemsHELLO"], "ok": "fmtkaGB4JW1kdiV%2BZmpwa3F4JWxxYGh2TUBJSUol"}
+{"fn": "stripe_encode", "args": ["trailing.😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ΣΊΣΥΦΟΣ😀"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a😀b😀ctrailing."], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ns:key.pathtrailing."], "ok": "a3Y%2FbmB8K3VkcW1xd2RsaWxrYisl"}
+{"fn": "stripe_encode", "args": ["日本語のテキスト./x/**/*.json"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["abcline1\nline2"], "ok": "ZGdmaWxrYDQPaWxrYDcl"}
+{"fn": "stripe_encode", "args": [".leadinghello"], "ok": "K2lgZGFsa2JtYGlpaiUl"}
+{"fn": "stripe_encode", "args": ["日本語のテキストab"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["aHELLO"], "ok": "ZE1ASUlKJSUl"}
+{"fn": "stripe_encode", "args": ["emoji 👍🏽 mix﻿bom"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["héllo wörld"], "ok": "bexpaWolcvN3aWEl"}
+{"fn": "stripe_encode", "args": ["👍🏽 thumbs"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["日本語"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ılık ırmak"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["👨‍👩‍👧 family"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a b"], "ok": "ZKVnJSUl"}
+{"fn": "stripe_encode", "args": ["a😀b"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a²b x½ y①"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["aⅠb Ⅻ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a𐐀b 𝐀bc"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["कि ٣٤"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["Iı İi"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["K K k"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ſ s S"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["x‍y 👨‍👩‍👧"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["a b c　d"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["١٢٣ ٤٥"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["𝟘𝟙 ²³"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["snake_case foo-bar o'neil"], "ok": "dmtkbmBaZmR2YCVjamooZ2R3JWoia2BsaSUl"}
+{"fn": "stripe_encode", "args": ["ǅungla Ǆ"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["one\r\ntwo threefour"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["café café"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "stripe_encode", "args": ["ΣΑΣ σας ς"], "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK3So[DuoL3ZofDVm"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣa"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG/Nkb@Ri"}
+{"fn": "compute_js_checksum", "args": [":"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CGw5kb@Ri"}
+{"fn": "compute_js_checksum", "args": ["a:b:c"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL4S'4H\\|;oL5in"}
+{"fn": "compute_js_checksum", "args": ["é"], "kwargs": {"shift": 255}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ünïcödé"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ,9Msy=ti\"`l~ulJ\\s"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["emoji 👍🏽 mixİstanbul"], "kwargs": {"shift": 255}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["src/a/b.tshello world"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG0W0WfmhHj`o`UWqVDim^fSv^kamVPa1GPRi"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {"shift": 9223372036854775807}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["  padded  hello world"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\ptD 7/\"|3$\"l3t}!?$q7;,4!D,9/;$}/^t} 7"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[+&\"jXcysX&z[Dx}"}
+{"fn": "compute_js_checksum", "args": ["a:b:cab"], "kwargs": {}, "ok": "qto~d^n0=QU=\\0=Qe&DxeRnypN`w"}
+{"fn": "compute_js_checksum", "args": ["./x/**/*.json"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GKztrgTpwMzpwL3:3bntofDVm"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL57t\\IjigEXv\\J[nho\\seIvzgEXueYDqfkf6LUWn"}
+{"fn": "compute_js_checksum", "args": [":{name} has {count} items"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ\"@,9Ih9Yv`Onsi^Y9Q_<thuIyj_nsiOMnhO`ulJ\\s"}
+{"fn": "compute_js_checksum", "args": ["tab\tseparatedHELLO"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ3FkZ1lxdmB1ZHdkcWBhTUBJSUoneCUl"}
+{"fn": "compute_js_checksum", "args": ["src/a/b.ts"], "kwargs": {}, "ok": "qto~d^n0=QU>e>et{vVxn}ncdypN`w"}
+{"fn": "compute_js_checksum", "args": ["a"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ2QneCUl"}
+{"fn": "compute_js_checksum", "args": ["İstanbul"], "kwargs": {"shift": 0}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["İstanbul"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL4StM4epgEWn"}
+{"fn": "compute_js_checksum", "args": ["ns:key.path"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL4v4R47ihEv3\\JHvL5in"}
+{"fn": "compute_js_checksum", "args": ["Hello Worldline1\nline2"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL23icYnsLXLsf4njcYzt[FT\\c4nuc4C5L5in"}
+{"fn": "compute_js_checksum", "args": [":"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK{9ofDVm"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG/NoH/`kb@Ri"}
+{"fn": "compute_js_checksum", "args": ["日本語のテキスト"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["emoji 👍🏽 mix"], "kwargs": {"shift": 7}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\ptD?;$q|3-q?4t]27"}
+{"fn": "compute_js_checksum", "args": ["hello world"], "kwargs": {}, "ok": "qto~d^n0=QU=<rlbw|UcU|o=wsU>rw"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL{vr[ITjdIvkL5in"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL4StM4epgEWn"}
+{"fn": "compute_js_checksum", "args": ["a😀b😀c./x/**/*.json"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["İstanbul"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a:b:c"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG/N\"/CWw6jG0di"}
+{"fn": "compute_js_checksum", "args": ["ns:key.path:"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\pt\\?\\z\\_21m?[%rp?zD/^t} 7"}
+{"fn": "compute_js_checksum", "args": ["trailing.emoji 👍🏽 mix"], "kwargs": {"shift": 7}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["hellohello"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\pt\\[2,\"7<-\"l;,\":90m 7"}
+{"fn": "compute_js_checksum", "args": ["Hello World"], "kwargs": {}, "ok": "qto~d^n0=QU;<rlbw|UaU|o=wsU>rw"}
+{"fn": "compute_js_checksum", "args": ["abc"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO7Ws_ni9OXZq"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {}, "ok": "qto~d^n0=QU>@}eRsrpNa eSdwqxe|nR $pNa~nbMzoto?U^`w"}
+{"fn": "compute_js_checksum", "args": ["key_name-1"], "kwargs": {}, "ok": "qto~d^n0=QU=@rqQ{}eRsrVO\\ypN`w"}
+{"fn": "compute_js_checksum", "args": ["./x/**/*.json"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,[USH5QX.[QX-szsCOUPG%7N"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣsrc/a/b.ts"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [""], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL{f6LUWn"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["straße"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG0Wua/Q^V@a1GPRi"}
+{"fn": "compute_js_checksum", "args": ["İstanbul"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a😀b😀c"], "kwargs": {"shift": 100}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["hello worlda:b:c"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,srIC9NS,:,SFsNJ<&zP2s;PG%7N"}
+{"fn": "compute_js_checksum", "args": ["trailing."], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK4G4[HyqcHujLze5KTVm"}
+{"fn": "compute_js_checksum", "args": ["src/a/b.ts"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL5\\5\\krmMoeteZ[pgEWn"}
+{"fn": "compute_js_checksum", "args": ["﻿bom"], "kwargs": {"shift": 42}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["straßeHello World"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ:a k9[h`L8nh^sxQ]Qxk9soQ:ns"}
+{"fn": "compute_js_checksum", "args": ["trailing."], "kwargs": {"shift": -1}, "ok": "ehcrXRb$1EI2E2YFwoaFshJxc3IRTk"}
+{"fn": "compute_js_checksum", "args": ["hello"], "kwargs": {}, "ok": "qto~d^n0=QU=<rlbw|U>rw"}
+{"fn": "compute_js_checksum", "args": [""], "kwargs": {}, "ok": "qto~d^n0=QU%o?U^`w"}
+{"fn": "compute_js_checksum", "args": ["tab\tseparated"], "kwargs": {"shift": -1}, "ok": "ehcrXRb$1EI2EjY0kwclA0YGcjbVAgI2fk"}
+{"fn": "compute_js_checksum", "args": ["a😀b😀c"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a"], "kwargs": {}, "ok": "qto~d^n0=QU=\\ypN`w"}
+{"fn": "compute_js_checksum", "args": ["line1\nline2key_name-1"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL4nuc4C2YYvrdIviP47ihHrt\\IjiMFSpgEWn"}
+{"fn": "compute_js_checksum", "args": ["é"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {}, "ok": "qto~d^n0=QU>@}eRsrpNa eSdwqxe|nR $pNa~nbMzoto?U^`w"}
+{"fn": "compute_js_checksum", "args": ["hello world"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL43icYnsLZLsf4njL5in"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[DF$kXyxvTg&kYj}w~k#tX&*vTg%thS!uzuE[df}"}
+{"fn": "compute_js_checksum", "args": ["ns:key.pathkey_name-1"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\pt\\?\\z\\_21m?[%rp?-8lb\"8?6,qk:xm/^t} 7"}
+{"fn": "compute_js_checksum", "args": ["hello world"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG/.d^TinGUGna/ieG0di"}
+{"fn": "compute_js_checksum", "args": ["./x/**/*.json"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL{ushUqxN{qxM4;4coupgEWn"}
+{"fn": "compute_js_checksum", "args": ["a:b:ca.b.c"], "kwargs": {"shift": -1}, "ok": "ehcrXRb$1EI1P$1EYy8lYBsmJ1XmdBTk"}
+{"fn": "compute_js_checksum", "args": ["tab\tseparated"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO8Kp_6q}irG6_Miph\\GmO8lq"}
+{"fn": "compute_js_checksum", "args": ["İstanbul"], "kwargs": {"shift": 255}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"shift": -1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["hello world"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ21gaWlqJXJqd2lhJ3gl"}
+{"fn": "compute_js_checksum", "args": ["hello"], "kwargs": {}, "ok": "qto~d^n0=QU=<rlbw|U>rw"}
+{"fn": "compute_js_checksum", "args": ["a:b:c"], "kwargs": {}, "ok": "qto~d^n0=QU=\\0=Qe&DxU>rw"}
+{"fn": "compute_js_checksum", "args": ["abc"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL4Tp\\kf6LUWn"}
+{"fn": "compute_js_checksum", "args": [":"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL|:pgEWn"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO7VwP7hsjHZq"}
+{"fn": "compute_js_checksum", "args": ["İstanbul"], "kwargs": {"shift": -1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["﻿bom"], "kwargs": {"shift": -100}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {}, "ok": "qto~d^n0=QU% {dR]smR tU>rw"}
+{"fn": "compute_js_checksum", "args": ["HELLO  padded  "], "kwargs": {}, "ok": "qto~d^n0=QU;<L^`wVU^a<eRQsdRPwU^o?U^`w"}
+{"fn": "compute_js_checksum", "args": ["tab\tseparated"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ3FkZ1lxdmB1ZHdkcWBhJ3gl"}
+{"fn": "compute_js_checksum", "args": ["trailing."], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL5H5\\IzrdIvkM{f6LUWn"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG02oWDedb@SqWEVicjWn`Dqub@Sp`T?lafa1GPRi"}
+{"fn": "compute_js_checksum", "args": ["abc"], "kwargs": {}, "ok": "qto~d^n0=QU=]yeto?U^`w"}
+{"fn": "compute_js_checksum", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "kwargs": {"shift": 2}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["straßea.b.c"], "kwargs": {}, "ok": "qto~d^n0=QU>e$o=_ldR\\}e% xU>rw"}
+{"fn": "compute_js_checksum", "args": ["😀日本語のテキスト"], "kwargs": {"shift": -100}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["abc"], "kwargs": {"shift": -1}, "ok": "ehcrXRb$1EI1QmYhc3IRTk"}
+{"fn": "compute_js_checksum", "args": ["./x/**/*.json"], "kwargs": {"shift": -1}, "ok": "ehcrXRb$1EIxrpeRnuKxnuJ181`lrmdBTk"}
+{"fn": "compute_js_checksum", "args": ["é"], "kwargs": {"shift": 0}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["src/a/b.ts"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ3Z3ZipkKmcrcXYneCUl"}
+{"fn": "compute_js_checksum", "args": ["a:b:c"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\pt\\{O\\p%Ec8t]27"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} itemsemoji 👍🏽 mix"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["trailing."], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG0C0WDum_DqfHva1GPRi"}
+{"fn": "compute_js_checksum", "args": ["﻿bomHELLO"], "kwargs": {"shift": 100}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ!{w`NYoiN{pQ:ns"}
+{"fn": "compute_js_checksum", "args": ["abc"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL4Tp\\kf6LUWn"}
+{"fn": "compute_js_checksum", "args": ["line1\nline2"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,sNUCs#q99VRD)VI0[Fu,57N"}
+{"fn": "compute_js_checksum", "args": ["a:b:c"], "kwargs": {}, "ok": "qto~d^n0=QU=\\0=Qe&DxU>rw"}
+{"fn": "compute_js_checksum", "args": ["ns:key.pathHELLO"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ2t2P25gfCt1ZHFtTUBJSUoneCUl"}
+{"fn": "compute_js_checksum", "args": ["aİstanbul"], "kwargs": {"shift": 255}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a😀b😀c"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["emoji 👍🏽 mix"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ns:key.path"], "kwargs": {}, "ok": "qto~d^n0=QU= =[=@rqN <eSQ U>rw"}
+{"fn": "compute_js_checksum", "args": [""], "kwargs": {}, "ok": "qto~d^n0=QU%o?U^`w"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {"shift": 100}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ab"], "kwargs": {}, "ok": "qto~d^n0=QU=]yU>rw"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"shift": 7}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["Hello World"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL23icYnsLXLsf4njL5in"}
+{"fn": "compute_js_checksum", "args": ["ns:key.path"], "kwargs": {}, "ok": "qto~d^n0=QU= =[=@rqN <eSQ U>rw"}
+{"fn": "compute_js_checksum", "args": ["./x/**/*.jsonns:key.path"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ!zxmZv}S!v}R9@9ht{ykq@|`O~yk^Y iZk;QZ\\s"}
+{"fn": "compute_js_checksum", "args": ["src/a/b.tsHello World"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG0W0WfmhHj`o`UWKVDim^fSP^kamVPa1GPRi"}
+{"fn": "compute_js_checksum", "args": ["a"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO7VsjHZq"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣ./x/**/*.json"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ab﻿bom"], "kwargs": {"shift": 2147483647}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["key_name-1"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ9<nmMwyaNonRKXulJ\\s"}
+{"fn": "compute_js_checksum", "args": ["a.b.c"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\pt\\{=%D?8t]27"}
+{"fn": "compute_js_checksum", "args": ["日本語のテキスト"], "kwargs": {"shift": 42}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO8:w_LmljH[y_M^qkr_vhLy}jH[xh\\Gtini9OXZq"}
+{"fn": "compute_js_checksum", "args": ["a..bhello"], "kwargs": {"shift": -1}, "ok": "ehcrXRb$1EI1PqJ1csXFko`hc3IRTk"}
+{"fn": "compute_js_checksum", "args": ["straße😀"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ünïcödé"], "kwargs": {}, "ok": "qto~d^n0=QU0=Qw}Axm&dp#ypN`w"}
+{"fn": "compute_js_checksum", "args": ["ns:key.pathstraße"], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[C&CaCFxwT&BkYW&u WDk_\"x[Dx}"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {"shift": 7}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [":"], "kwargs": {}, "ok": "qto~d^n0=QU&CypN`w"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"shift": 2}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["abcns:key.path"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL4Tp\\ov4R47ihEv3\\JHvL5in"}
+{"fn": "compute_js_checksum", "args": ["a😀b😀c"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"shift": -2147483648}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ns:key.path"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,sVs2svIH%Vr<*(V,tIN"}
+{"fn": "compute_js_checksum", "args": ["a.b.c"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO7Vw_~yrO8lq"}
+{"fn": "compute_js_checksum", "args": ["HELLO"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ01ASUlKJ3gl"}
+{"fn": "compute_js_checksum", "args": ["a😀b😀c"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["tab\tseparated"], "kwargs": {}, "ok": "qto~d^n0=QU>Qve<w$oxM<eSovnbMsU>rw"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {"shift": 2147483647}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a"], "kwargs": {}, "ok": "qto~d^n0=QU=\\ypN`w"}
+{"fn": "compute_js_checksum", "args": ["hello world"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO76lf\\qvO]Ovi7qmO8lq"}
+{"fn": "compute_js_checksum", "args": ["hello"], "kwargs": {"shift": -100}, "ok": "ad_nTN^ -AE-,b\\RglE.bg"}
+{"fn": "compute_js_checksum", "args": ["日本語のテキスト"], "kwargs": {"shift": 9223372036854775807}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CGvqmVDOe_DqfG0di"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {"shift": -100}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJytpYGRhbGtiJ3gl"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[Cb$\\Ct vTf}"}
+{"fn": "compute_js_checksum", "args": ["aabc"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ9Yra9`ulJ\\s"}
+{"fn": "compute_js_checksum", "args": ["trailing.Hello World"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,t(t<)ZRD)VK-qrIC9NS,8,SFsNJ,tIN"}
+{"fn": "compute_js_checksum", "args": ["é"], "kwargs": {"shift": 42}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["key_name-1"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,svIH(RT<)JI-&3PG%7N"}
+{"fn": "compute_js_checksum", "args": ["a😀b😀c"], "kwargs": {"shift": 255}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {"shift": 42}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["﻿bom"], "kwargs": {"shift": 255}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["line1\nline2"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\pt\\7>,\\kZ\"\"?;-q?2xD/^t} 7"}
+{"fn": "compute_js_checksum", "args": ["a:b:c"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ9X,9Ma\"@tQ:ns"}
+{"fn": "compute_js_checksum", "args": ["line1\nline2"], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[C}%rCRAhh&\"sX&x_+uE[df}"}
+{"fn": "compute_js_checksum", "args": ["Hello World"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK12hbXmrKWKre3miK4hm"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\pt\\{=u\\.90m 7"}
+{"fn": "compute_js_checksum", "args": [":"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL|:pgEWn"}
+{"fn": "compute_js_checksum", "args": ["Hello World日本語のテキスト"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["src/a/b.ts"], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CG0W0WfmhHj`o`UVkb@Ri"}
+{"fn": "compute_js_checksum", "args": [".leadingİstanbul"], "kwargs": {"shift": 255}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["trailing."], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[DWDkX*\"sX&z\\+uE[df}"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": -100}, "ok": "ad_nTN^ -AE-LmF-^i`>Pg"}
+{"fn": "compute_js_checksum", "args": ["abc"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK3So[je5KTVm"}
+{"fn": "compute_js_checksum", "args": ["日本語のテキスト"], "kwargs": {"shift": 2}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a"], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[Cb vTf}"}
+{"fn": "compute_js_checksum", "args": [""], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJyd4JSUl"}
+{"fn": "compute_js_checksum", "args": ["😀"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {}, "ok": "qto~d^n0=QU=\\}V=nypN`w"}
+{"fn": "compute_js_checksum", "args": [""], "kwargs": {"shift": -2147483648}, "ok": "cfapVP`\"/CGva1GPRi"}
+{"fn": "compute_js_checksum", "args": ["ünïcödé"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO*7Kqw;rg ^j|sjHZq"}
+{"fn": "compute_js_checksum", "args": ["﻿bomabc"], "kwargs": {"shift": 2147483647}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["日本語のテキスト"], "kwargs": {"shift": 7}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["line1\nline2"], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO7qxf7F5\\\\yugLylS~i9OXZq"}
+{"fn": "compute_js_checksum", "args": ["﻿bom"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [""], "kwargs": {"shift": 100}, "ok": "knix^Xh*7KO~i9OXZq"}
+{"fn": "compute_js_checksum", "args": ["Hello World"], "kwargs": {"shift": -100}, "ok": "ad_nTN^ -AE+,b\\RglEQEl_-gcE.bg"}
+{"fn": "compute_js_checksum", "args": ["  padded  "], "kwargs": {}, "ok": "qto~d^n0=QU%`wob]sdbMsU^`ypN`w"}
+{"fn": "compute_js_checksum", "args": ["ns:key.pathkey_name-1"], "kwargs": {"shift": -100}, "ok": "ad_nTN^ -AE-o-K-0ba>o,UCAo]h=3Rhof\\B<jI>_/ENPg"}
+{"fn": "compute_js_checksum", "args": ["a..b"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,s3T-sEPG%7N"}
+{"fn": "compute_js_checksum", "args": ["a:b:c"], "kwargs": {"shift": 255}, "ok": "HKFU;5Efs(,s3fs(<\\zO,tIN"}
+{"fn": "compute_js_checksum", "args": ["﻿bom"], "kwargs": {}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ab"], "kwargs": {"shift": -100}, "ok": "ad_nTN^ -AE-MiE.bg"}
+{"fn": "compute_js_checksum", "args": ["a.b.c"], "kwargs": {}, "ok": "qto~d^n0=QU=\\}e% xU>rw"}
+{"fn": "compute_js_checksum", "args": ["ab"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK3SoK4hm"}
+{"fn": "compute_js_checksum", "args": [":İstanbul"], "kwargs": {"shift": 2147483647}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ:<yaNonlJ]{aO`smtaxjN{ lJ]zj^Ivkpk;QZ\\s"}
+{"fn": "compute_js_checksum", "args": ["ns:key.pathline1\nline2"], "kwargs": {}, "ok": "qto~d^n0=QU= =[=@rqN <eSQ lb$}dO]el=w~l=L>U>rw"}
+{"fn": "compute_js_checksum", "args": [".leading"], "kwargs": {"shift": -100}, "ok": "ad_nTN^ -AEtokTBMc]BodE.bg"}
+{"fn": "compute_js_checksum", "args": ["{name} has {count} items"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ35rZGhgeCVtZHYlfmZqcGtxeCVscWBodid4JSUl"}
+{"fn": "compute_js_checksum", "args": ["HELLO"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL23CUWnML5in"}
+{"fn": "compute_js_checksum", "args": ["﻿bomsrc/a/b.ts"], "kwargs": {"shift": 9223372036854775807}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a..btrailing."], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL4StM4fzf4TucYzt[kupgEWn"}
+{"fn": "compute_js_checksum", "args": ["./x/**/*.json"], "kwargs": {"shift": -100}, "ok": "ad_nTN^ -AEtnlaNjqGtjqF-4-\\hni`>Pg"}
+{"fn": "compute_js_checksum", "args": ["tab\tseparated"], "kwargs": {"shift": 2}, "ok": "hkfu[Ue'4HL5Hm\\3nzfoD3\\JfmeYDjL5in"}
+{"fn": "compute_js_checksum", "args": ["ünïcödé"], "kwargs": {"shift": 42}, "ok": "14/>$}.O\\ptO\\p7=`8-E$0B90m 7"}
+{"fn": "compute_js_checksum", "args": ["a.b.c"], "kwargs": {"shift": 2147483647}, "ok": "hkfu[Ue'4HL4St\\{voL5in"}
+{"fn": "compute_js_checksum", "args": ["trailing."], "kwargs": {"shift": 7}, "ok": "mpkz`Zj,9MQ:M:aN wiN{pR!k;QZ\\s"}
+{"fn": "compute_js_checksum", "args": ["héllo wörld"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK34tbXmrKYM{e3miK4hm"}
+{"fn": "compute_js_checksum", "args": ["👍🏽 thumbs"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["日本語"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": [""], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GKze5KTVm"}
+{"fn": "compute_js_checksum", "args": ["straße"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK4[ye3UbZDe5KTVm"}
+{"fn": "compute_js_checksum", "args": ["ılık ırmak"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["👨‍👩‍👧 family"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a b"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK3Tm[ze5KTVm"}
+{"fn": "compute_js_checksum", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a😀b"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a²b x½ y①"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["aⅠb Ⅻ"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a𐐀b 𝐀bc"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["कि ٣٤"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["Iı İi"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["K K k"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ſ s S"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["x‍y 👨‍👩‍👧"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["a b c　d"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["١٢٣ ٤٥"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["𝟘𝟙 ²³"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["snake_case foo-bar o'neil"], "kwargs": {"shift": 1}, "ok": "gjetZTd&3GK4[s[H6hXn[lenBmZ3qrLHelezWrJnuhcHlofDVm"}
+{"fn": "compute_js_checksum", "args": ["ǅungla Ǆ"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["one\r\ntwo threefour"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["café café"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["ΣΑΣ σας ς"], "kwargs": {"shift": 1}, "error": "ValueError: bytes must be in range(0, 256)"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {}, "ok": "qto~d^n0=QU=]yeN yV=dypN`w"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": -7}, "ok": "_b]lRL\\}+?C+KgS<mgD+Rg^<Ne"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": -1}, "ok": "ehcrXRb$1EI1QmYBsmJ1XmdBTk"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": 0}, "ok": "fidsYSc%2FJ2RnZCtnK2YneCUl"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": 2147483648}, "ok": "ilgv\\Vf(5IM5Uq]FwqN5\\qhFXo"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": -2147483649}, "ok": "be`oUO_!.BF.NjV?pjG.Uja?Qh"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": 9007199254740993}, "ok": "KNIX>8Hiv+/v7S?(YS0v>SJ(:Q"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": 9223372036854775807}, "ok": "wzu%jdt6CW[Cc kT& \\Cj vTf}"}
+{"fn": "compute_js_checksum", "args": ["aba.b.c"], "kwargs": {"shift": -9223372036854775808}, "ok": "TWRaGAQr 48 @\\H1b\\9 G\\S1CZ"}

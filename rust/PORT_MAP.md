@@ -1,12 +1,15 @@
 # Port map: gpt_signup_hybrid-3.0.0
 
-4 of 41 units have a Rust port; no original changed since it was recorded.
+7 of 41 units have a Rust port; no original changed since it was recorded.
 
 ## Ports
 
 | Unit | Crate | In Rust | Kept in the original | Cases | Last diff | Original |
 | --- | --- | --- | --- | ---: | ---: | --- |
+| `coupon_check.py` | `rust/coupon-check-rs` | `build_coupon_badges` | `check_account_coupons` | 211 | 211/211 | unchanged |
+| `sentinel_pow.py` | `rust/sentinel-pow-rs` | `fnv1a_32`, `solve_pow`, `generate_requirements_token` | `get_sentinel_token` | 749 | 749/749 | unchanged |
 | `session_store.py` | `rust/safe-email-slug-rs` | `safe_email_slug` | `has_session_token`, `session_token_from_cookies`, `now_iso`, `resolve_instance_id`, `SessionStore` | 218 | 218/218 | unchanged |
+| `stripe_token.py` | `rust/stripe-token-rs` | `caesar_shift`, `stripe_encode`, `compute_js_checksum` | `extract_config`, `extract_config_from_paths`, `fetch_bundles_live`, `extract_config_live`, `compute_rv_timestamp`, `build_token_fields`, `StripeTokenConfig`, `StripeTokenExtractError` | 690 | 690/690 | unchanged |
 | `totp_helper.py` | `rust/totp-helper-rs` | `normalize_secret`, `generate_code`, `time_remaining`, `provisioning_uri`, `verify_code` | `TotpError` | 991 | 991/991 | unchanged |
 | `user_agent_profile.py` | `rust/user-agent-profile-rs` | `sec_ch_ua_for_impersonate`, `user_agent_for_impersonate`, `high_entropy_client_hints`, `common_chrome_headers`, `sentinel_navigator_payload` | - | 908 | 908/908 | unchanged |
 | `web/proxy_format.py` | `rust/proxy-format-rs` | `sanitize_proxy_text`, `gen_sid`, `has_template`, `materialize_proxy`, `mask_proxy` | - | 905 | 905/905 | unchanged |
@@ -20,13 +23,13 @@ In the order `analyze` suggests.
 | `_browser_retry.py` | ready | 108 | 5 | 93 |
 | `random_profile.py` | ready | 157 | 6 | 95 |
 | `sentinel_native.py` | ready | 152 | 8 | 91 |
-| `sentinel_pow.py` | ready | 236 | 1 | 81 |
 | `config.py` | ready | 417 | 8 | 78 |
 | `signup.py` | ready | 225 | 3 | 78 |
 | `session_provider.py` | ready | 266 | 7 | 77 |
 | `outlook_pool.py` | ready | 213 | 7 | 71 |
 | `_nextauth_bootstrap.py` | ready | 83 | 1 | 91 |
 | `_expire_check.py` | ready | 163 | 1 | 84 |
+| `sentinel_quickjs.py` | ready | 638 | 5 | 68 |
 | `models.py` | caution | 150 | 3 | 89 |
 | `http_phase.py` | caution | 164 | 2 | 79 |
 | `record_india.py` | caution | 101 | 1 | 100 |
@@ -35,9 +38,6 @@ In the order `analyze` suggests.
 | `autoreg/` | caution | 436 | 6 | 60 |
 | `gpt_signup_hybrid.py` | blocked | 17 | 0 | 99 |
 | `__main__.py` | ready | 6 | 0 | 100 |
-| `coupon_check.py` | ready | 534 | 2 | 58 |
-| `stripe_token.py` | caution | 473 | 11 | 40 |
-| `sentinel_quickjs.py` | ready | 638 | 5 | 68 |
 | `multilogin_integration.py` | ready | 487 | 14 | 51 |
 | `GPT_Sheerid_Auto/` | ready | 798 | 23 | 54 |
 | `cli.py` | blocked | 753 | 0 | 48 |
@@ -55,7 +55,7 @@ In the order `analyze` suggests.
 | `db/` | caution | 3690 | 17 | 0 |
 | `icloud_hme/` | caution | 8387 | 79 | 0 |
 
-4 of these units have no port on purpose (4 blocked, 0 kept in the original), so 33 units are left to port:
+4 of these units have no port on purpose (4 blocked, 0 kept in the original), so 30 units are left to port:
 
 - `gpt_signup_hybrid.py`: blocked, Uses dynamic code (eval, new Function or computed imports)
 - `cli.py`: blocked, `uvicorn` has no Rust equivalent

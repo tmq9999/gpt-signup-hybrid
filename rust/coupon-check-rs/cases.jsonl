@@ -1,0 +1,211 @@
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 9223372036854775807, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2147483647, "methods": [".leadinga:b:c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": ["{name} has {count} items", "line1\nline2"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 42, "methods": []}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 2, "methods": ["HELLO"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 9223372036854775807, "methods": ["emoji 👍🏽 mix"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "methods": ["İstanbul", "emoji 👍🏽 mix"]}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": -1, "methods": ["trailing.", "ésrc/a/b.ts", "src/a/b.tsns:key.path"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 1, "methods": []}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "methods": ["abc"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 42, "methods": ["  padded  ", "ΣΊΣΥΦΟΣhello world", "HELLO"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "methods": ["a..ba..b", "line1\nline2"]}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": []}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 7, "methods": ["a{name} has {count} items", "a😀b😀c", "İstanbul"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 42, "methods": ["line1\nline2"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["key_name-1", "hello"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 255, "methods": ["日本語のテキスト"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "methods": ["日本語のテキストa😀b😀c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["İstanbul", "Hello Worldabc"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -1, "methods": ["ns:key.path"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2147483647}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2, "methods": [".leading", "ünïcödé", ""]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "methods": ["hello", "abcΣΊΣΥΦΟΣ"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 2147483647}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 0, "methods": ["emoji 👍🏽 mixtab\tseparated", "tab\tseparated", "{name} has {count} items"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2147483647, "methods": []}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 7}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2147483647, "methods": ["key_name-1src/a/b.ts", ".leading", "ab"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 1, "methods": ["abc", "ΣΊΣΥΦΟΣ"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": -100, "methods": ["ünïcödé"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 7, "methods": ["a"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 42}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 9223372036854775807, "methods": ["line1\nline2", "line1\nline2", "Hello Worldabc"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -100, "methods": ["hello", "hello"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2, "methods": ["İstanbul.leading"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 42, "methods": ["﻿bom"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "methods": ["tab\tseparated", "﻿bom"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 7, "methods": ["ab", ".leading", "﻿bom{name} has {count} items"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -2147483648, "methods": ["﻿bom", "﻿bom", "  padded  😀"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -1, "methods": ["é"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -2147483648, "methods": ["😀"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 100}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -100, "methods": ["hello world", "key_name-1"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 0}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "methods": ["ns:key.patha:b:c", ".leading"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 9223372036854775807, "methods": [":", "ab"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": -2147483648, "methods": ["atab\tseparated", "key_name-1", "HELLO:"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": ["hello world", ".leading", "Hello World"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "methods": []}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 7}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -100, "methods": []}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["./x/**/*.json"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 100}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 1}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -1, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "methods": ["src/a/b.ts.leading", "hello world", "emoji 👍🏽 mix"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -2147483648, "methods": ["{name} has {count} items", "😀"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 9223372036854775807, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 42, "methods": ["./x/**/*.json"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 42, "methods": ["ünïcödé", "abab", "a:b:c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 2147483647, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 1}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["key_name-1"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 255}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -100, "methods": ["tab\tseparated", "Hello World"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 255, "methods": ["./x/**/*.json", "HELLO", "./x/**/*.json"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": []}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -100, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 0, "methods": []}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2, "methods": ["é", "a.b.c:", ":"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 2147483647, "methods": ["emoji 👍🏽 mix", "line1\nline2"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 0, "methods": ["ünïcödé", "src/a/b.tstab\tseparated", "İstanbulhello world"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 100, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": ["ab", "line1\nline2"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 7, "methods": ["{name} has {count} items"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": -1, "methods": ["İstanbulemoji 👍🏽 mix", "Hello World", "ünïcödéa😀b😀c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["straße", "HELLO"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -1, "methods": [""]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "methods": ["日本語のテキスト", "key_name-1hello world"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2147483647, "methods": ["  padded  ", "😀"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 255, "methods": ["src/a/b.ts"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 9223372036854775807, "methods": ["ΣΊΣΥΦΟΣ", "ab"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 2147483647, "methods": ["hello", "ab", "ab"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": ["HELLO"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 100, "methods": ["ab", "﻿bom"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": [":ab"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["hello", "a..b", "😀"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -2147483648, "methods": ["abc", "ΣΊΣΥΦΟΣ"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["./x/**/*.json", ":"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 9223372036854775807, "methods": ["{name} has {count} items"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 100, "methods": []}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 0, "methods": ["﻿bom"]}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "methods": ["./x/**/*.json"]}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 42}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -1}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "methods": ["a.b.c", ".leading"]}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 9223372036854775807, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2, "methods": ["ünïcödé", "İstanbul"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -100, "methods": ["src/a/b.ts", "ünïcödéΣΊΣΥΦΟΣ"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 100, "methods": ["a.b.c", ".leading", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -2147483648, "methods": ["a"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 1, "methods": ["a..b", ""]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 9223372036854775807, "methods": ["trailing.😀", "İstanbulns:key.path", "HELLO"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 7, "methods": ["tab\tseparated", "ns:key.path", "😀"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 0, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 42, "methods": ["emoji 👍🏽 mixé", "", ""]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 1}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2, "methods": ["é"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 2}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 2147483647}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["key_name-1src/a/b.ts", ""]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 100, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -2147483648}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 0, "methods": ["abc"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 1, "methods": ["emoji 👍🏽 mix"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -1, "methods": ["Hello World", "a😀b😀c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 7}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": -100, "methods": ["a"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 2, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 7, "methods": ["hello world", "hello", "a..b  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -2147483648}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 2}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 255, "methods": [""]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -1}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 0, "methods": ["emoji 👍🏽 mix", "ab", "src/a/b.ts"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 7, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -2147483648, "methods": ["İstanbul", "﻿bom"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 42, "methods": ["hello", "a..b", "line1\nline2"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 9223372036854775807}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 9223372036854775807, "methods": ["é", "﻿bom"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "methods": ["a..b", "ans:key.path"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2, "methods": ["a😀b😀c", "İstanbul"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 255, "methods": ["a..b", "Hello World", "Hello Worldtab\tseparated"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 0, "methods": ["é"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 0}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 2}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 0, "methods": ["日本語のテキストHello World"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": -2147483648, "methods": ["./x/**/*.json", "ns:key.path.leading", "日本語のテキスト"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 7}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 1, "methods": ["HELLO", ".leading"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 1}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 9223372036854775807}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 42, "methods": ["a:b:c"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -1}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -2147483648}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "amount_due": 255}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "methods": ["tab\tseparated", "ns:key.path.leading", "a..bhello"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -1, "methods": ["HELLO", ":", "ünïcödé./x/**/*.json"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 9223372036854775807, "methods": ["Hello World", "  padded  ", "😀"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 2147483647}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": -1}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -1, "methods": ["tab\tseparated"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 2147483647, "methods": ["ab", "src/a/b.ts"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 2147483647, "methods": ["HELLO"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": ["aa😀b😀c", "😀"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -100, "methods": ["a😀b😀c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "methods": ["emoji 👍🏽 mix"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "methods": ["hello", "{name} has {count} items"]}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 9223372036854775807, "methods": ["{name} has {count} items", "a..b"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 2147483647, "methods": ["a.b.cabc", "﻿bom"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -2147483648, "methods": ["src/a/b.ts"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "methods": ["ünïcödé日本語のテキスト", "abc"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "methods": ["😀"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -100, "methods": ["a:b:ca.b.c", "a..b"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -2147483648, "methods": ["a:b:c", "emoji 👍🏽 mix", "./x/**/*.json"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 9223372036854775807, "methods": ["ns:key.path:", "a:b:c"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -1, "methods": ["éemoji 👍🏽 mix", "日本語のテキストab"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "methods": ["{name} has {count} items﻿bom", ""]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": 42, "methods": ["tab\tseparatedab", "key_name-1", "ünïcödé{name} has {count} items"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 255, "methods": ["trailing.", "tab\tseparateda..b", "a😀b😀c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": -2147483648, "methods": ["emoji 👍🏽 mix", "tab\tseparated日本語のテキスト", "tab\tseparated"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 100, "methods": ["abc", "a:b:c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2147483647, "methods": ["straße  padded  ", ":", "a.b.c"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 9223372036854775807, "methods": ["a..b"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": -100, "methods": ["Hello Worldhello", "a😀b😀ca:b:c"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "methods": ["ns:key.pathabc", "a", "./x/**/*.json"]}, "ok": ["trial_0d", "team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": true, "amount_due": 1, "methods": ["ns:key.path", "é"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 42, "methods": ["key_name-1"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": false, "amount_due": -100, "methods": ["HELLO", "﻿bomns:key.path", "tab\tseparated"]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": true, "team_eligible": false, "amount_due": 0, "methods": ["😀ns:key.path", "abc"]}, "ok": ["trial_0d"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "team_eligible": true, "amount_due": 0, "methods": ["emoji 👍🏽 mix"]}, "ok": ["team_trial"]}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -7, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -1, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 0, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 2147483648, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -2147483649, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 9007199254740993, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": -9223372036854775808, "methods": ["a😀b😀c", "  padded  "]}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 9223372036854775807}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 9223372036854775807, "methods": []}, "ok": []}
+{"fn": "build_coupon_badges", "args": [], "kwargs": {"plus_eligible": false, "amount_due": 9223372036854775807, "methods": ["b", "a", "B", "é", "10", "9", "a"]}, "ok": []}

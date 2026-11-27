@@ -1,0 +1,129 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "stripe_token.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "stripe-token-rs",
+  "exports": [
+    {
+      "name": "caesar_shift",
+      "file": "stripe_token.py",
+      "line": 46,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stripe_encode",
+      "file": "stripe_token.py",
+      "line": 55,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "compute_js_checksum",
+      "file": "stripe_token.py",
+      "line": 565,
+      "params": [
+        {
+          "name": "ppage_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "shift",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "11",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "extract_config",
+      "file": "stripe_token.py",
+      "line": 213,
+      "reason": "returns StripeTokenConfig dataclass"
+    },
+    {
+      "name": "extract_config_from_paths",
+      "file": "stripe_token.py",
+      "line": 320,
+      "reason": "takes Path and returns StripeTokenConfig"
+    },
+    {
+      "name": "fetch_bundles_live",
+      "file": "stripe_token.py",
+      "line": 377,
+      "reason": "calls its parameter `log`: a callable"
+    },
+    {
+      "name": "extract_config_live",
+      "file": "stripe_token.py",
+      "line": 502,
+      "reason": "calls its parameter `log`: a callable"
+    },
+    {
+      "name": "compute_rv_timestamp",
+      "file": "stripe_token.py",
+      "line": 574,
+      "reason": "takes StripeTokenConfig dataclass"
+    },
+    {
+      "name": "build_token_fields",
+      "file": "stripe_token.py",
+      "line": 584,
+      "reason": "takes StripeTokenConfig dataclass"
+    },
+    {
+      "name": "StripeTokenConfig",
+      "file": "stripe_token.py",
+      "line": 81,
+      "reason": "class: decorated with `@dataclass`, public class attribute `bundle_hash`, public class attribute `rv_ts`, public class attribute `rv`, public class attribute `shift`, public class attribute `sv`, special method `__repr__`"
+    },
+    {
+      "name": "StripeTokenExtractError",
+      "file": "stripe_token.py",
+      "line": 100,
+      "reason": "class: inherits from Exception"
+    }
+  ]
+}
