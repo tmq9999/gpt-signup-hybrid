@@ -1,36 +1,35 @@
-"""Parse AST + compile các file Python đã sửa để bắt lỗi cú pháp.
+"""AST syntax verification for all Python files in the Main Tool workspace."""
+from __future__ import annotations
 
-Chạy: .venv/bin/python test/syntax_check.py
-In tiến trình realtime theo từng file.
-"""
 import ast
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-
-TARGETS = [
-    "request_phase.py",
-    "web/manager.py",
-    "db/repositories.py",
-]
+SKIP_DIRS = {".venv", "venv", "node_modules", "__pycache__", ".git", ".gitnexus", ".pytest_cache"}
 
 
 def main() -> int:
-    failed = 0
-    for i, rel in enumerate(TARGETS, 1):
-        path = ROOT / rel
-        src = path.read_text(encoding="utf-8")
+    checked = 0
+    errors: list[str] = []
+    for py_file in sorted(ROOT.rglob("*.py")):
+        if any(part in SKIP_DIRS for part in py_file.parts):
+            continue
         try:
-            tree = ast.parse(src, filename=str(path))
-            compile(tree, filename=str(path), mode="exec")
-            print(f"[PASS] [{i}/{len(TARGETS)}] {rel} :: AST + compile OK", flush=True)
+            source = py_file.read_text(encoding="utf-8", errors="replace")
+            ast.parse(source, filename=str(py_file))
+            checked += 1
         except SyntaxError as exc:
-            failed += 1
-            print(f"[FAIL] [{i}/{len(TARGETS)}] {rel} :: {exc}", flush=True)
-    print(f"--- {len(TARGETS) - failed}/{len(TARGETS)} PASS ---", flush=True)
-    return 1 if failed else 0
+            errors.append(f"{py_file.relative_to(ROOT)}:{exc.lineno}: {exc.msg}")
+
+    if errors:
+        for err in errors:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        return 1
+
+    print(f"[OK] Parsed AST successfully for {checked} Python files.")
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

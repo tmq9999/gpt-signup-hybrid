@@ -1,19 +1,20 @@
-"""QuickJS-driven Sentinel token generator.
+"""Sentinel token generator — Hybrid In-Process Rust VM (`sentinel_vm.dll`) + Node QuickJS fallback.
 
-Runs OpenAI's real sdk.js inside a Node subprocess to produce tokens that pass
-deep server-side verification (required for OTP dispatch to actually send emails).
+Primary engine:
+  `sentinel_native.py` (`sentinel_vm.dll` Rust cdylib via ctypes) — ~1–3ms in-process,
+  solves PoW (`p`), Turnstile bytecode VM (`t`), and Session Observer (`_so` with
+  synthetic behavioral events) from a SINGLE `/backend-api/sentinel/req` challenge.
 
-Adapted from https://github.com/Regert888/gpt-outlook-register (sentinel_quickjs.py)
-and https://github.com/zc-zhangchen/any-auto-register (MIT License).
-
-Two passes:
-  1. action=requirements → request_p (fingerprint token)
-  2. POST /sentinel/req with request_p → challenge (server token + PoW params)
-  3. action=solve with challenge → final_p + t (solved enforcement token)
-  4. Assemble {p: final_p, t, c: server_token, id: device_id, flow} → JSON string
+Fallback engine:
+  Node QuickJS (`openai_sentinel_quickjs.js` running OpenAI's `sdk.js`) — used
+  automatically when `sentinel_vm.dll` is unavailable or fails, also unified to
+  issue only ONE `/backend-api/sentinel/req` challenge per flow so `c` matches
+  across `Openai-Sentinel-Token` and `Openai-Sentinel-So-Token`.
 
 Public API:
-    get_sentinel_token_via_quickjs(session, device_id, flow, ...) -> str | None
+    get_sentinel_tokens(session, device_id, *, flow, include_so=False, ...) -> tuple[str | None, str | None]
+    get_sentinel_token_via_quickjs(session, device_id, *, flow, ...) -> str | None
+    get_session_observer_token_via_quickjs(session, device_id, *, flow, ...) -> str | None
 """
 from __future__ import annotations
 
@@ -28,18 +29,43 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from user_agent_profile import sentinel_navigator_payload as _navigator_payload
+from user_agent_profile import (
+    SENTINEL_SDK_VERSION,
+    sec_ch_ua_for_impersonate,
+    sentinel_navigator_payload as _navigator_payload,
+    user_agent_for_impersonate,
+)
 
 logger = logging.getLogger(__name__)
 
-SENTINEL_VERSION = "20260219f9f6"
+SENTINEL_VERSION = SENTINEL_SDK_VERSION
 SENTINEL_SDK_URL = f"https://sentinel.openai.com/sentinel/{SENTINEL_VERSION}/sdk.js"
 SENTINEL_REQ_URL = "https://sentinel.openai.com/backend-api/sentinel/req"
 
-# TLS-library recovery (mirror sentinel_pow): curl_cffi/BoringSSL có thể corrupt
-# state khi đổi host (login → sentinel.openai.com) hoặc chạy concurrent. Retry
-# trên Session tươi thay vì raise → fallback PoW (vốn cũng dùng session corrupt).
 _TLS_RETRY_MAX = 2
+
+# Cache last solved (device_id, flow) -> so_token so legacy callers invoking
+# get_sentinel_token_via_quickjs() followed by get_session_observer_token_via_quickjs()
+# reuse the exact same challenge `c` without a second /sentinel/req call.
+_SO_TOKEN_CACHE: dict[tuple[str, str], tuple[float, Optional[str]]] = {}
+_SO_CACHE_LOCK = threading.Lock()
+_SO_CACHE_TTL_S = 30.0
+
+
+def _cache_so_token(device_id: str, flow: str, so_token: Optional[str]) -> None:
+    with _SO_CACHE_LOCK:
+        _SO_TOKEN_CACHE[(device_id, flow)] = (time.monotonic(), so_token)
+
+
+def _pop_cached_so_token(device_id: str, flow: str) -> tuple[bool, Optional[str]]:
+    with _SO_CACHE_LOCK:
+        entry = _SO_TOKEN_CACHE.pop((device_id, flow), None)
+    if entry is None:
+        return False, None
+    ts, val = entry
+    if time.monotonic() - ts > _SO_CACHE_TTL_S:
+        return False, None
+    return True, val
 
 
 def _is_tls_library_error(exc: BaseException) -> bool:
@@ -51,12 +77,13 @@ def _is_tls_library_error(exc: BaseException) -> bool:
     return any(m in msg for m in markers)
 
 
-def _make_fresh_session(template_session: Any) -> Any:
+def _make_fresh_session(template_session: Any, impersonate: str | None = None) -> Any:
     """Session curl_cffi tươi (clear corrupt BoringSSL), copy proxy từ session gốc."""
     from curl_cffi import requests as _curl_requests
     from user_agent_profile import CURL_IMPERSONATE_PRIMARY as _IMPERSONATE
 
-    fresh = _curl_requests.Session(impersonate=_IMPERSONATE)
+    imp = impersonate or getattr(template_session, "_impersonate_token", None) or _IMPERSONATE
+    fresh = _curl_requests.Session(impersonate=imp)
     fresh.trust_env = False
     try:
         proxies = getattr(template_session, "proxies", None)
@@ -75,35 +102,35 @@ def _quickjs_script_path() -> Path:
     return Path(__file__).resolve().parent / "openai_sentinel_quickjs.js"
 
 
-def _ensure_sdk_file(session: Any, timeout_ms: int) -> Path:
-    """Download OpenAI's sdk.js to /tmp cache (one-shot per version)."""
+def _ensure_sdk_file(session: Any, timeout_ms: int, impersonate: str | None = None) -> Path:
+    """Download OpenAI's sdk.js to temp cache (one-shot per version)."""
     cache_dir = Path(tempfile.gettempdir()) / "openai-sentinel-demo" / SENTINEL_VERSION
     cache_dir.mkdir(parents=True, exist_ok=True)
     sdk_file = cache_dir / "sdk.js"
     if sdk_file.exists() and sdk_file.stat().st_size > 0:
         return sdk_file
 
-    from user_agent_profile import (
-        SEC_CH_UA,
-        SEC_CH_UA_MOBILE,
-        SEC_CH_UA_PLATFORM,
-        WINDOWS_USER_AGENT,
-    )
+    from user_agent_profile import SEC_CH_UA_MOBILE, SEC_CH_UA_PLATFORM
+
+    ua = user_agent_for_impersonate(impersonate)
+    ch_ua = sec_ch_ua_for_impersonate(impersonate)
+    headers = {
+        "accept": "*/*",
+        "accept-language": "en-US,en;q=0.9",
+        "referer": "https://auth.openai.com/",
+        "user-agent": ua,
+        "sec-fetch-dest": "script",
+        "sec-fetch-mode": "no-cors",
+        "sec-fetch-site": "same-site",
+    }
+    if ch_ua:
+        headers["sec-ch-ua"] = ch_ua
+        headers["sec-ch-ua-mobile"] = SEC_CH_UA_MOBILE
+        headers["sec-ch-ua-platform"] = SEC_CH_UA_PLATFORM
 
     resp = session.get(
         SENTINEL_SDK_URL,
-        headers={
-            "accept": "*/*",
-            "accept-language": "en-US,en;q=0.9",
-            "referer": "https://auth.openai.com/",
-            "user-agent": WINDOWS_USER_AGENT,
-            "sec-ch-ua": SEC_CH_UA,
-            "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
-            "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
-            "sec-fetch-dest": "script",
-            "sec-fetch-mode": "no-cors",
-            "sec-fetch-site": "same-site",
-        },
+        headers=headers,
         timeout=max(10, int(timeout_ms / 1000)),
     )
     if getattr(resp, "status_code", 0) != 200:
@@ -157,21 +184,11 @@ process.stdin.on('end', async () => {
 """.strip()
 
 
-# ─── Persistent Node worker (warm process — tránh cold-start V8 mỗi action) ──
-
-# Wrapper loop: đọc từng dòng JSON {id, action, sdk_file, script_file, payload,
-# timeout_ms} từ stdin, xử lý y hệt _WRAPPER_JS (set globals → eval script →
-# poll __vm_done), ghi 1 dòng JSON {id, ok, output|error} ra stdout. Tái dùng
-# 1 Node process cho nhiều action → tiết kiệm V8/Node startup (~150-300ms/lần).
 _WORKER_BOOTSTRAP_JS = r"""
 const fs = require('fs');
 const readline = require('readline');
 
-// Giữ reference setTimeout GỐC trước khi sdk/installRuntime override nó thành
-// synchronous — wrapper loop phải dùng timer thật để không kẹt event loop.
 const _origSetTimeout = setTimeout;
-
-// sdk source cache theo path (đọc 1 lần / version).
 const _sdkCache = new Map();
 function _loadSdk(file) {
   if (_sdkCache.has(file)) return _sdkCache.get(file);
@@ -180,7 +197,6 @@ function _loadSdk(file) {
   return src;
 }
 
-// Chuyển mọi console.* sang stderr để stdout chỉ chứa protocol JSON.
 const _toErr = (...a) => { try { process.stderr.write(a.map(String).join(' ') + '\n'); } catch (e) {} };
 console.log = _toErr; console.info = _toErr; console.warn = _toErr;
 console.error = _toErr; console.debug = _toErr;
@@ -226,13 +242,7 @@ rl.on('line', async (line) => {
 
 
 class SentinelNodeWorker:
-    """Persistent Node process cho sentinel — tái dùng qua nhiều action.
-
-    Giao tiếp line-protocol qua stdin/stdout (1 dòng JSON/request, 1 dòng
-    JSON/response). Tuần tự hóa bằng lock vì 1 reg có thể gọi từ thread chính
-    (sentinel #1) và thread pre-compute (sentinel #2) — tuy không overlap nhưng
-    lock đảm bảo an toàn. Tự respawn nếu process chết.
-    """
+    """Persistent Node process cho sentinel fallback — tái dùng qua nhiều action."""
 
     def __init__(self, *, node_path: str, script_file: Path, log: Callable[[str], None]) -> None:
         self._node = node_path
@@ -249,7 +259,7 @@ class SentinelNodeWorker:
             [self._node, "-e", _WORKER_BOOTSTRAP_JS],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,  # tránh deadlock khi stderr buffer đầy
+            stderr=subprocess.DEVNULL,
             text=True,
             bufsize=1,
             env={**os.environ},
@@ -295,7 +305,7 @@ class SentinelNodeWorker:
                 try:
                     resp = json.loads(out)
                 except Exception:
-                    continue  # bỏ qua dòng noise không phải protocol
+                    continue
                 if not isinstance(resp, dict) or resp.get("id") != req_id:
                     continue
                 if not resp.get("ok"):
@@ -331,7 +341,7 @@ class SentinelNodeWorker:
 
 
 def create_worker(log: Optional[Callable[[str], None]] = None) -> Optional["SentinelNodeWorker"]:
-    """Tạo persistent Node worker. None nếu script không tồn tại."""
+    """Tạo persistent Node worker khi cần fallback (nếu native Rust VM sẵn sàng thì không spawn process cho tới khi gọi run_action)."""
     log = log or (lambda m: logger.info(m))
     script = _quickjs_script_path()
     if not script.exists():
@@ -386,16 +396,16 @@ def _fetch_sentinel_challenge(
     flow: str,
     request_p: str,
     timeout_ms: int,
+    impersonate: str | None = None,
 ) -> dict:
-    from user_agent_profile import (
-        SEC_CH_UA,
-        SEC_CH_UA_MOBILE,
-        SEC_CH_UA_PLATFORM,
-        WINDOWS_USER_AGENT,
-    )
+    from user_agent_profile import SEC_CH_UA_MOBILE, SEC_CH_UA_PLATFORM
+
+    imp = impersonate or getattr(session, "_impersonate_token", None)
+    ua = user_agent_for_impersonate(imp)
+    ch_ua = sec_ch_ua_for_impersonate(imp)
 
     body = {"p": request_p, "id": device_id, "flow": flow}
-    _headers = {
+    _headers: dict[str, str] = {
         "origin": "https://sentinel.openai.com",
         "referer": (
             f"https://sentinel.openai.com/backend-api/sentinel/frame.html"
@@ -405,19 +415,19 @@ def _fetch_sentinel_challenge(
         "accept": "*/*",
         "accept-encoding": "gzip, deflate, br, zstd",
         "accept-language": "en-US,en;q=0.9",
-        "user-agent": WINDOWS_USER_AGENT,
-        "sec-ch-ua": SEC_CH_UA,
-        "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        "user-agent": ua,
         "sec-fetch-dest": "empty",
         "sec-fetch-mode": "cors",
         "sec-fetch-site": "same-origin",
     }
+    if ch_ua:
+        _headers["sec-ch-ua"] = ch_ua
+        _headers["sec-ch-ua-mobile"] = SEC_CH_UA_MOBILE
+        _headers["sec-ch-ua-platform"] = SEC_CH_UA_PLATFORM
+
     _data = json.dumps(body, separators=(",", ":"))
     _timeout = max(10, int(timeout_ms / 1000))
 
-    # Attempt trên session gốc; nếu TLS-library corruption → retry fresh session.
-    # Lỗi khác (HTTP, JSON) propagate như cũ (RuntimeError ở dưới / caller catch).
     resp = None
     for attempt in range(_TLS_RETRY_MAX + 1):
         active = session if attempt == 0 else _make_fresh_session(session)
@@ -428,7 +438,7 @@ def _fetch_sentinel_challenge(
             if not _is_tls_library_error(exc) or attempt >= _TLS_RETRY_MAX:
                 raise
             logger.warning(
-                "QuickJS /sentinel/req TLS-library error (retry %d/%d) → fresh session: %s",
+                "Sentinel /sentinel/req TLS-library error (retry %d/%d) → fresh session: %s",
                 attempt + 1, _TLS_RETRY_MAX, exc,
             )
         finally:
@@ -445,103 +455,95 @@ def _fetch_sentinel_challenge(
     return payload
 
 
-def get_session_observer_token_via_quickjs(
+def _solve_via_native_vm(
     session: Any,
-    device_id: str,
+    did: str,
     *,
     flow: str,
-    timeout_ms: int = 45000,
-    log: Optional[Callable[[str], None]] = None,
-    worker: Optional["SentinelNodeWorker"] = None,
-) -> Optional[str]:
-    """Session-observer token (header ``Openai-Sentinel-So-Token``) via sdk.js.
+    nav_payload: dict[str, Any],
+    timeout_ms: int,
+    impersonate: str | None,
+    log: Callable[[str], None],
+) -> tuple[Optional[str], Optional[str]]:
+    """Chạy in-process Rust VM (`sentinel_vm.dll`) trả về `(token, so_token)` từ 1 challenge duy nhất."""
+    from sentinel_native import is_native_available, requirements_token, solve_challenge
 
-    Mirrors ``SentinelSDK.sessionObserverToken(flow)``: fetches a fresh
-    /sentinel/req challenge for ``flow`` and, when the server marks
-    ``so.required``, runs the SDK's collector/snapshot VMs.
+    if not is_native_available():
+        return None, None
 
-    Returns the SDK's serialized token (JSON string) or None when the server
-    does not require a session-observer for ``flow`` or the QuickJS path fails
-    (reason is logged). There is no Python fallback: the token cannot be
-    produced without the SDK VM.
-    """
-    log = log or (lambda m: logger.info(m))
-    quickjs_script = _quickjs_script_path()
-    if not quickjs_script.exists():
-        log(f"[sentinel-so] QuickJS script not found: {quickjs_script}")
-        return None
+    request_p = requirements_token(nav_payload).strip()
+    if not request_p:
+        raise RuntimeError("native requirements_token returned empty")
 
-    did = str(device_id or uuid.uuid4())
-    nav_payload = _navigator_payload()
-    try:
-        sdk_file = _ensure_sdk_file(session, timeout_ms)
+    challenge = _fetch_sentinel_challenge(
+        session,
+        device_id=did,
+        flow=flow,
+        request_p=request_p,
+        timeout_ms=timeout_ms,
+        impersonate=impersonate,
+    )
+    c_value = str(challenge.get("token") or "").strip()
+    if not c_value:
+        raise RuntimeError("Sentinel challenge token is empty")
 
-        def _action(action: str, payload: dict) -> dict:
-            if worker is not None:
-                return worker.run_action(
-                    action=action, sdk_file=sdk_file, payload=payload, timeout_ms=timeout_ms,
-                )
-            return _run_quickjs_action(
-                action=action, sdk_file=sdk_file, quickjs_script=quickjs_script,
-                payload=payload, timeout_ms=timeout_ms,
-            )
+    opts = {
+        **nav_payload,
+        "flow": flow,
+        "device_id": did,
+        "challenge_proof": request_p,
+        "cookie": f"oai-did={did}",
+    }
+    raw_out = solve_challenge(challenge, opts)
+    parsed = json.loads(raw_out)
+    if not isinstance(parsed, dict):
+        raise RuntimeError("native solve_challenge returned non-dict")
 
-        requirements = _action("requirements", {"device_id": did, **nav_payload})
-        request_p = str(requirements.get("request_p") or "").strip()
-        if not request_p:
-            log("[sentinel-so] QuickJS requirements did not return request_p")
-            return None
-
-        challenge = _fetch_sentinel_challenge(
-            session, device_id=did, flow=flow, request_p=request_p, timeout_ms=timeout_ms,
+    so_raw = parsed.pop("_so", None) or parsed.pop("so", None) or ""
+    token = json.dumps(parsed, separators=(",", ":"), ensure_ascii=False)
+    so_token: Optional[str] = None
+    if so_raw:
+        so_value = (
+            so_raw
+            if isinstance(so_raw, str)
+            else json.dumps(so_raw, separators=(",", ":"), ensure_ascii=False)
         )
-        so = challenge.get("so")
-        if not (isinstance(so, dict) and so.get("required") is True):
-            log(f"[sentinel-so] server does not require session observer for flow={flow}")
-            return None
-
-        result = _action(
-            "so_token",
+        so_token = json.dumps(
             {
-                "device_id": did,
+                "so": so_value,
+                "c": str(parsed.get("c") or c_value),
+                "id": did,
                 "flow": flow,
-                "request_p": request_p,
-                "challenge": challenge,
-                **nav_payload,
             },
+            separators=(",", ":"),
+            ensure_ascii=False,
         )
-        so_token = str(result.get("so_token") or "").strip()
-        if not so_token:
-            log("[sentinel-so] QuickJS so_token returned empty")
-            return None
-        log(f"[sentinel-so] QuickJS OK (flow={flow} len={len(so_token)})")
-        return so_token
-    except Exception as e:
-        log(f"[sentinel-so] QuickJS error: {e}")
-        return None
+    log(
+        f"[sentinel] Native VM OK (flow={flow} len={len(token)}"
+        f"{f' so_len={len(so_token)}' if so_token else ''})"
+    )
+    return token, so_token
 
 
-def get_sentinel_token_via_quickjs(
+def _solve_via_node_quickjs(
     session: Any,
-    device_id: str,
+    did: str,
     *,
-    flow: str = "authorize_continue",
-    timeout_ms: int = 45000,
-    log: Optional[Callable[[str], None]] = None,
-    worker: Optional["SentinelNodeWorker"] = None,
-) -> Optional[str]:
-    """Run QuickJS sentinel path. Returns JSON string on success, None on failure.
-
-    Caller should fall back to sentinel_pow.get_sentinel_token() on None.
-
-    Nếu ``worker`` được truyền → chạy action qua persistent Node process (warm,
-    tránh cold-start). Nếu None → spawn Node one-shot mỗi action (hành vi cũ).
-    """
-    log = log or (lambda m: logger.info(m))
+    flow: str,
+    include_so: bool,
+    nav_payload: dict[str, Any],
+    timeout_ms: int,
+    impersonate: str | None,
+    log: Callable[[str], None],
+    worker: Optional["SentinelNodeWorker"],
+) -> tuple[Optional[str], Optional[str]]:
+    """Fallback Node QuickJS — cũng chỉ gọi `/sentinel/req` 1 lần duy nhất cho cả `token` và `so_token`."""
     quickjs_script = _quickjs_script_path()
     if not quickjs_script.exists():
         log(f"[sentinel] QuickJS script not found: {quickjs_script}")
-        return None
+        return None, None
+
+    sdk_file = _ensure_sdk_file(session, timeout_ms, impersonate=impersonate)
 
     def _action(action: str, payload: dict) -> dict:
         if worker is not None:
@@ -559,62 +561,171 @@ def get_sentinel_token_via_quickjs(
             timeout_ms=timeout_ms,
         )
 
+    requirements = _action("requirements", {"device_id": did, **nav_payload})
+    request_p = str(requirements.get("request_p") or "").strip()
+    if not request_p:
+        log("[sentinel] QuickJS requirements did not return request_p")
+        return None, None
+
+    challenge = _fetch_sentinel_challenge(
+        session,
+        device_id=did,
+        flow=flow,
+        request_p=request_p,
+        timeout_ms=timeout_ms,
+        impersonate=impersonate,
+    )
+    c_value = str(challenge.get("token") or "").strip()
+    if not c_value:
+        log("[sentinel] Challenge token is empty")
+        return None, None
+
+    solved = _action(
+        "solve",
+        {
+            "device_id": did,
+            "flow": flow,
+            "include_so": bool(include_so),
+            "request_p": request_p,
+            "challenge": challenge,
+            **nav_payload,
+        },
+    )
+    final_p = str(solved.get("final_p") or solved.get("p") or "").strip()
+    if not final_p:
+        log("[sentinel] QuickJS solve did not return final_p")
+        return None, None
+
+    t_raw = solved.get("t")
+    t_value = "" if t_raw is None else str(t_raw).strip()
+    if not t_value:
+        log("[sentinel] QuickJS solve did not return valid t")
+        return None, None
+
+    token = json.dumps(
+        {"p": final_p, "t": t_value, "c": c_value, "id": did, "flow": flow},
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    so_raw = solved.get("so_token")
+    so_token = str(so_raw).strip() if so_raw else None
+    if not so_token:
+        so_token = None
+
+    log(
+        f"[sentinel] QuickJS OK (flow={flow} p={len(final_p)} t={len(t_value)} c={len(c_value)}"
+        f"{f' so={len(so_token)}' if so_token else ''})"
+    )
+    return token, so_token
+
+
+def get_sentinel_tokens(
+    session: Any,
+    device_id: str,
+    *,
+    flow: str = "authorize_continue",
+    include_so: bool = False,
+    page_url: str = "https://auth.openai.com/",
+    impersonate: str | None = None,
+    timeout_ms: int = 45000,
+    log: Optional[Callable[[str], None]] = None,
+    worker: Optional["SentinelNodeWorker"] = None,
+) -> tuple[Optional[str], Optional[str]]:
+    """Lấy `(sentinel_token, so_token)` trong **1 lần gọi `/sentinel/req` duy nhất**.
+
+    Thứ tự ưu tiên:
+      1. `sentinel_vm.dll` (Rust FFI in-process) — nhanh (~2ms), có synthetic biometrics cho `_so`.
+      2. `Node QuickJS` (`openai_sentinel_quickjs.js`) — fallback tự động nếu DLL lỗi/tắt.
+    """
+    log = log or (lambda m: logger.info(m))
     did = str(device_id or uuid.uuid4())
-    # Navigator persona (UA + language + hardware) — phải pass vào sdk.js để
-    # navigator.userAgent khớp Windows Chrome thực tế. Trước refactor không pass
-    # → sdk.js thấy navigator.userAgent="Mozilla/5.0" (default trong JS) →
-    # fingerprint cực kỳ generic, deep verification fail.
-    nav_payload = _navigator_payload()
+    imp = impersonate or getattr(session, "_impersonate_token", None)
+    nav_payload = _navigator_payload(device_id=did, impersonate=imp, page_url=page_url)
+
+    # 1. Primary: Native Rust VM (`sentinel_vm.dll`)
     try:
-        sdk_file = _ensure_sdk_file(session, timeout_ms)
-
-        # Pass 1: generate requirements token (fingerprint)
-        requirements = _action(
-            "requirements",
-            {"device_id": did, **nav_payload},
+        token, so_token = _solve_via_native_vm(
+            session,
+            did,
+            flow=flow,
+            nav_payload=nav_payload,
+            timeout_ms=timeout_ms,
+            impersonate=imp,
+            log=log,
         )
-        request_p = str(requirements.get("request_p") or "").strip()
-        if not request_p:
-            log("[sentinel] QuickJS requirements did not return request_p")
-            return None
+        if token:
+            _cache_so_token(did, flow, so_token)
+            return token, (so_token if include_so else None)
+    except Exception as exc:
+        log(f"[sentinel] Native VM error, falling back to QuickJS: {exc}")
 
-        # Pass 2: fetch challenge from server
-        challenge = _fetch_sentinel_challenge(
-            session, device_id=did, flow=flow, request_p=request_p, timeout_ms=timeout_ms,
+    # 2. Fallback: Node QuickJS
+    try:
+        token, so_token = _solve_via_node_quickjs(
+            session,
+            did,
+            flow=flow,
+            include_so=True,
+            nav_payload=nav_payload,
+            timeout_ms=timeout_ms,
+            impersonate=imp,
+            log=log,
+            worker=worker,
         )
-        c_value = str(challenge.get("token") or "").strip()
-        if not c_value:
-            log("[sentinel] Challenge token is empty")
-            return None
+        if token:
+            _cache_so_token(did, flow, so_token)
+            return token, (so_token if include_so else None)
+    except Exception as exc:
+        log(f"[sentinel] QuickJS error: {exc}")
 
-        # Pass 3: solve challenge
-        solved = _action(
-            "solve",
-            {
-                "device_id": did,
-                "request_p": request_p,
-                "challenge": challenge,
-                **nav_payload,
-            },
-        )
-        final_p = str(solved.get("final_p") or solved.get("p") or "").strip()
-        if not final_p:
-            log("[sentinel] QuickJS solve did not return final_p")
-            return None
+    return None, None
 
-        t_raw = solved.get("t")
-        t_value = "" if t_raw is None else str(t_raw).strip()
-        if not t_value:
-            log("[sentinel] QuickJS solve did not return valid t")
-            return None
 
-        token = json.dumps(
-            {"p": final_p, "t": t_value, "c": c_value, "id": did, "flow": flow},
-            separators=(",", ":"),
-            ensure_ascii=False,
-        )
-        log(f"[sentinel] QuickJS OK (p={len(final_p)} t={len(t_value)} c={len(c_value)})")
-        return token
-    except Exception as e:
-        log(f"[sentinel] QuickJS error: {e}")
-        return None
+def get_sentinel_token_via_quickjs(
+    session: Any,
+    device_id: str,
+    *,
+    flow: str = "authorize_continue",
+    timeout_ms: int = 45000,
+    log: Optional[Callable[[str], None]] = None,
+    worker: Optional["SentinelNodeWorker"] = None,
+) -> Optional[str]:
+    """Backward-compatible wrapper: trả `sentinel_token` (và cache sẵn `so_token` cùng `c`)."""
+    token, _ = get_sentinel_tokens(
+        session,
+        device_id,
+        flow=flow,
+        include_so=True,
+        timeout_ms=timeout_ms,
+        log=log,
+        worker=worker,
+    )
+    return token
+
+
+def get_session_observer_token_via_quickjs(
+    session: Any,
+    device_id: str,
+    *,
+    flow: str,
+    timeout_ms: int = 45000,
+    log: Optional[Callable[[str], None]] = None,
+    worker: Optional["SentinelNodeWorker"] = None,
+) -> Optional[str]:
+    """Backward-compatible wrapper: trả `so_token` đã sinh cùng challenge với `get_sentinel_token_via_quickjs`."""
+    did = str(device_id or "")
+    if did:
+        found, cached_so = _pop_cached_so_token(did, flow)
+        if found:
+            return cached_so
+
+    _, so_token = get_sentinel_tokens(
+        session,
+        device_id,
+        flow=flow,
+        include_so=True,
+        timeout_ms=timeout_ms,
+        log=log,
+        worker=worker,
+    )
+    return so_token

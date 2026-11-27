@@ -1216,9 +1216,9 @@ async def _drive_signup_flow(
     raise BrowserPhaseError(f"flow timeout {overall_timeout}s. last URL: {page.url}, last screen: {last_screen}")
 
 
-async def _check_about_you_extras(page, *, log) -> None:
-    """Check + handle các element bổ sung trên /about-you (checkbox TOS, select, etc.)."""
-    # Checkbox — check tất cả unchecked checkboxes (TOS, marketing opt-in, etc.)
+async def _check_about_you_extras(page, *, birthdate: str = "", log) -> None:
+    """Check + handle các element bổ sung trên /about-you (checkbox TOS, Radix role=checkbox, React-Aria hidden select, etc.)."""
+    # 1. Native input[type="checkbox"] — check tất cả unchecked checkboxes
     try:
         checkboxes = page.locator('input[type="checkbox"]')
         count = await checkboxes.count()
@@ -1236,7 +1236,50 @@ async def _check_about_you_extras(page, *, log) -> None:
     except Exception:
         pass
 
-    # Select dropdowns — nếu có select chưa chọn, chọn option đầu tiên có value
+    # 2. Radix / React-Aria [role="checkbox"][aria-checked="false"]
+    try:
+        role_cbs = page.locator('[role="checkbox"]')
+        rcount = await role_cbs.count()
+        for i in range(rcount):
+            rcb = role_cbs.nth(i)
+            if await rcb.is_visible(timeout=250):
+                aria_checked = (await rcb.get_attribute("aria-checked") or "").lower()
+                if aria_checked in ("false", "mixed", ""):
+                    await rcb.click(timeout=2000)
+                    log(f"[browser] /about-you clicked role=checkbox #{i}")
+    except Exception:
+        pass
+
+    # 3. React-Aria hidden <select> cho ngày/tháng/năm + select dropdowns thường
+    if birthdate and "-" in birthdate:
+        try:
+            b_year, b_month, b_day = birthdate.split("-")
+            await page.evaluate(
+                """([y, m, d]) => {
+                    const selects = document.querySelectorAll('[data-testid="hidden-select-container"] select, select');
+                    for (const sel of selects) {
+                        if (sel.value) continue;
+                        const label = ((sel.name || '') + ' ' + (sel.id || '') + ' ' + (sel.getAttribute('aria-label') || '')).toLowerCase();
+                        const opts = [...sel.options].map(o => o.value);
+                        let target = null;
+                        if (label.includes('year') || opts.includes(y)) target = opts.includes(y) ? y : null;
+                        else if (label.includes('month') && (opts.includes(String(Number(m))) || opts.includes(m))) {
+                            target = opts.includes(m) ? m : String(Number(m));
+                        } else if (label.includes('day') && (opts.includes(String(Number(d))) || opts.includes(d))) {
+                            target = opts.includes(d) ? d : String(Number(d));
+                        }
+                        if (target) {
+                            sel.value = target;
+                            sel.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    }
+                }""",
+                [b_year, b_month, b_day],
+            )
+        except Exception:
+            pass
+
+    # 4. Select dropdowns thường chưa có giá trị
     try:
         selects = page.locator("select")
         count = await selects.count()
@@ -1245,7 +1288,6 @@ async def _check_about_you_extras(page, *, log) -> None:
             if await sel.is_visible(timeout=300):
                 val = await sel.input_value()
                 if not val:
-                    # Chọn option đầu tiên có value thực
                     first_option = await sel.evaluate("""
                         (el) => {
                             const opts = [...el.options].filter(o => o.value && o.value !== '');
@@ -1457,7 +1499,7 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
 
     page.on("response", _on_resp)
     try:
-        # Name input
+        # Name input (hỗ trợ cả 1 ô full name lẫn biến thể tách 2 ô first_name + last_name)
         name_input = None
         for sel in ('input[name="name"]', 'input[autocomplete="name"]', 'input[id*="name" i]'):
             try:
@@ -1466,13 +1508,43 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
                 break
             except Exception:
                 continue
-        if not name_input:
-            raise BrowserPhaseError("không tìm thấy name input trên /about-you")
 
-        await page.click(name_input, force=True, timeout=3000)
-        await page.fill(name_input, "")
-        await page.type(name_input, name, delay=80)
-        await asyncio.sleep(0.2)
+        parts = [p for p in (name or "Alex Smith").strip().split() if p]
+        first_name = parts[0] if parts else "Alex"
+        last_name = " ".join(parts[1:]) if len(parts) > 1 else "Smith"
+
+        first_sel = None
+        last_sel = None
+        for sel in ('input[name="first_name"]', 'input[name="given-name"]', 'input[autocomplete="given-name"]'):
+            try:
+                if await page.locator(sel).first.is_visible(timeout=300):
+                    first_sel = sel
+                    break
+            except Exception:
+                continue
+        for sel in ('input[name="last_name"]', 'input[name="family-name"]', 'input[autocomplete="family-name"]'):
+            try:
+                if await page.locator(sel).first.is_visible(timeout=300):
+                    last_sel = sel
+                    break
+            except Exception:
+                continue
+
+        if first_sel and last_sel:
+            await page.click(first_sel, force=True, timeout=3000)
+            await page.fill(first_sel, "")
+            await page.type(first_sel, first_name, delay=75)
+            await page.click(last_sel, force=True, timeout=3000)
+            await page.fill(last_sel, "")
+            await page.type(last_sel, last_name, delay=75)
+            await asyncio.sleep(0.2)
+        elif name_input:
+            await page.click(name_input, force=True, timeout=3000)
+            await page.fill(name_input, "")
+            await page.type(name_input, name, delay=80)
+            await asyncio.sleep(0.2)
+        else:
+            raise BrowserPhaseError("không tìm thấy name input trên /about-you")
 
         # Age (parse from birthdate)
         try:
@@ -1520,7 +1592,7 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
         await asyncio.sleep(0.3)
 
         # Handle unchecked checkboxes/TOS trước submit — OpenAI có thể thêm field mới
-        await _check_about_you_extras(page, log=log)
+        await _check_about_you_extras(page, birthdate=birthdate, log=log)
 
         # Submit
         await _click_submit_about_you(page, log=log)
@@ -1605,7 +1677,7 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
                                     f"/about-you fatal error_code: {fatal_code}"
                                 )
                     # Re-check extras (checkbox/TOS xuất hiện sau render)
-                    await _check_about_you_extras(page, log=log)
+                    await _check_about_you_extras(page, birthdate=birthdate, log=log)
                     # Thử submit lại với chiến thuật escalating
                     if submit_attempts <= 3:
                         await _click_submit_about_you(page, log=log)
@@ -1651,6 +1723,28 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
             page.remove_listener("response", _on_resp)
         except Exception:
             pass
+
+
+async def _dismiss_post_login_onboarding(page, *, log) -> None:
+    """Đóng các modal onboarding / cookie banner trên chatgpt.com sau khi đăng ký xong."""
+    if "chatgpt.com" not in (page.url or ""):
+        return
+    for selector in (
+        'button:has-text("Okay, let\'s go")',
+        'button:has-text("Get started")',
+        'button:has-text("Start using ChatGPT")',
+        'button:has-text("Maybe later")',
+        'button:has-text("Skip")',
+        'button:has-text("Reject non-essential")',
+    ):
+        try:
+            btn = page.locator(selector).first
+            if await btn.is_visible(timeout=250):
+                await btn.click(timeout=1500)
+                log(f"[browser] dismissed post-login onboarding: {selector}")
+                await asyncio.sleep(0.2)
+        except Exception:
+            continue
 
 
 async def _wait_chatgpt_session(ctx, page, *, timeout_seconds: float, log) -> None:
@@ -1866,6 +1960,7 @@ async def _drive_signup_in_context(
             or await _extract_state_from_url(page, log=log)
         )
         cookies = await ctx.cookies()
+        await _dismiss_post_login_onboarding(page, log=log)
         await fetch_session_inline(page)
         await enroll_2fa_inline(page)
         return callback_url, otp_seconds, state or "", cookies

@@ -514,8 +514,9 @@ def web_cmd(
     signal.signal(signal.SIGINT, _quiet_shutdown)
 
     try:
+        from web.server import app as _web_app
         uvicorn.run(
-            "gpt_signup_hybrid.web.server:app",
+            "web.server:app" if not reload else "web.server:app",
             host=host,
             port=port,
             reload=reload,

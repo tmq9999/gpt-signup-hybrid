@@ -116,10 +116,15 @@ if browsers_dir.is_dir():
             datas.append((str(Path(root) / f), str(rel_root)))
 
 
-# --- Generated expire constant ---
+# --- Generated expire constant & Sentinel native/JS assets ---
 expire_const = PROJECT_ROOT / "_expire_const.py"
 if expire_const.is_file():
     datas.append((str(expire_const), "."))
+
+for sentinel_asset in ("sentinel_vm.dll", "openai_sentinel_quickjs.js"):
+    asset_path = PROJECT_ROOT / sentinel_asset
+    if asset_path.is_file():
+        datas.append((str(asset_path), "."))
 
 
 block_cipher = None

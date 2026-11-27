@@ -12,7 +12,7 @@ async ({email, deviceId, loggingId, callbackUrl}) => {
         const params = new URLSearchParams({
             'prompt': 'login',
             'ext-oai-did': deviceId,
-            'ext-passkey-client-capabilities': '01001',
+            'ext-passkey-client-capabilities': '11111',
             'screen_hint': 'login_or_signup',
         });
         if (loggingId) params.set('auth_session_logging_id', loggingId);

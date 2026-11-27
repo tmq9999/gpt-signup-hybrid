@@ -43,6 +43,8 @@ from user_agent_profile import (
     SEC_CH_UA_PLATFORM,
     WINDOWS_USER_AGENT,
     high_entropy_client_hints,
+    sec_ch_ua_for_impersonate,
+    user_agent_for_impersonate,
 )
 
 logger = logging.getLogger(__name__)
@@ -97,6 +99,8 @@ def _datadog_trace_headers() -> dict[str, str]:
 def _create_session(proxy: str | None, impersonate: str = _UA_IMPERSONATE_PRIMARY) -> curl_requests.Session:
     session = curl_requests.Session(impersonate=impersonate)
     session.trust_env = False
+    session._impersonate_token = impersonate
+    session._doc_nav_id = str(uuid.uuid4())
     if proxy:
         normalized = proxy
         if proxy.startswith("socks5://"):
@@ -156,34 +160,57 @@ def _is_rotatable_error(exc: BaseException) -> bool:
 # ─── Sentinel ─────────────────────────────────────────────────────────
 
 
-def _get_sentinel_token(session, device_id: str, flow: str, log: Callable, worker=None) -> str:
-    """Get sentinel token: QuickJS primary → Python PoW fallback.
+def _get_sentinel_tokens_pair(
+    session,
+    device_id: str,
+    flow: str,
+    log: Callable,
+    *,
+    include_so: bool = False,
+    page_url: str = "https://auth.openai.com/",
+    worker=None,
+) -> tuple[str, str | None]:
+    """Lấy `(sentinel_token, so_token)` trong **1 lần gọi `/sentinel/req` duy nhất**.
 
-    ``worker`` (SentinelNodeWorker | None): nếu có → dùng persistent Node process
-    (warm) thay vì spawn one-shot mỗi action.
+    Thứ tự ưu tiên:
+      1. `sentinel_vm.dll` (Rust FFI in-process)
+      2. `Node QuickJS` (`openai_sentinel_quickjs.js`)
+      3. `sentinel_pow.py` (25-tuple Python PoW fallback, chỉ khi cả 2 engine trên bị tắt/lỗi)
     """
     disable_quickjs = os.getenv("OPENAI_SENTINEL_DISABLE_QUICKJS", "0").lower() in (
         "1", "true", "yes",
     )
+    imp = getattr(session, "_impersonate_token", None)
 
     if not disable_quickjs:
         try:
-            from sentinel_quickjs import get_sentinel_token_via_quickjs
-            token = get_sentinel_token_via_quickjs(
+            from sentinel_quickjs import get_sentinel_tokens
+            token, so_token = get_sentinel_tokens(
                 session,
                 device_id,
                 flow=flow,
+                include_so=include_so,
+                page_url=page_url,
+                impersonate=imp,
                 log=log,
                 worker=worker,
             )
             if token:
-                return token
-            log("[sentinel] QuickJS failed, falling back to Python PoW")
+                return token, so_token
+            log("[sentinel] Native VM + QuickJS failed, falling back to Python PoW")
         except Exception as e:
-            log(f"[sentinel] QuickJS import/call error, fallback: {e}")
+            log(f"[sentinel] Sentinel engine error, fallback to PoW: {e}")
 
     from sentinel_pow import get_sentinel_token as _pow_token
-    return _pow_token(session, device_id, flow=flow)
+    return _pow_token(session, device_id, flow=flow), None
+
+
+def _get_sentinel_token(session, device_id: str, flow: str, log: Callable, worker=None) -> str:
+    """Get sentinel token: Rust VM primary → Node QuickJS → Python PoW fallback."""
+    token, _ = _get_sentinel_tokens_pair(
+        session, device_id, flow, log, include_so=True, worker=worker,
+    )
+    return token
 
 
 _CREATE_ACCOUNT_SENTINEL_FLOW = "oauth_create_account"
@@ -191,14 +218,9 @@ _OTP_VALIDATE_SENTINEL_FLOW = "email_otp_validate"
 
 
 def _get_sentinel_so_token(session, device_id: str, flow: str, log: Callable, worker=None) -> str | None:
-    """Session-observer token for header ``Openai-Sentinel-So-Token``.
-
-    Returns None (header omitted) when QuickJS is disabled, the server does not
-    require a session observer for ``flow``, or the SDK VM fails (logged by
-    sentinel_quickjs). No fallback: the token only exists via the SDK VM.
-    """
+    """Session-observer token for header ``Openai-Sentinel-So-Token`` (reuses cached `c` from same step)."""
     if os.getenv("OPENAI_SENTINEL_DISABLE_QUICKJS", "0").lower() in ("1", "true", "yes"):
-        log("[sentinel-so] QuickJS disabled → no So-Token")
+        log("[sentinel-so] QuickJS/Native disabled → no So-Token")
         return None
     from sentinel_quickjs import get_session_observer_token_via_quickjs
     return get_session_observer_token_via_quickjs(
@@ -209,7 +231,36 @@ def _get_sentinel_so_token(session, device_id: str, flow: str, log: Callable, wo
 # ─── Common headers ──────────────────────────────────────────────────
 
 
-def _common_headers(referer: str = "https://chatgpt.com/") -> dict[str, str]:
+def _session_ua_headers(session=None) -> dict[str, str]:
+    """Trả về User-Agent và low-entropy sec-ch-ua khớp với TLS impersonate của session."""
+    imp = getattr(session, "_impersonate_token", None) if session is not None else None
+    ua = user_agent_for_impersonate(imp)
+    ch_ua = sec_ch_ua_for_impersonate(imp)
+    out: dict[str, str] = {"User-Agent": ua}
+    if ch_ua:
+        out["sec-ch-ua"] = ch_ua
+        out["sec-ch-ua-mobile"] = SEC_CH_UA_MOBILE
+        out["sec-ch-ua-platform"] = SEC_CH_UA_PLATFORM
+    return out
+
+
+def _auth_flow_headers(session=None) -> dict[str, str]:
+    """Headers XHR SPA trên auth.openai.com (`x-openai-document-navigation-id` + `x-access-flow-invocation-id`)."""
+    doc_nav_id = getattr(session, "_doc_nav_id", None) if session is not None else None
+    if not doc_nav_id:
+        doc_nav_id = str(uuid.uuid4())
+        if session is not None:
+            try:
+                session._doc_nav_id = doc_nav_id
+            except Exception:
+                pass
+    return {
+        "x-openai-document-navigation-id": doc_nav_id,
+        "x-access-flow-invocation-id": str(uuid.uuid4()),
+    }
+
+
+def _common_headers(referer: str = "https://chatgpt.com/", session=None) -> dict[str, str]:
     origin = "https://chatgpt.com"
     try:
         parsed = urlparse(referer)
@@ -223,17 +274,11 @@ def _common_headers(referer: str = "https://chatgpt.com/") -> dict[str, str]:
         "Accept-Language": "en-US,en;q=0.9",
         "Referer": referer,
         "Origin": origin,
-        "User-Agent": USER_AGENT,
-        # Client Hints — Chrome desktop luôn gửi 3 header này (low-entropy hints,
-        # không cần Accept-CH). Bắt buộc đồng bộ với USER_AGENT để tránh mismatch.
-        "sec-ch-ua": SEC_CH_UA,
-        "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **_session_ua_headers(session),
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
     }
-    # High-entropy hints chỉ có trên traffic authenticated chatgpt.com (backend-api,
-    # api/auth). Traffic thật tới auth.openai.com không mang chúng → không thêm.
-    if urlparse(origin).hostname == "chatgpt.com":
-        headers.update(high_entropy_client_hints())
     headers.update(_datadog_trace_headers())
     return headers
 
@@ -298,10 +343,7 @@ def _prime_chatgpt_session(session, log: Callable) -> None:
         "Accept-Language": "en-US,en;q=0.9",
         "Accept-Encoding": "gzip, deflate, br, zstd",
         "Referer": "https://chatgpt.com/",
-        "User-Agent": USER_AGENT,
-        "sec-ch-ua": SEC_CH_UA,
-        "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **_session_ua_headers(session),
         "Sec-Fetch-Dest": "document",
         "Sec-Fetch-Mode": "navigate",
         "Sec-Fetch-Site": "same-origin",
@@ -332,7 +374,7 @@ def _step_csrf(session, log: Callable) -> str:
     """
     _prime_chatgpt_session(session, log)
     log("[request] [1/9] Fetching CSRF token...")
-    headers = _common_headers("https://chatgpt.com/auth/login")
+    headers = _common_headers("https://chatgpt.com/auth/login", session=session)
     resp = _get_retrying_cloudflare_403(
         session, "https://chatgpt.com/api/auth/csrf", log, tag="Cloudflare",
         headers=headers, timeout=30,
@@ -406,13 +448,13 @@ def _step_auth_url(session, csrf_token: str, log: Callable, device_id: str = "",
     login_hint={email} for login flow (lets server route to password/verify directly).
     """
     log("[request] [2/8] Getting authorize URL...")
-    headers = _common_headers("https://chatgpt.com/auth/login")
+    headers = _common_headers("https://chatgpt.com/auth/login", session=session)
     headers["Content-Type"] = "application/x-www-form-urlencoded"
 
-    # Query params matching browser (_nextauth_bootstrap.py)
+    # Query params matching latest browser HAR (ext-passkey-client-capabilities=11111)
     params = {
         "prompt": "login",
-        "ext-passkey-client-capabilities": "01001",
+        "ext-passkey-client-capabilities": "11111",
         "screen_hint": "login_or_signup",
     }
     if device_id:
@@ -511,10 +553,12 @@ def _step_oauth_init(session, auth_url: str, log: Callable) -> str:
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Referer": "https://chatgpt.com/auth/login",
-        "User-Agent": USER_AGENT,
-        "sec-ch-ua": SEC_CH_UA,
-        "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **_session_ua_headers(session),
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "cross-site",
+        "Sec-Fetch-User": "?1",
+        "Upgrade-Insecure-Requests": "1",
     }
     resp = None
     for attempt in range(1, _AUTHORIZE_MAX_ATTEMPTS + 1):
@@ -533,6 +577,15 @@ def _step_oauth_init(session, auth_url: str, log: Callable) -> str:
         reason = "" if has_auth_session else f" (no {_AUTH_SESSION_COOKIE} cookie)"
         raise RequestPhaseError(f"authorize failed: HTTP {resp.status_code}{reason}")
 
+    final_authorize_url = str(getattr(resp, "url", "") or "")
+    if "/log-in/password" in final_authorize_url:
+        raise RequestPhaseError(
+            "email đã được đăng ký (authorize routed to /log-in/password; invalid_auth_step)"
+        )
+
+    # Reset document navigation ID khi load trang document auth.openai.com mới
+    session._doc_nav_id = str(uuid.uuid4())
+
     # Extract device_id from cookies (lọc theo domain, tránh CookieConflict)
     device_id = _jar_cookie_value(session, "oai-did", _OPENAI_DOMAIN_SUFFIXES)
     if not device_id:
@@ -541,6 +594,29 @@ def _step_oauth_init(session, auth_url: str, log: Callable) -> str:
     else:
         log(f"[request] Device ID: {device_id}")
     return device_id
+
+
+def _check_client_auth_session_dump(session, referer: str, log: Callable) -> dict[str, Any]:
+    """GET /api/accounts/client_auth_session_dump để kiểm tra trạng thái auth session trên server.
+
+    Phát hiện sớm:
+      - ``passwordless_login_magic_link_sent``: email đã tồn tại trên hệ thống.
+      - ``passwordless_email_otp_send_pending``: trạng thái chờ gửi OTP.
+    """
+    try:
+        headers = _common_headers(referer, session=session)
+        resp = session.get(
+            "https://auth.openai.com/api/accounts/client_auth_session_dump",
+            headers=headers,
+            timeout=15,
+        )
+        if getattr(resp, "status_code", 0) != 200:
+            return {}
+        data = resp.json()
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:
+        log(f"[request] client_auth_session_dump skipped: {exc}")
+        return {}
 
 
 def _step_authorize_continue(
@@ -552,13 +628,17 @@ def _step_authorize_continue(
     device_id: str,
     log: Callable,
 ) -> dict:
-    """POST authorize/continue — submit email to auth state machine."""
-    headers = _common_headers(referer)
+    """POST authorize/continue — submit email to auth state machine.
+
+    LƯU Ý: Trình duyệt thật KHÔNG gửi header ``oai-device-id`` lên ``auth.openai.com``
+    (device_id đi qua cookie ``oai-did``).
+    """
+    _ = device_id
+    headers = _common_headers(referer, session=session)
     headers["Content-Type"] = "application/json"
+    headers.update(_auth_flow_headers(session))
     if sentinel_token:
         headers["openai-sentinel-token"] = sentinel_token
-    if device_id:
-        headers["oai-device-id"] = device_id
 
     payload = {
         "username": {"value": email, "kind": "email"},
@@ -589,21 +669,21 @@ def _step_register_password(session, email: str, password: str, device_id: str, 
     try:
         session.get(
             "https://auth.openai.com/create-account/password",
-            headers=_common_headers("https://auth.openai.com/create-account"),
+            headers=_common_headers("https://auth.openai.com/create-account", session=session),
             timeout=15,
         )
+        session._doc_nav_id = str(uuid.uuid4())
     except Exception:
         pass
 
     # Refresh sentinel for username_password_create flow
     sentinel = _get_sentinel_token(session, device_id, "username_password_create", log)
 
-    headers = _common_headers("https://auth.openai.com/create-account/password")
+    headers = _common_headers("https://auth.openai.com/create-account/password", session=session)
     headers["Content-Type"] = "application/json"
+    headers.update(_auth_flow_headers(session))
     if sentinel:
         headers["openai-sentinel-token"] = sentinel
-    if device_id:
-        headers["oai-device-id"] = device_id
 
     resp = session.post(
         "https://auth.openai.com/api/accounts/user/register",
@@ -620,10 +700,9 @@ def _step_register_password(session, email: str, password: str, device_id: str, 
 
 def _step_send_otp(session, device_id: str, log: Callable) -> None:
     """Step 6a: Trigger OTP email delivery."""
+    _ = device_id
     log("[request] [6/9] Sending OTP...")
-    headers = _common_headers("https://auth.openai.com/create-account/password")
-    if device_id:
-        headers["oai-device-id"] = device_id
+    headers = _common_headers("https://auth.openai.com/create-account/password", session=session)
 
     resp = session.get(
         "https://auth.openai.com/api/accounts/email-otp/send",
@@ -632,28 +711,50 @@ def _step_send_otp(session, device_id: str, log: Callable) -> None:
     )
     if resp.status_code != 200:
         # Fallback: try passwordless send
-        headers2 = _common_headers("https://auth.openai.com/create-account/password")
+        headers2 = _common_headers("https://auth.openai.com/create-account/password", session=session)
         headers2["Content-Type"] = "application/json"
-        if device_id:
-            headers2["oai-device-id"] = device_id
+        headers2.update(_auth_flow_headers(session))
         resp2 = session.post(
             "https://auth.openai.com/api/accounts/passwordless/send-otp",
             headers=headers2,
+            json={},
             timeout=30,
         )
         if resp2.status_code != 200:
             raise RequestPhaseError(
                 f"OTP send failed: primary={resp.status_code} fallback={resp2.status_code}"
             )
+    # Kiểm tra client_auth_session_dump sau khi gửi OTP để bắt sớm magic_link hoặc kẹt send_pending
+    dump = _check_client_auth_session_dump(
+        session, "https://auth.openai.com/email-verification", log,
+    )
+    if dump.get("passwordless_login_magic_link_sent") is True:
+        raise RequestPhaseError(
+            "email đã được đăng ký (passwordless_login_magic_link_sent; invalid_auth_step)"
+        )
+    if dump.get("passwordless_email_otp_send_pending") is True:
+        log("[request] client_auth_session_dump: passwordless_email_otp_send_pending=True → trigger passwordless/send-otp")
+        headers_retry = _common_headers("https://auth.openai.com/email-verification", session=session)
+        headers_retry["Content-Type"] = "application/json"
+        headers_retry.update(_auth_flow_headers(session))
+        try:
+            session.post(
+                "https://auth.openai.com/api/accounts/passwordless/send-otp",
+                headers=headers_retry,
+                json={},
+                timeout=30,
+            )
+        except Exception as exc:
+            log(f"[request] passwordless/send-otp retry failed: {exc}")
     log("[request] OTP sent")
 
 
 def _step_resend_otp(session, device_id: str, log: Callable) -> bool:
     """Resend OTP (for existing account flow)."""
-    headers = _common_headers("https://auth.openai.com/email-verification")
+    _ = device_id
+    headers = _common_headers("https://auth.openai.com/email-verification", session=session)
     headers["Content-Type"] = "application/json"
-    if device_id:
-        headers["oai-device-id"] = device_id
+    headers.update(_auth_flow_headers(session))
     resp = session.post(
         "https://auth.openai.com/api/accounts/email-otp/resend",
         headers=headers,
@@ -672,30 +773,27 @@ def _step_verify_otp(
 ) -> dict:
     """Step 7: Verify OTP code.
 
-    raise_on_fail=True (mặc định, cho session_phase): raise RequestPhaseError nếu
-    HTTP != 200. raise_on_fail=False (cho retry ở request_phase): trả dict kèm
-    metadata ``_ok`` / ``_status`` / ``_body`` để caller tự quyết định retry.
-
-    Browser traffic gửi ``Openai-Sentinel-Token`` (flow ``email_otp_validate``)
-    và ``Openai-Sentinel-So-Token`` kèm request này. ``worker``: sentinel worker
-    persistent (None → one-shot).
+    Lấy ``Openai-Sentinel-Token`` và ``Openai-Sentinel-So-Token`` (flow ``email_otp_validate``)
+    từ **1 lần gọi `/sentinel/req` duy nhất** để trường ``c`` trong cả 2 header khớp nhau.
     """
     log("[request] [7/9] Verifying OTP...")
-    sentinel = _get_sentinel_token(
-        session, device_id, _OTP_VALIDATE_SENTINEL_FLOW, log, worker=worker,
-    )
-    so_token = _get_sentinel_so_token(
-        session, device_id, _OTP_VALIDATE_SENTINEL_FLOW, log, worker=worker,
+    sentinel, so_token = _get_sentinel_tokens_pair(
+        session,
+        device_id,
+        _OTP_VALIDATE_SENTINEL_FLOW,
+        log,
+        include_so=True,
+        page_url="https://auth.openai.com/email-verification",
+        worker=worker,
     )
 
-    headers = _common_headers("https://auth.openai.com/email-verification")
+    headers = _common_headers("https://auth.openai.com/email-verification", session=session)
     headers["Content-Type"] = "application/json"
+    headers.update(_auth_flow_headers(session))
     if sentinel:
         headers["openai-sentinel-token"] = sentinel
     if so_token:
         headers["openai-sentinel-so-token"] = so_token
-    if device_id:
-        headers["oai-device-id"] = device_id
 
     resp = session.post(
         "https://auth.openai.com/api/accounts/email-otp/validate",
@@ -722,50 +820,156 @@ def _step_verify_otp(
     return data
 
 
+_CREATE_ACCOUNT_DISALLOWED_BACKOFF_S: tuple[float, ...] = (6.0, 15.0)
+
+
 def _step_create_account(
     session, name: str, birthdate: str, device_id: str, log: Callable,
     sentinel_token: str | None = None, worker=None,
 ) -> str:
     """Step 8: Create account (fill name + birthdate) → continue_url.
 
-    ``sentinel_token``: nếu đã pre-compute sẵn (song song lúc poll OTP) thì dùng
-    luôn, bỏ qua bước tính sentinel tại đây. None → tính mới.
+    Lấy ``Openai-Sentinel-Token`` và ``Openai-Sentinel-So-Token`` (flow ``oauth_create_account``)
+    từ **1 lần gọi `/sentinel/req` duy nhất** để trường ``c`` khớp nhau. Hỗ trợ retry
+    với fresh Sentinel token khi gặp lỗi tạm thời ``registration_disallowed``.
     """
     log("[request] [8/9] Creating account...")
+    session._doc_nav_id = str(uuid.uuid4())
 
-    # Browser traffic uses flow "oauth_create_account" for this endpoint.
-    sentinel = sentinel_token or _get_sentinel_token(
-        session, device_id, _CREATE_ACCOUNT_SENTINEL_FLOW, log, worker=worker,
-    )
-    so_token = _get_sentinel_so_token(
-        session, device_id, _CREATE_ACCOUNT_SENTINEL_FLOW, log, worker=worker,
-    )
+    max_attempts = 1 + len(_CREATE_ACCOUNT_DISALLOWED_BACKOFF_S)
+    resp = None
+    for attempt in range(1, max_attempts + 1):
+        if sentinel_token and attempt == 1:
+            sentinel = sentinel_token
+            so_token = _get_sentinel_so_token(
+                session, device_id, _CREATE_ACCOUNT_SENTINEL_FLOW, log, worker=worker,
+            )
+        else:
+            sentinel, so_token = _get_sentinel_tokens_pair(
+                session,
+                device_id,
+                _CREATE_ACCOUNT_SENTINEL_FLOW,
+                log,
+                include_so=True,
+                page_url="https://auth.openai.com/about-you",
+                worker=worker,
+            )
 
-    headers = _common_headers("https://auth.openai.com/about-you")
-    headers["Content-Type"] = "application/json"
-    if sentinel:
-        headers["openai-sentinel-token"] = sentinel
-    if so_token:
-        headers["openai-sentinel-so-token"] = so_token
-    if device_id:
-        headers["oai-device-id"] = device_id
+        headers = _common_headers("https://auth.openai.com/about-you", session=session)
+        headers["Content-Type"] = "application/json"
+        headers.update(_auth_flow_headers(session))
+        if sentinel:
+            headers["openai-sentinel-token"] = sentinel
+        if so_token:
+            headers["openai-sentinel-so-token"] = so_token
 
-    resp = session.post(
-        "https://auth.openai.com/api/accounts/create_account",
-        headers=headers,
-        json={"name": name, "birthdate": birthdate},
-        timeout=30,
-    )
-    if resp.status_code != 200:
-        raise RequestPhaseError(
-            f"create_account failed: HTTP {resp.status_code} - {(resp.text or '')[:300]}"
+        resp = session.post(
+            "https://auth.openai.com/api/accounts/create_account",
+            headers=headers,
+            json={"name": name, "birthdate": birthdate},
+            timeout=30,
         )
-    data = resp.json()
+        if resp.status_code == 200:
+            break
+
+        body_text = (resp.text or "")[:300]
+        if (
+            "registration_disallowed" in body_text
+            and attempt < max_attempts
+        ):
+            wait_s = _CREATE_ACCOUNT_DISALLOWED_BACKOFF_S[attempt - 1]
+            log(
+                f"[request] create_account gặp registration_disallowed "
+                f"(attempt {attempt}/{max_attempts}) → chờ {wait_s:.0f}s và xin fresh Sentinel..."
+            )
+            time.sleep(wait_s)
+            continue
+
+        raise RequestPhaseError(
+            f"create_account failed: HTTP {resp.status_code} - {body_text}"
+        )
+
+    data = resp.json() if resp is not None else {}
     continue_url = (data.get("continue_url") or "").strip()
     if not continue_url:
         raise RequestPhaseError("create_account: no continue_url in response")
     log("[request] Account created")
     return continue_url
+
+
+def _resolve_interstitial_stop(session, current_url: str, html_body: str, log: Callable) -> str:
+    """Giải quyết trang dừng trung gian HTTP 200 trên auth.openai.com (`/choose-an-account`, `/workspace`, `/consent`).
+
+    Trả về `continue_url` mới nếu giải được, hoặc `""` nếu không phải trang interstitial.
+    """
+    import base64 as _b64
+
+    path = urlparse(current_url).path.rstrip("/").lower()
+
+    # 1. /choose-an-account → POST /api/accounts/session/select {"session_id": "us_..."}
+    if path.endswith("/choose-an-account"):
+        m = re.search(r'"(us_[A-Za-z0-9_-]{10,})"', html_body or "")
+        if m:
+            sid = m.group(1)
+            headers = _common_headers(current_url, session=session)
+            headers["Content-Type"] = "application/json"
+            headers.update(_auth_flow_headers(session))
+            try:
+                resp = session.post(
+                    "https://auth.openai.com/api/accounts/session/select",
+                    headers=headers,
+                    json={"session_id": sid},
+                    timeout=20,
+                )
+                if resp.status_code == 200:
+                    cont = str((resp.json() or {}).get("continue_url") or "").strip()
+                    if cont:
+                        log(f"[request] resolved /choose-an-account (session_id={sid[:12]}...)")
+                        return cont
+            except Exception as exc:
+                log(f"[request] /choose-an-account select failed: {exc}")
+
+    # 2. /workspace hoặc /consent → POST /api/accounts/workspace/select {"workspace_id": "..."}
+    if any(seg in path for seg in ("/workspace", "/consent", "/organization")):
+        ws_id = ""
+        # Thử bóc workspace_id từ cookie oai-client-auth-session hoặc HTML
+        raw_cookie = _jar_cookie_value(session, "oai-client-auth-session", _AUTH_HOST_SUFFIXES)
+        if raw_cookie:
+            try:
+                part = raw_cookie.split(".", 1)[0]
+                padded = part + "=" * (-len(part) % 4)
+                decoded = json.loads(_b64.urlsafe_b64decode(padded).decode("utf-8", errors="ignore"))
+                workspaces = decoded.get("workspaces") or []
+                if isinstance(workspaces, list) and workspaces:
+                    first_ws = workspaces[0]
+                    if isinstance(first_ws, dict):
+                        ws_id = str(first_ws.get("id") or "").strip()
+            except Exception:
+                pass
+        if not ws_id:
+            m_ws = re.search(r'"workspace_id"\s*:\s*"([^"]+)"', html_body or "")
+            if m_ws:
+                ws_id = m_ws.group(1).strip()
+        if ws_id:
+            headers = _common_headers(current_url, session=session)
+            headers["Content-Type"] = "application/json"
+            headers.update(_auth_flow_headers(session))
+            try:
+                resp = session.post(
+                    "https://auth.openai.com/api/accounts/workspace/select",
+                    headers=headers,
+                    json={"workspace_id": ws_id},
+                    timeout=20,
+                )
+                if resp.status_code == 200:
+                    cont = str((resp.json() or {}).get("continue_url") or "").strip()
+                    if cont:
+                        log(f"[request] resolved workspace interstitial (workspace_id={ws_id[:12]}...)")
+                        return cont
+            except Exception as exc:
+                log(f"[request] workspace/select failed: {exc}")
+
+    return ""
 
 
 def _step_follow_redirects(session, start_url: str, log: Callable) -> tuple[str, str]:
@@ -774,7 +978,7 @@ def _step_follow_redirects(session, start_url: str, log: Callable) -> tuple[str,
     current = start_url
     callback_url = ""
 
-    for i in range(12):
+    for _ in range(12):
         if "/api/auth/callback/openai" in current and "code=" in current:
             callback_url = current
             break
@@ -783,10 +987,7 @@ def _step_follow_redirects(session, start_url: str, log: Callable) -> tuple[str,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9",
             "Referer": "https://chatgpt.com/",
-            "User-Agent": USER_AGENT,
-            "sec-ch-ua": SEC_CH_UA,
-            "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
-            "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+            **_session_ua_headers(session),
         }
         resp = session.get(current, headers=headers, timeout=30, allow_redirects=False)
 
@@ -802,6 +1003,15 @@ def _step_follow_redirects(session, start_url: str, log: Callable) -> tuple[str,
                 current = location
                 break
             current = location
+        elif resp.status_code == 200:
+            next_url = _resolve_interstitial_stop(session, current, resp.text or "", log)
+            if next_url:
+                if next_url.startswith("/"):
+                    parsed = urlparse(current)
+                    next_url = f"{parsed.scheme}://{parsed.netloc}{next_url}"
+                current = next_url
+                continue
+            break
         else:
             break
 
@@ -834,10 +1044,7 @@ def _consume_callback(session, callback_url: str, log: Callable) -> bool:
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Referer": "https://auth.openai.com/",
-        "User-Agent": USER_AGENT,
-        "sec-ch-ua": SEC_CH_UA,
-        "sec-ch-ua-mobile": SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": SEC_CH_UA_PLATFORM,
+        **_session_ua_headers(session),
     }
 
     current = callback_url
@@ -929,26 +1136,69 @@ def _export_chatgpt_cookies(session) -> list[dict]:
     ]
 
 
+_SESSION_POLL_ATTEMPTS = 8
+_SESSION_POLL_INTERVAL_S = 0.5
+
+
 def _get_session_tokens(session, log: Callable) -> tuple[str, str, str]:
-    """GET /api/auth/session → (session_token, access_token, user_id)."""
-    headers = _common_headers("https://chatgpt.com/")
-    resp = session.get(
-        "https://chatgpt.com/api/auth/session",
-        headers=headers,
-        timeout=30,
-    )
-    if resp.status_code != 200:
-        log(f"[request] /api/auth/session HTTP {resp.status_code}")
-        return "", "", ""
+    """GET /api/auth/session → (session_token, access_token, user_id).
 
-    data = resp.json() if resp is not None else {}
-    access_token = data.get("accessToken", "") or ""
-    user = data.get("user", {}) or {}
-    user_id = user.get("id", "") or ""
-
-    # Session token from cookie (reassembly chunk .0/.1 nếu NextAuth split JWT).
+    Poll tối đa ``_SESSION_POLL_ATTEMPTS`` lần (cách nhau ``_SESSION_POLL_INTERVAL_S``)
+    khi trong jar đã có cookie ``__Secure-next-auth.session-token`` nhưng response
+    JSON chưa kịp trả ``accessToken`` (server propagation delay ~1-3s sau create_account).
+    """
     session_token = _read_session_token_cookie(session)
+    access_token = ""
+    user_id = ""
+
+    for attempt in range(1, _SESSION_POLL_ATTEMPTS + 1):
+        headers = _common_headers("https://chatgpt.com/", session=session)
+        resp = session.get(
+            "https://chatgpt.com/api/auth/session",
+            headers=headers,
+            timeout=30,
+        )
+        session_token = _read_session_token_cookie(session) or session_token
+        if resp.status_code != 200:
+            log(f"[request] /api/auth/session HTTP {resp.status_code}")
+            break
+
+        try:
+            data = resp.json() if resp is not None else {}
+        except Exception:
+            data = {}
+        if isinstance(data, dict):
+            access_token = str(data.get("accessToken") or "")
+            user = data.get("user") or {}
+            if isinstance(user, dict):
+                user_id = str(user.get("id") or "")
+
+        if access_token or not session_token or attempt >= _SESSION_POLL_ATTEMPTS:
+            break
+        time.sleep(_SESSION_POLL_INTERVAL_S)
+
     return session_token, access_token, user_id
+
+
+def _post_signup_warmup(session, access_token: str, device_id: str, log: Callable) -> None:
+    """Gọi nhẹ các API khởi tạo trang chủ ChatGPT sau khi lấy session để chống flag 'register and vanish'."""
+    if not access_token:
+        return
+    headers = _common_headers("https://chatgpt.com/", session=session)
+    headers["Authorization"] = f"Bearer {access_token}"
+    headers["oai-language"] = "en-US"
+    if device_id:
+        headers["oai-device-id"] = device_id
+
+    for endpoint in (
+        "https://chatgpt.com/backend-api/me",
+        "https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27?timezone_offset_min=0",
+    ):
+        try:
+            session.get(endpoint, headers=headers, timeout=12)
+        except Exception:
+            pass
+    log("[request] Post-signup warmup completed")
 
 
 # ─── OTP polling bridge (async mail provider → sync wait) ─────────────
@@ -1265,9 +1515,10 @@ def _run_request_phase_sync(
             try:
                 session.get(
                     "https://auth.openai.com/create-account/password",
-                    headers=_common_headers("https://auth.openai.com/create-account"),
+                    headers=_common_headers("https://auth.openai.com/create-account", session=session),
                     timeout=15,
                 )
+                session._doc_nav_id = str(uuid.uuid4())
             except Exception:
                 pass
 
@@ -1277,12 +1528,11 @@ def _run_request_phase_sync(
             )
 
             log("[request] [4/8] Registering account (password)...")
-            reg_headers = _common_headers("https://auth.openai.com/create-account/password")
+            reg_headers = _common_headers("https://auth.openai.com/create-account/password", session=session)
             reg_headers["Content-Type"] = "application/json"
+            reg_headers.update(_auth_flow_headers(session))
             if sentinel:
                 reg_headers["openai-sentinel-token"] = sentinel
-            if device_id:
-                reg_headers["oai-device-id"] = device_id
 
             resp = session.post(
                 "https://auth.openai.com/api/accounts/user/register",
@@ -1339,9 +1589,7 @@ def _run_request_phase_sync(
         otp_started_at = datetime.now(timezone.utc)
 
         if reg_continue and "/email-otp/send" in reg_continue:
-            otp_headers = _common_headers("https://auth.openai.com/email-verification")
-            if device_id:
-                otp_headers["oai-device-id"] = device_id
+            otp_headers = _common_headers("https://auth.openai.com/email-verification", session=session)
             resp = session.get(reg_continue, headers=otp_headers, timeout=30)
             if resp.status_code not in (200, 302):
                 log(f"[request] OTP send via continue_url returned {resp.status_code}")
@@ -1451,12 +1699,26 @@ def _run_request_phase_sync(
         finally:
             _loop.close()
 
-        # Step 8: Create account (sentinel create_account tính tuần tự tại đây)
-        continue_url = _step_create_account(
-            session, request.name, request.birthdate, device_id, log,
-            sentinel_token=None,
-            worker=worker,
-        )
+        # Kiểm tra xem email-otp/validate đã trả thẳng callback URL (external_url) chưa;
+        # nếu chưa (mặc định là /about-you) thì thực hiện bước 4 (/about-you -> create_account).
+        otp_continue = str(otp_resp.get("continue_url") or "").strip() if isinstance(otp_resp, dict) else ""
+        otp_page_type = str(((otp_resp.get("page") or {}).get("type") or "")).strip() if isinstance(otp_resp, dict) else ""
+        if (
+            otp_continue
+            and (
+                otp_page_type == "external_url"
+                or "/api/auth/callback/openai" in otp_continue
+            )
+        ):
+            log(f"[request] OTP validate returned direct callback continue_url ({otp_page_type}) → skipping create_account")
+            continue_url = otp_continue
+        else:
+            # Step 8: Create account (/about-you: name + birthdate)
+            continue_url = _step_create_account(
+                session, request.name, request.birthdate, device_id, log,
+                sentinel_token=None,
+                worker=worker,
+            )
 
         # Step 9: Follow redirects + get session
         if not continue_url:
@@ -1473,6 +1735,9 @@ def _run_request_phase_sync(
             raise RequestPhaseError(
                 "Registration completed but no session_token/access_token obtained"
             )
+
+        # Warmup nhẹ trang chủ ChatGPT trước khi enroll 2FA / đóng session
+        _post_signup_warmup(session, access_token, device_id, log)
 
         # Extract all cookies for result
         cookies = _export_chatgpt_cookies(session)

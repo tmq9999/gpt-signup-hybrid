@@ -108,10 +108,13 @@ function installRuntime(payload) {
     hidden: false,
     visibilityState: "visible",
     referrer: "https://auth.openai.com/",
-    URL: "https://auth.openai.com/",
+    URL: String(payload.page_url || "https://auth.openai.com/"),
     cookie: `oai-did=${encodeURIComponent(payload.device_id || "")}`,
     scripts,
-    currentScript: { src: "https://sentinel.openai.com/sentinel/sdk.js", getAttribute() { return null; } },
+    currentScript: {
+      src: String(payload.script_src || "https://sentinel.openai.com/sentinel/20260810913b/sdk.js"),
+      getAttribute() { return null; },
+    },
     documentElement,
     body: createElement("body"),
     head: createElement("head"),
@@ -142,10 +145,12 @@ function installRuntime(payload) {
     },
   };
 
+  const perfNowBase = Number(payload.performance_now || 45231.42);
+  const timeOriginVal = Number(payload.time_origin || (Date.now() - perfNowBase));
   const performance = {
-    now: () => Number(payload.performance_now || 12345.67),
-    timeOrigin: Number(payload.time_origin || 1710000000000),
-    memory: { jsHeapSizeLimit: Number(payload.js_heap_size_limit || 4294967296) },
+    now: () => perfNowBase,
+    timeOrigin: timeOriginVal,
+    memory: { jsHeapSizeLimit: Number(payload.js_heap_size_limit || 4294705152) },
   };
 
   class TextEncoderPoly {
@@ -429,7 +434,19 @@ async function run(payload, sdkSource) {
     globalThis.SentinelSDK.__debug_bindProof(challenge, requestP);
     const dx = challenge && challenge.turnstile ? challenge.turnstile.dx : null;
     const tValue = dx ? await globalThis.SentinelSDK.__debug_n(challenge, dx) : null;
-    return { final_p: finalP, t: tValue };
+    let soToken = null;
+    const flow = String(payload.flow || "").trim();
+    if (
+      payload.include_so &&
+      flow &&
+      challenge &&
+      challenge.so &&
+      challenge.so.required === true
+    ) {
+      globalThis.SentinelSDK.__debug_se(flow, challenge);
+      soToken = await globalThis.SentinelSDK.sessionObserverToken(flow);
+    }
+    return { final_p: finalP, t: tValue, so_token: soToken };
   }
 
   if (payload.action === "so_token") {

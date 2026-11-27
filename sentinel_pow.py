@@ -1,12 +1,8 @@
-"""OpenAI Sentinel Token — Python PoW fallback.
+"""OpenAI Sentinel Token — Python 25-tuple PoW fallback.
 
-Adapted from https://github.com/Regert888/gpt-outlook-register (sentinel.py).
-Implements FNV-1a 32-bit PoW to solve challenges from /sentinel/req.
-
-This is the FALLBACK path. The primary path (sentinel_quickjs.py) runs OpenAI's
-actual sdk.js in a Node subprocess and produces tokens that pass deep server-side
-verification. This pure-Python path passes surface validation (200 OK) but OTP
-dispatch may silent-drop. Use only when Node/QuickJS is unavailable.
+Implements the 20260810913b 25-tuple config format and FNV-1a 32-bit PoW with `~S`
+suffix. Only used if both `sentinel_vm.dll` (Rust FFI) and Node QuickJS are
+explicitly disabled or unavailable.
 
 Public API (matches sentinel_quickjs signature for drop-in):
     get_sentinel_token(session, device_id, flow) -> str
@@ -23,37 +19,46 @@ from datetime import datetime, timezone
 
 from user_agent_profile import (
     SEC_CH_UA as _SEC_CH_UA,
+    SENTINEL_SDK_VERSION,
     WINDOWS_USER_AGENT as _WINDOWS_USER_AGENT,
+    sec_ch_ua_for_impersonate,
+    sentinel_navigator_payload,
+    user_agent_for_impersonate,
 )
 
 logger = logging.getLogger(__name__)
 
 SENTINEL_REQ_URL = "https://sentinel.openai.com/backend-api/sentinel/req"
-SENTINEL_REFERER = "https://sentinel.openai.com/backend-api/sentinel/frame.html"
-SENTINEL_SDK_URL = "https://sentinel.openai.com/sentinel/20260124ceb8/sdk.js"
+SENTINEL_REFERER = f"https://sentinel.openai.com/backend-api/sentinel/frame.html?sv={SENTINEL_SDK_VERSION}"
+SENTINEL_SDK_URL = f"https://sentinel.openai.com/sentinel/{SENTINEL_SDK_VERSION}/sdk.js"
 
-# UA + sec-ch-ua đồng bộ với user_agent_profile (Windows + Chrome stable). Trước
-# refactor sentinel hardcode Windows Chrome 145 trong khi request_phase hardcode
-# Mac Chrome 136 → mismatch giữa sentinel ↔ register cho cùng device_id, anti-bot
-# OpenAI có thể flag (200 OK nhưng OTP không gửi).
 DEFAULT_UA = _WINDOWS_USER_AGENT
 DEFAULT_SEC_CH_UA = _SEC_CH_UA
 
 MAX_ATTEMPTS = 500_000
 ERROR_PREFIX = "wQ8Lk5FbGpA2NcR9dShT6gYjU7VxZ4D"
-
-# Sentinel /req TLS recovery: curl_cffi/BoringSSL có thể corrupt state
-# (`curl: (35) ... OPENSSL_internal:invalid library`) khi 1 Session đổi host
-# (login dùng chatgpt.com/auth.openai.com, sentinel dùng sentinel.openai.com)
-# hoặc khi nhiều job curl_cffi chạy đồng thời. Khi gặp lỗi này, retry trên
-# Session TƯƠI (recreate clear corrupt context) — mirror `_RotatingSession`
-# trong upi_runner. Bounded để không loop vô hạn.
 _TLS_RETRY_MAX = 2
+
+_NAV_PROBES: tuple[str, ...] = (
+    "doNotTrack−null",
+    "language−en-US",
+    "platform−Win32",
+    "vendor−Google Inc.",
+    "webdriver−false",
+    "hardwareConcurrency−12",
+)
+_DOC_KEYS: tuple[str, ...] = (
+    "head", "body", "scripts", "URL", "documentURI", "referrer",
+    "title", "cookie", "readyState", "characterSet", "contentType", "location", "hidden",
+)
+_WIN_KEYS: tuple[str, ...] = (
+    "setTimeout", "clearTimeout", "fetch", "location", "history",
+    "navigator", "document", "screen", "localStorage", "sessionStorage",
+    "performance", "cancelIdleCallback", "requestIdleCallback", "matchMedia", "indexedDB",
+)
 
 
 def _is_tls_library_error(exc: BaseException) -> bool:
-    """True nếu exception là curl_cffi/BoringSSL TLS state corruption → worth
-    recreate fresh session retry."""
     msg = str(exc).lower()
     markers = (
         "invalid library", "openssl_internal", "tls connect error",
@@ -63,18 +68,17 @@ def _is_tls_library_error(exc: BaseException) -> bool:
 
 
 def _make_fresh_session(template_session):
-    """Tạo curl_cffi Session tươi (clear corrupt BoringSSL state), copy proxy
-    từ session gốc để sentinel vẫn đi qua đúng IP với login."""
     from curl_cffi import requests as _curl_requests
     from user_agent_profile import CURL_IMPERSONATE_PRIMARY as _IMPERSONATE
 
-    fresh = _curl_requests.Session(impersonate=_IMPERSONATE)
+    imp = getattr(template_session, "_impersonate_token", None) or _IMPERSONATE
+    fresh = _curl_requests.Session(impersonate=imp)
     fresh.trust_env = False
     try:
         proxies = getattr(template_session, "proxies", None)
         if proxies:
             fresh.proxies = dict(proxies)
-    except Exception:  # noqa: BLE001 — proxy copy best-effort
+    except Exception:  # noqa: BLE001
         pass
     return fresh
 
@@ -97,46 +101,51 @@ def _b64_encode(data) -> str:
     return base64.b64encode(raw).decode("ascii")
 
 
-def _get_config(device_id: str, user_agent: str) -> list:
+def _get_config(device_id: str, user_agent: str, impersonate: str | None = None) -> list:
+    """Build 25-tuple Sentinel proof array aligned with sdk.js 20260810913b."""
+    prof = sentinel_navigator_payload(device_id=device_id, impersonate=impersonate)
     now = datetime.now(timezone.utc)
     date_str = now.strftime("%a %b %d %Y %H:%M:%S GMT+0000 (Coordinated Universal Time)")
-    perf_now = random.uniform(1000, 50000)
-    time_origin = time.time() * 1000 - perf_now
-    nav_prop = random.choice([
-        "vendorSub", "productSub", "vendor", "maxTouchPoints",
-        "scheduling", "userActivation", "doNotTrack", "geolocation",
-        "connection", "plugins", "mimeTypes", "pdfViewerEnabled",
-        "webkitTemporaryStorage", "webkitPersistentStorage",
-        "hardwareConcurrency", "cookieEnabled", "credentials",
-        "mediaDevices", "permissions", "locks", "ink",
-    ])
-    sid = str(uuid.uuid4())
+    time_origin = float(prof.get("time_origin") or (time.time() * 1000.0 - 45000.0))
+    perf_now = max(1000.0, round(time.time() * 1000.0 - time_origin, 3))
+    screen_sum = int(prof.get("screen_width") or 1920) + int(prof.get("screen_height") or 1080)
+    is_firefox = str(prof.get("browser_family") or "") == "firefox"
+    heap_limit = None if is_firefox else int(prof.get("js_heap_size_limit") or 4_294_705_152)
+    cores = int(prof.get("hardware_concurrency") or 12)
+    sid = str(prof.get("session_id") or uuid.uuid4())
+
     return [
-        "1920x1080",
+        screen_sum,
         date_str,
-        4294705152,
-        random.random(),
+        heap_limit,
+        1,
         user_agent,
         SENTINEL_SDK_URL,
         None,
-        None,
         "en-US",
         "en-US,en",
-        random.random(),
-        f"{nav_prop}−undefined",
-        random.choice(["location", "implementation", "URL", "documentURI", "compatMode"]),
-        random.choice(["Object", "Function", "Array", "Number", "parseFloat", "undefined"]),
+        1,
+        random.choice(_NAV_PROBES),
+        random.choice(_DOC_KEYS),
+        random.choice(_WIN_KEYS),
         perf_now,
         sid,
         "",
-        random.choice([4, 8, 12, 16]),
+        cores,
         time_origin,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1 if is_firefox else 0,
     ]
 
 
-def _solve_pow(seed: str, difficulty: str, device_id: str, user_agent: str) -> str:
+def _solve_pow(seed: str, difficulty: str, device_id: str, user_agent: str, impersonate: str | None = None) -> str:
     """Run FNV-1a PoW until digest prefix <= difficulty."""
-    config = _get_config(device_id, user_agent)
+    config = _get_config(device_id, user_agent, impersonate=impersonate)
     start_time = time.time()
     for nonce in range(MAX_ATTEMPTS):
         config[3] = nonce
@@ -148,15 +157,19 @@ def _solve_pow(seed: str, difficulty: str, device_id: str, user_agent: str) -> s
     return "gAAAAAB" + ERROR_PREFIX + _b64_encode(str(None))
 
 
-def _generate_requirements_token(device_id: str, user_agent: str) -> str:
-    config = _get_config(device_id, user_agent)
+def _generate_requirements_token(device_id: str, user_agent: str, impersonate: str | None = None) -> str:
+    config = _get_config(device_id, user_agent, impersonate=impersonate)
     config[3] = 1
     config[9] = round(random.uniform(5, 50))
-    return "gAAAAAC" + _b64_encode(config)
+    return "gAAAAAC" + _b64_encode(config) + "~S"
 
 
 def _fetch_challenge(session, device_id: str, flow: str, request_p: str) -> dict | None:
     """POST /sentinel/req → challenge JSON."""
+    imp = getattr(session, "_impersonate_token", None)
+    ua = user_agent_for_impersonate(imp) if imp else DEFAULT_UA
+    ch_ua = sec_ch_ua_for_impersonate(imp) if imp else DEFAULT_SEC_CH_UA
+
     body = {"p": request_p, "id": device_id, "flow": flow}
     headers = {
         "Content-Type": "text/plain;charset=UTF-8",
@@ -164,14 +177,16 @@ def _fetch_challenge(session, device_id: str, flow: str, request_p: str) -> dict
         "Accept-Encoding": "gzip, deflate, br, zstd",
         "Referer": SENTINEL_REFERER,
         "Origin": "https://sentinel.openai.com",
-        "User-Agent": DEFAULT_UA,
-        "sec-ch-ua": DEFAULT_SEC_CH_UA,
-        "sec-ch-ua-mobile": "?0",
-        'sec-ch-ua-platform': '"Windows"',
+        "User-Agent": ua,
         "Sec-Fetch-Dest": "empty",
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Site": "same-origin",
     }
+    if ch_ua:
+        headers["sec-ch-ua"] = ch_ua
+        headers["sec-ch-ua-mobile"] = "?0"
+        headers["sec-ch-ua-platform"] = '"Windows"'
+
     try:
         resp = session.post(
             SENTINEL_REQ_URL,
@@ -184,8 +199,6 @@ def _fetch_challenge(session, device_id: str, flow: str, request_p: str) -> dict
         logger.warning("Sentinel /req HTTP %s", resp.status_code)
         return None
     except Exception as e:
-        # TLS-library corruption → recreate fresh session + retry bounded.
-        # Lỗi khác (network thật, JSON parse) → giữ behavior cũ (return None).
         if not _is_tls_library_error(e):
             logger.warning("Sentinel /req error: %s", e)
             return None
@@ -204,26 +217,11 @@ def _fetch_challenge(session, device_id: str, flow: str, request_p: str) -> dict
                 timeout=20,
             )
             if resp.status_code == 200:
-                logger.info(
-                    "Sentinel /req OK trên fresh session (retry %d/%d)",
-                    attempt, _TLS_RETRY_MAX,
-                )
                 return resp.json()
-            logger.warning(
-                "Sentinel /req HTTP %s (fresh retry %d/%d)",
-                resp.status_code, attempt, _TLS_RETRY_MAX,
-            )
             return None
         except Exception as e:  # noqa: BLE001
             if not _is_tls_library_error(e) or attempt >= _TLS_RETRY_MAX:
-                logger.warning(
-                    "Sentinel /req error sau %d fresh retry: %s", attempt, e
-                )
                 return None
-            logger.warning(
-                "Sentinel /req TLS-library error (fresh retry %d/%d) → recreate: %s",
-                attempt, _TLS_RETRY_MAX, e,
-            )
         finally:
             try:
                 fresh.close()
@@ -238,9 +236,11 @@ def get_sentinel_token(
     flow: str = "authorize_continue",
     user_agent: str = DEFAULT_UA,
 ) -> str:
-    """Build sentinel token via pure-Python PoW. Always returns a string (never raises)."""
+    """Build sentinel token via 25-tuple Python PoW. Always returns a string (never raises)."""
     did = device_id or str(uuid.uuid4())
-    req_p = _generate_requirements_token(did, user_agent)
+    imp = getattr(session, "_impersonate_token", None)
+    ua = user_agent_for_impersonate(imp) if imp else user_agent
+    req_p = _generate_requirements_token(did, ua, impersonate=imp)
 
     challenge = _fetch_challenge(session, did, flow, req_p)
     if not challenge:
@@ -258,7 +258,8 @@ def get_sentinel_token(
             seed=pow_data["seed"],
             difficulty=pow_data.get("difficulty", "0"),
             device_id=did,
-            user_agent=user_agent,
+            user_agent=ua,
+            impersonate=imp,
         )
     else:
         p_value = req_p
@@ -267,5 +268,5 @@ def get_sentinel_token(
         {"p": p_value, "t": "", "c": c_value, "id": did, "flow": flow},
         separators=(",", ":"),
     )
-    logger.info("Sentinel token built (Python PoW, len=%d)", len(token))
+    logger.info("Sentinel token built (Python PoW 25-tuple, len=%d)", len(token))
     return token

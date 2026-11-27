@@ -108,4 +108,8 @@ upi-mobile-after.png
 
 # Nested repo / large traffic capture (khong dua vao repo chinh)
 /MultiloginSDK/
+*.rar
 /Documents-Reverse-Engineer-OPENAI/
+/ARGON.md
+/CARBON.md
+/NEON.md
