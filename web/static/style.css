@@ -3843,6 +3843,13 @@ body {
   border-color: #f472b6;
 }
 
+/* 🏷️ GIẢM 50% — Warm amber/orange pill (distinct from emerald Trial 0Đ) */
+.coupon-badge.badge-plus-discount {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+  color: #ffffff;
+  border-color: #fbbf24;
+}
+
 /* 🍎 APPLE PAY — Slate pill with red accent */
 .coupon-badge.badge-apple-pay {
   background: #334155;

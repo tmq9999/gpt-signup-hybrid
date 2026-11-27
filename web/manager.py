@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import random
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -50,6 +51,9 @@ def set_sse_mux(mux: "SseMux") -> None:
 
 _NO_RETRY_ERROR_KEYS = (
     "OutlookComboError",
+    "AccountAlreadyExistsError",
+    "invalid_auth_step",
+    "user_already_exists",
     "invalid_grant",
     "service abuse",
     "AADSTS70000",
@@ -374,6 +378,34 @@ def _persist_partial_state_sync(
         _log.warning("persist partial mfa state for %s failed: %s", email, exc)
 
 
+_CAMPAIGN_PCT_OFF_RE = re.compile(r"(?:^|[-_])(\d{1,2})[-_]pct[-_]off(?:$|[-_])", re.I)
+
+
+def _normalize_coupon_badges_from_info(
+    badges: list[str],
+    coupon_info: dict[str, Any] | None,
+) -> list[str]:
+    """Chuẩn hóa badge đã lưu từ bản cũ nếu campaign thực tế là giảm X% (vd plus-1-month-50-pct-off)."""
+    if not badges or not isinstance(coupon_info, dict):
+        return badges
+    cid = str(coupon_info.get("campaign_id") or "").strip()
+    m = _CAMPAIGN_PCT_OFF_RE.search(cid)
+    if not m:
+        return badges
+    pct = int(m.group(1))
+    if not (0 < pct < 100):
+        return badges
+    discount_badge = f"plus_{pct}_off"
+    out: list[str] = []
+    for b in badges:
+        if b in ("trial_0d", "momo_trial"):
+            if discount_badge not in out:
+                out.append(discount_badge)
+        elif b not in out:
+            out.append(b)
+    return out
+
+
 JobStatus = str  # queued | running | success | error | cancelled
 
 
@@ -407,14 +439,12 @@ class Job:
     finished_at: float | None = None
 
     def _resolved_coupon_badges(self) -> list[str]:
+        ci = self._resolved_coupon_info()
         if self.coupon_badges:
-            return list(self.coupon_badges)
-        if isinstance(self.coupon_info, dict) and isinstance(self.coupon_info.get("badges"), list):
-            return [str(b) for b in self.coupon_info["badges"] if str(b).strip()]
-        if isinstance(self.session_data, dict):
-            ci = self.session_data.get("coupon_info")
-            if isinstance(ci, dict) and isinstance(ci.get("badges"), list):
-                return [str(b) for b in ci["badges"] if str(b).strip()]
+            return _normalize_coupon_badges_from_info(list(self.coupon_badges), ci)
+        if isinstance(ci, dict) and isinstance(ci.get("badges"), list):
+            raw = [str(b) for b in ci["badges"] if str(b).strip()]
+            return _normalize_coupon_badges_from_info(raw, ci)
         return []
 
     def _resolved_coupon_info(self) -> dict[str, Any] | None:
@@ -2160,8 +2190,15 @@ class JobManager:
                 if mfa_result is not None:
                     log("[2fa] dùng enroll inline (CF-clean) — skip enable_2fa Phase 2")
                 else:
-                    # Inline tắt / enroll fail → fallback curl_cffi. Nếu inline
-                    # đã enroll OK nhưng activate fail → pending để activate-only.
+                    # Inline tắt / enroll fail → check coupon TRƯỚC khi enable_2fa (tránh activate_enrollment revoke token)
+                    if result.coupon_info is None:
+                        await self._check_job_coupons(
+                            job,
+                            access_token=result.access_token,
+                            cookies=result.cookies,
+                            account_id=result.account_id,
+                        )
+                    # Nếu inline đã enroll OK nhưng activate fail → pending để activate-only.
                     inline_partial = result.two_factor_partial
                     if inline_partial:
                         _persist_partial_state_sync(
@@ -2260,12 +2297,15 @@ class JobManager:
             if self._post_reg_get_session or self._post_reg_get_link:
                 await self._post_reg_steps(job, result)
 
-            # Check eligible coupons & payment methods (TRIAL 0Đ, MOMO TRIAL 0Đ, APPLE PAY, GPAY, CARD, LINK)
-            await self._check_job_coupons(
-                job,
-                access_token=result.access_token,
-                cookies=result.cookies,
-            )
+            # Check eligible coupons & payment methods (Plus + Team 1M Free)
+            if job.coupon_info is None:
+                await self._check_job_coupons(
+                    job,
+                    access_token=result.access_token,
+                    cookies=result.cookies,
+                    account_id=result.account_id,
+                    precomputed=result.coupon_info,
+                )
 
             if await self._persist_status(
                 job, "success",
@@ -2302,22 +2342,27 @@ class JobManager:
         *,
         access_token: str | None,
         cookies: list | None,
+        account_id: str | None = None,
+        precomputed: dict[str, Any] | None = None,
     ) -> None:
-        """Kiểm tra eligible coupon (TRIAL 0Đ / MOMO TRIAL 0Đ) và phương thức thanh toán sau khi xong flow."""
-        if not access_token:
-            return
+        """Kiểm tra eligible coupon (Plus + Team 1M Free) và phương thức thanh toán."""
         try:
-            self._job_log(job, "[coupon] checking eligible coupons & payment methods...")
-            from coupon_check import check_account_coupons
+            c_info: dict[str, Any] | None = precomputed if isinstance(precomputed, dict) else None
+            if c_info is None:
+                if not access_token:
+                    return
+                self._job_log(job, "[coupon] checking eligible coupons & payment methods (Plus + Team 1M Free)...")
+                from coupon_check import check_account_coupons
 
-            c_info = await check_account_coupons(
-                access_token,
-                cookies=cookies,
-                proxy=getattr(job, "_active_proxy", None),
-                region=job.region or self._post_reg_link_region or "VN",
-                timeout=20.0,
-                log=lambda m: self._job_log(job, m),
-            )
+                c_info = await check_account_coupons(
+                    access_token,
+                    cookies=cookies,
+                    proxy=getattr(job, "_active_proxy", None),
+                    region=job.region or self._post_reg_link_region or "VN",
+                    account_id=account_id,
+                    timeout=20.0,
+                    log=lambda m: self._job_log(job, m),
+                )
             if isinstance(c_info, dict):
                 job.coupon_info = c_info
                 job.coupon_badges = [str(b) for b in (c_info.get("badges") or []) if str(b).strip()]
@@ -2598,7 +2643,8 @@ class SessionJob:
             return []
         ci = self.session_data.get("coupon_info")
         if isinstance(ci, dict) and isinstance(ci.get("badges"), list):
-            return [str(b) for b in ci["badges"] if str(b).strip()]
+            raw = [str(b) for b in ci["badges"] if str(b).strip()]
+            return _normalize_coupon_badges_from_info(raw, ci)
         return []
 
     def to_dict(self) -> dict[str, Any]:
@@ -4512,6 +4558,9 @@ class UpiJob:
     # Số outer-cycle re-login đã chạy (1 = không re-login; >1 = đã re-login khi
     # all-blocked). UI badge ↻ N/M chỉ hiện khi cycle_count > 1.
     cycle_count: int = 1
+    rail: str = "cs"
+    verdict_code: str | None = None
+    verdict_label: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -4535,6 +4584,9 @@ class UpiJob:
             "finished_at": self.finished_at,
             "plan_check": self.plan_check,
             "cycle_count": self.cycle_count,
+            "rail": self.rail,
+            "verdict_code": self.verdict_code,
+            "verdict_label": self.verdict_label,
             "can_check_plan": bool(self._session_cookies),
             "duration": (
                 (self.finished_at or time.time()) - self.started_at if self.started_at else None
@@ -4571,6 +4623,11 @@ class UpiJobManager:
         self._proxy_from_step = _DEFAULT_UPI_PROXY_FROM_STEP
         self._max_outer_cycles = _DEFAULT_UPI_MAX_OUTER_CYCLES
         self._relogin_block_streak = _DEFAULT_UPI_RELOGIN_BLOCK_STREAK
+        self._confirm_mode: str = "pm_id"
+        self._passive_captcha_enabled: bool = True
+        self._browser_approve_fallback: bool = True
+        self._verify_instructions: bool = True
+        self._local_mandate_enabled: bool = True
         self._tasks: dict[str, asyncio.Task] = {}
         self._job_queue: asyncio.Queue[str] = asyncio.Queue()
         self._workers: list[asyncio.Task] = []
@@ -4668,6 +4725,43 @@ class UpiJobManager:
             raise ValueError("relogin_block_streak phải trong [0, 1000]")
         self._relogin_block_streak = n
 
+    @property
+    def confirm_mode(self) -> str:
+        return self._confirm_mode
+
+    def set_confirm_mode(self, mode: str) -> None:
+        if mode not in ("pm_id", "inline"):
+            raise ValueError("confirm_mode phải là 'pm_id' hoặc 'inline'")
+        self._confirm_mode = mode
+
+    @property
+    def passive_captcha_enabled(self) -> bool:
+        return self._passive_captcha_enabled
+
+    def set_passive_captcha_enabled(self, v: bool) -> None:
+        self._passive_captcha_enabled = bool(v)
+
+    @property
+    def browser_approve_fallback(self) -> bool:
+        return self._browser_approve_fallback
+
+    def set_browser_approve_fallback(self, v: bool) -> None:
+        self._browser_approve_fallback = bool(v)
+
+    @property
+    def verify_instructions(self) -> bool:
+        return self._verify_instructions
+
+    def set_verify_instructions(self, v: bool) -> None:
+        self._verify_instructions = bool(v)
+
+    @property
+    def local_mandate_enabled(self) -> bool:
+        return self._local_mandate_enabled
+
+    def set_local_mandate_enabled(self, v: bool) -> None:
+        self._local_mandate_enabled = bool(v)
+
     def apply_settings(self, settings: dict) -> None:
         """Hydrate fields từ settings dict (startup boot)."""
         _hydrate_proxy_pool_from_settings(settings)
@@ -4707,6 +4801,18 @@ class UpiJobManager:
             val = int(settings["upi.relogin_block_streak"])
             if 0 <= val <= 1000:
                 self._relogin_block_streak = val
+        if "upi.confirm_mode" in settings:
+            val = str(settings["upi.confirm_mode"])
+            if val in ("pm_id", "inline"):
+                self._confirm_mode = val
+        if "upi.passive_captcha_enabled" in settings:
+            self._passive_captcha_enabled = bool(settings["upi.passive_captcha_enabled"])
+        if "upi.browser_approve_fallback" in settings:
+            self._browser_approve_fallback = bool(settings["upi.browser_approve_fallback"])
+        if "upi.verify_instructions" in settings:
+            self._verify_instructions = bool(settings["upi.verify_instructions"])
+        if "upi.local_mandate_enabled" in settings:
+            self._local_mandate_enabled = bool(settings["upi.local_mandate_enabled"])
 
     # ── SSE broadcast ───────────────────────────────────────────────────
     def _broadcast(self, event: dict[str, Any]) -> None:
@@ -5342,6 +5448,11 @@ class UpiJobManager:
                 auth_sink=auth_sink,
                 login_fn=login_fn,
                 force_fresh=(cycle > 1),  # cycle re-login đổi IP → bỏ reuse cache (GAP 2)
+                confirm_mode=self._confirm_mode,
+                passive_captcha_enabled=self._passive_captcha_enabled,
+                browser_approve_fallback=self._browser_approve_fallback,
+                verify_instructions=self._verify_instructions,
+                local_mandate_enabled=self._local_mandate_enabled,
             )
             job.cycle_count = cycle
             # Gộp attempts (tag cycle) — multi-cycle giữ full history.
@@ -5476,6 +5587,9 @@ class UpiJobManager:
             job.has_upi_uri = result.has_upi_uri
             job.has_qr_image_url = result.has_qr_image_url
             job.backend_exception_count = result.backend_exception_count
+            job.rail = result.rail
+            job.verdict_code = result.verdict_code
+            job.verdict_label = result.verdict_label
             job.confirm_attempts = result.confirm_attempts
             job.approve_attempts = result.approve_attempts
             job.page_refresh_attempts = result.page_refresh_attempts

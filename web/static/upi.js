@@ -29,6 +29,9 @@
     reloginBlockStreak: $('upi-relogin-block-streak'),
     jobTimeout:    $('upi-job-timeout'),
     proxyFromStep: $('upi-proxy-from-step'),
+    verifyToggle:  $('upi-verify-toggle'),
+    mandateToggle: $('upi-mandate-toggle'),
+    browserFbToggle: $('upi-browser-fb-toggle'),
     notifyToggle:  $('upi-notify-toggle'),
     jobList:       $('upi-job-list'),
     jobSummary:    $('upi-job-summary'),
@@ -356,6 +359,9 @@
         ? `<span class="badge upi-countdown-badge" data-exp="${escHtml(String(j.qr_expires_at))}" title="QR hết hạn sau"></span>`
         : '';
       const planBadge = renderPlanBadge(j);
+      const verdictBadge = (j.status === 'success' && j.verdict_code === 'ok')
+        ? `<span class="badge upi-plan-badge upi-plan-plus" title="${escHtml(j.verdict_label || 'mandate ok')}">MANDATE OK</span>`
+        : '';
       // Badge re-login cycle: chỉ hiện khi đã chạy >1 cycle (all-blocked → re-login).
       const cycleBadge = (j.cycle_count && j.cycle_count > 1)
         ? `<span class="badge upi-cycle-badge" title="Đã re-login ${escHtml(String(j.cycle_count))} lần (approve bị IP/edge-block)">↻ ${escHtml(String(j.cycle_count))}</span>`
@@ -373,6 +379,7 @@
               <span class="job-email-text">${escHtml(j.email)}</span>
               ${amountBadge}
               ${countdownBadge}
+              ${verdictBadge}
               ${planBadge}
               ${cycleBadge}
               ${errBadge}
@@ -1096,6 +1103,24 @@
   // session.login_flow đã chuyển sang tab Settings (settings_panel.js) — setting
   // toàn cục, không quản ở đây nữa.
 
+  function _bindBoolToggle(el, fieldName) {
+    if (!el) return;
+    el.addEventListener('change', async () => {
+      const enabled = el.checked;
+      try {
+        await api('/api/upi/config', {
+          method: 'POST', body: JSON.stringify({ [fieldName]: enabled }),
+        });
+      } catch (err) {
+        el.checked = !enabled;
+        await Dialog.alert({ message: 'Không lưu được toggle: ' + err.message });
+      }
+    });
+  }
+  _bindBoolToggle(dom.verifyToggle, 'verify_instructions');
+  _bindBoolToggle(dom.mandateToggle, 'local_mandate_enabled');
+  _bindBoolToggle(dom.browserFbToggle, 'browser_approve_fallback');
+
   dom.notifyToggle.addEventListener('change', async () => {
     const enabled = dom.notifyToggle.checked;
     try {
@@ -1145,6 +1170,15 @@
     if (snap.proxy_from_step) dom.proxyFromStep.value = String(snap.proxy_from_step);
     if (typeof snap.max_outer_cycles === 'number') {
       dom.maxOuterCycles.value = snap.max_outer_cycles;
+    }
+    if (dom.verifyToggle && typeof snap.verify_instructions === 'boolean') {
+      dom.verifyToggle.checked = snap.verify_instructions;
+    }
+    if (dom.mandateToggle && typeof snap.local_mandate_enabled === 'boolean') {
+      dom.mandateToggle.checked = snap.local_mandate_enabled;
+    }
+    if (dom.browserFbToggle && typeof snap.browser_approve_fallback === 'boolean') {
+      dom.browserFbToggle.checked = snap.browser_approve_fallback;
     }
 
     // Revoke blob cho job không còn trong snapshot (cleanup khi server clear).
@@ -1300,6 +1334,15 @@
     }
     state.approveRetries = cfg.approve_retries;
     dom.notifyToggle.checked = !!cfg.notify_enabled;
+    if (dom.verifyToggle && typeof cfg.verify_instructions === 'boolean') {
+      dom.verifyToggle.checked = cfg.verify_instructions;
+    }
+    if (dom.mandateToggle && typeof cfg.local_mandate_enabled === 'boolean') {
+      dom.mandateToggle.checked = cfg.local_mandate_enabled;
+    }
+    if (dom.browserFbToggle && typeof cfg.browser_approve_fallback === 'boolean') {
+      dom.browserFbToggle.checked = cfg.browser_approve_fallback;
+    }
   }).catch(() => {});
 
   // session.login_flow load đã chuyển sang settings_panel.js (tab Settings).

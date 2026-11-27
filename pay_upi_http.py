@@ -181,7 +181,10 @@ def _to_form(data: dict) -> list[tuple[str, str]]:
 def _parse_proxy(proxy: str | None) -> dict | None:
     if not proxy:
         return None
-    return {"http": proxy, "https": proxy}
+    from web.proxy_format import normalize_curl_proxy
+
+    eff = normalize_curl_proxy(proxy) or proxy
+    return {"http": eff, "https": eff}
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -304,38 +307,64 @@ async def _create_chatgpt_checkout(
     access_token: str,
     log,
     proxies: dict | None = None,
+    identity: Any | None = None,
+    proxy_url: str | None = None,
+    promo: bool = True,
 ) -> dict:
-    """POST /backend-api/payments/checkout (custom UI mode) cho India.
+    """POST /backend-api/payments/checkout (custom UI mode) cho India."""
+    from upi_protocol import (
+        DEFAULT_STRIPE_PK,
+        FLOW_CHECKOUT,
+        UpiAttemptIdentity,
+        extract_custom_upi_cpmt_id,
+        mint_upi_sentinel_headers,
+    )
 
-    Body khớp với HAR record (web_record_20260616-070836):
-        entry_point=all_plans_pricing_modal, plan=chatgptplusplan,
-        billing_details.country=IN, currency=INR, checkout_ui_mode=custom.
-    """
-    body = {
+    body: dict[str, Any] = {
         "entry_point": "all_plans_pricing_modal",
         "plan_name": "chatgptplusplan",
         "billing_details": {"country": "IN", "currency": "INR"},
-        "promo_campaign": {
-            "promo_campaign_id": "plus-1-month-free",
-            "is_coupon_from_query_param": False,
-        },
         "checkout_ui_mode": "custom",
     }
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json",
-        "Accept": "*/*",
-        "Accept-Language": "en-IN,en;q=0.9",
-        "Origin": "https://chatgpt.com",
-        "Referer": "https://chatgpt.com/?promo_campaign=plus-1-month-free",
-        "User-Agent": _USER_AGENT,
-        "sec-ch-ua": _SEC_CH_UA,
-        "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
-        "x-openai-target-path": "/backend-api/payments/checkout",
-        "x-openai-target-route": "/backend-api/payments/checkout",
-        "OAI-Language": "en-IN",
-    }
+    if promo:
+        referer = "https://chatgpt.com/?promo_campaign=plus-1-month-free"
+        body["promo_campaign"] = {
+            "promo_campaign_id": "plus-1-month-free",
+            "is_coupon_from_query_param": False,
+        }
+    else:
+        referer = "https://chatgpt.com/#pricing"
+    if isinstance(identity, UpiAttemptIdentity):
+        eff_proxy = proxy_url or ((proxies or {}).get("https") if proxies else None)
+        sen_hdrs = await mint_upi_sentinel_headers(
+            identity,
+            flow=FLOW_CHECKOUT,
+            proxy_url=eff_proxy,
+            page_url=referer,
+            impersonate=_IMPERSONATE,
+        )
+        headers = identity.chatgpt_headers(
+            access_token,
+            referer=referer,
+            target_path="/backend-api/payments/checkout",
+            sentinel_headers=sen_hdrs,
+        )
+    else:
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+            "Accept": "*/*",
+            "Accept-Language": "en-IN,en;q=0.9",
+            "Origin": "https://chatgpt.com",
+            "Referer": referer,
+            "User-Agent": _USER_AGENT,
+            "sec-ch-ua": _SEC_CH_UA,
+            "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
+            "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
+            "x-openai-target-path": "/backend-api/payments/checkout",
+            "x-openai-target-route": "/backend-api/payments/checkout",
+            "OAI-Language": "en-IN",
+        }
     log(f"  {_blue('[2/6]')} POST /backend-api/payments/checkout  {_dim('proxy=' + _proxy_log_label(proxies))}")
     resp = await sess.post(
         _CHATGPT_CHECKOUT_URL, headers=headers, json=body, timeout=30, proxies=proxies,
@@ -344,12 +373,16 @@ async def _create_chatgpt_checkout(
         log(f"        {_red('✗')} HTTP {resp.status_code}")
         raise PayUpiError(f"checkout HTTP {resp.status_code}: {resp.text[:300]}")
     data = resp.json()
-    needed = ("checkout_session_id", "publishable_key")
-    miss = [k for k in needed if not data.get(k)]
-    if miss:
-        raise PayUpiError(f"checkout response missing {miss}: {data}")
+    if not data.get("checkout_session_id"):
+        raise PayUpiError(f"checkout response missing ['checkout_session_id']: {data}")
+    if not data.get("publishable_key"):
+        if extract_custom_upi_cpmt_id(data):
+            data["publishable_key"] = DEFAULT_STRIPE_PK
+        else:
+            raise PayUpiError(f"checkout response missing ['publishable_key']: {data}")
     log(
         f"        {_green('✓')} cs={_short(data['checkout_session_id'], 12, 6)}  "
+        f"entity={data.get('processor_entity') or 'openai_ie'}  "
         f"ui_mode={data.get('checkout_ui_mode')}"
     )
     return data
@@ -657,23 +690,46 @@ async def _chatgpt_approve(
     session_id: str,
     log,
     proxies: dict | None = None,
+    processor_entity: str = "openai_ie",
+    identity: Any | None = None,
+    proxy_url: str | None = None,
 ) -> dict:
-    body = {"checkout_session_id": session_id, "processor_entity": "openai_llc"}
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json",
-        "Accept": "*/*",
-        "Accept-Language": "en-IN,en;q=0.9",
-        "Origin": "https://chatgpt.com",
-        "Referer": f"https://chatgpt.com/checkout/openai_llc/{session_id}",
-        "User-Agent": _USER_AGENT,
-        "sec-ch-ua": _SEC_CH_UA,
-        "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
-        "x-openai-target-path": "/backend-api/payments/checkout/approve",
-        "x-openai-target-route": "/backend-api/payments/checkout/approve",
-        "OAI-Language": "en-IN",
-    }
+    from upi_protocol import FLOW_APPROVAL, UpiAttemptIdentity, mint_upi_sentinel_headers
+
+    eff_processor = (processor_entity or "openai_ie").strip()
+    referer = f"https://chatgpt.com/checkout/{eff_processor}/{session_id}"
+    body = {"checkout_session_id": session_id, "processor_entity": eff_processor}
+    if isinstance(identity, UpiAttemptIdentity):
+        eff_proxy = proxy_url or ((proxies or {}).get("https") if proxies else None)
+        sen_hdrs = await mint_upi_sentinel_headers(
+            identity,
+            flow=FLOW_APPROVAL,
+            proxy_url=eff_proxy,
+            page_url=referer,
+            impersonate=_IMPERSONATE,
+        )
+        headers = identity.chatgpt_headers(
+            access_token,
+            referer=referer,
+            target_path="/backend-api/payments/checkout/approve",
+            sentinel_headers=sen_hdrs,
+        )
+    else:
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+            "Accept": "*/*",
+            "Accept-Language": "en-IN,en;q=0.9",
+            "Origin": "https://chatgpt.com",
+            "Referer": referer,
+            "User-Agent": _USER_AGENT,
+            "sec-ch-ua": _SEC_CH_UA,
+            "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
+            "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
+            "x-openai-target-path": "/backend-api/payments/checkout/approve",
+            "x-openai-target-route": "/backend-api/payments/checkout/approve",
+            "OAI-Language": "en-IN",
+        }
     log(f"  {_blue('[6/6]')} POST /backend-api/payments/checkout/approve  {_dim('proxy=' + _proxy_log_label(proxies))}")
     resp = await sess.post(_CHATGPT_APPROVE_URL, headers=headers, json=body, timeout=30, proxies=proxies)
     body_short = (resp.text or "").strip()[:120]
@@ -803,9 +859,9 @@ async def run_pay_upi(
     *,
     email: str,
     password: str,
-    secret: str,
-    vpa: str,
-    proxy: str | None,
+    secret: str | None,
+    vpa: str = "",
+    proxy: str | None = None,
     log,
     sub_count: int = 1,
     sub_delay_min: float = 1.0,
@@ -813,29 +869,46 @@ async def run_pay_upi(
     sub_stop_on_approve: bool = True,
     sub_rotate_billing: bool = False,
     sub_rotate_stripe_session: int = 0,
-    proxy_from_step: int = 1,
+    proxy_from_step: int = 3,
     retry_attempts: int = 3,
     retry_backoff: float = 2.0,
+    confirm_mode: str = "pm_id",
+    passive_captcha_enabled: bool = True,
+    browser_approve_fallback: bool = True,
+    verify_instructions: bool = True,
+    local_mandate_enabled: bool = True,
+    qr_out: str | Path | None = None,
 ) -> dict:
-    """Pure-HTTP pay flow + tùy chọn spam N lần.
-
-    Args:
-        proxy_from_step: step bắt đầu áp proxy (1-6, default 1 = toàn bộ via proxy).
-            Step 1 login, 2 checkout, 3 stripe_init, 4 elements, 5 token+confirm,
-            6 approve. Step < proxy_from_step đi DIRECT.
-        sub_count: số lần lặp confirm+approve (1 = single shot).
-        sub_delay_min/max: random delay giữa các lần (rate-limit safety).
-        sub_stop_on_approve: True → dừng ngay khi gặp approve (default).
-        sub_rotate_billing: True → mỗi lần dùng billing IN khác (giảm dup signal).
-        sub_rotate_stripe_session: N>0 → cứ N attempt re-init Stripe (làm mới
-            init_checksum + elements_session_id, tránh expire). 0 = không rotate.
-    """
+    """UPI payment & QR protocol flow (supports QR mode vpa='' and VPA collect)."""
     import random as _random
+    from curl_cffi.requests import AsyncSession
+    import stripe_token as _st
+    from upi_browser_assist import (
+        browser_approve_checkout_fallback,
+        resolve_stripe_passive_verification,
+    )
+    from upi_protocol import (
+        UpiAttemptIdentity,
+        bootstrap_checkout_attestation,
+        build_return_url,
+        confirm_stripe_payment_page,
+        create_stripe_upi_payment_method,
+        extract_custom_upi_cpmt_id,
+        extract_due_amount,
+        extract_intent_secrets,
+        poll_stripe_upi_artifacts,
+        register_stripe_telemetry,
+        resolve_and_verify_instructions,
+        run_cpmt_rail,
+        run_oaics_rail,
+        submit_checkout_billing_snapshot,
+        update_stripe_tax_region,
+    )
 
     policy = _ProxyPolicy(proxy, from_step=proxy_from_step)
     log(f"\n{_bold(_cyan('▸ PROXY POLICY'))}  {policy.summary()}")
 
-    # Section 1: Login (step 1 — proxy nếu policy cho phép)
+    # Section 1: Login
     proxy_tag1 = "via proxy" if policy.url_for(1) else "DIRECT"
     log(f"\n{_bold(_cyan('▸ STEP 1'))}  Login pure-HTTP {_dim('(' + proxy_tag1 + ')')}")
     session_data = await get_session_pure_request(
@@ -844,40 +917,250 @@ async def run_pay_upi(
     access_token = session_data.get("accessToken")
     if not isinstance(access_token, str) or not access_token:
         raise PayUpiError("login response missing accessToken")
-    user_email = (session_data.get('user') or {}).get('email')
+    user_email = (session_data.get("user") or {}).get("email") or email
     log(f"        {_green('✓')} user={user_email}  access_token={_short(access_token, 16, 8)}")
 
+    identity = UpiAttemptIdentity.from_login_session(session_data)
     profile = random_india_profile()
     log(
         f"        {_dim('billing IN auto-gen:')} "
-        f"{_bold(profile['name'])} | {profile['city']}, {profile['state']} | {profile['phone']}"
+        f"{_bold(profile['name'])} | {profile['city']}, {profile['state']} ({profile['postal_code']}) | {profile['phone']}"
     )
 
-    from curl_cffi.requests import AsyncSession
-    import stripe_token as _st
+    def _maybe_save_qr(upi_uri_val: str | None, qr_img_url: str | None, sess_ref: Any) -> str | None:
+        if not qr_out or not upi_uri_val:
+            return None
+        try:
+            import qrcode  # type: ignore[import-untyped]
 
-    # AsyncSession KHÔNG dùng proxies session-level — mỗi request truyền proxies
-    # riêng qua `policy.dict_for(step)` để chuyển đổi điểm áp proxy bằng flag CLI.
+            out_p = Path(qr_out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            qrcode.make(upi_uri_val).save(out_p)
+            return str(out_p)
+        except Exception:
+            return None
+
     async with AsyncSession(impersonate=_IMPERSONATE) as sess:
-        # Section 2-4: Setup checkout (step 2-4 độc lập theo policy)
+        try:
+            sess.cookies.set("oai-did", identity.device_id, domain=".chatgpt.com", path="/")
+            sess.cookies.set("oai-did", identity.device_id, domain=".openai.com", path="/")
+            for ck in identity.session_cookies:
+                ck_n = str(ck.get("name") or "").strip()
+                ck_v = str(ck.get("value") or "").strip()
+                if ck_n and ck_v:
+                    sess.cookies.set(ck_n, ck_v, domain=".chatgpt.com", path="/")
+        except Exception:
+            pass
+
         log(f"\n{_bold(_cyan('▸ STEP 2-4'))}  Setup checkout session")
-        chatgpt = await _create_chatgpt_checkout(
-            sess, access_token=access_token, log=log, proxies=policy.dict_for(2),
+        step2_url = policy.url_for(2)
+        step2_dict = policy.dict_for(2)
+        try:
+            chatgpt = await _create_chatgpt_checkout(
+                sess,
+                access_token=access_token,
+                log=log,
+                proxies=step2_dict,
+                identity=identity,
+                proxy_url=step2_url,
+            )
+        except PayUpiError as exc:
+            exc_l = str(exc).lower()
+            if "billing country must match" in exc_l and proxy and not step2_url:
+                log(f"        {_yellow('↻')} HTTP 400 Billing country must match request country (DIRECT) → chuyển Step 2 qua proxy IN...")
+                step2_url = proxy
+                step2_dict = {"http": proxy, "https": proxy}
+                chatgpt = await _create_chatgpt_checkout(
+                    sess,
+                    access_token=access_token,
+                    log=log,
+                    proxies=step2_dict,
+                    identity=identity,
+                    proxy_url=step2_url,
+                )
+            elif any(m in exc_l for m in ("http 401", "token_revoked", "token_expired", "invalidated oauth token")):
+                log(f"        {_yellow('↻')} HTTP 401 token_revoked → xoá session_cache & login mới...")
+                try:
+                    from session_provider import get_session_store
+                    get_session_store().delete(email)
+                except Exception:
+                    pass
+                session_data = await get_session_pure_request(
+                    email=email, password=password, secret=secret, proxy=policy.url_for(1), log=log,
+                )
+                access_token = session_data.get("accessToken") or ""
+                identity = UpiAttemptIdentity.from_login_session(session_data)
+                chatgpt = await _create_chatgpt_checkout(
+                    sess,
+                    access_token=access_token,
+                    log=log,
+                    proxies=step2_dict,
+                    identity=identity,
+                    proxy_url=step2_url,
+                )
+            else:
+                raise
+        session_id = str(chatgpt["checkout_session_id"])
+        processor_entity = str(chatgpt.get("processor_entity") or "openai_ie").strip() or "openai_ie"
+        publishable_key = str(chatgpt["publishable_key"])
+        cs_sec_raw = str(chatgpt.get("client_secret") or "")
+        if "_secret_" in cs_sec_raw:
+            identity.checkout_client_secret_fragment = cs_sec_raw.split("_secret_", 1)[1].strip()
+        stripe_js_id = identity.stripe_js_id
+        intent_secrets: dict[str, str] = {}
+        extract_intent_secrets(chatgpt, intent_secrets)
+
+        # Rail A: Custom Payment Method (cpmt_*)
+        cpmt_id = extract_custom_upi_cpmt_id(chatgpt)
+        if cpmt_id:
+            log(f"        {_cyan('●')} CPMT rail detected: {cpmt_id}")
+            cpmt_res = await run_cpmt_rail(
+                sess,
+                access_token=access_token,
+                identity=identity,
+                cs_id=session_id,
+                cpm_id=cpmt_id,
+                processor_entity=processor_entity,
+                proxy_url=policy.url_for(5),
+                proxies=policy.dict_for(5),
+            )
+            if not cpmt_res.get("ok"):
+                raise PayUpiError(str(cpmt_res.get("error") or "cpmt rail failed"))
+            verified = await resolve_and_verify_instructions(
+                sess,
+                artifacts=cpmt_res.get("artifacts") or {},
+                proxies=policy.dict_for(5),
+                verify_enabled=verify_instructions,
+            )
+            qr_saved = _maybe_save_qr(verified.get("upi_uri"), verified.get("qr_image_url"), sess)
+            return {
+                "ok": bool(verified.get("verdict_ok", True)),
+                "rail": "cpmt",
+                "result": "approved",
+                "checkout_session_id": session_id,
+                "processor_entity": processor_entity,
+                "payment_link": verified.get("hosted_instructions_url") or verified.get("redirect_url"),
+                "upi_uri": verified.get("upi_uri"),
+                "qr_image_url": verified.get("qr_image_url"),
+                "qr_expires_at": verified.get("expires_at"),
+                "qr_path": qr_saved,
+                "verdict_code": verified.get("verdict_code"),
+                "verdict_label": verified.get("verdict_label"),
+                "profile": profile,
+                "sub_count": 1,
+                "counts": {"approved": 1, "blocked": 0, "error": 0, "other": 0},
+                "approved_at": 1,
+                "history": [],
+            }
+
+        # Rail B: OAICS deferred-intent (oaics_*)
+        if session_id.startswith("oaics_") or str(chatgpt.get("checkout_ui_mode") or "").lower() == "oaics":
+            log(f"        {_cyan('●')} OAICS rail detected: {session_id}")
+            oaics_res = await run_oaics_rail(
+                sess,
+                access_token=access_token,
+                identity=identity,
+                oaics_id=session_id,
+                publishable_key=publishable_key,
+                processor_entity=processor_entity,
+                checkout_data=chatgpt,
+                profile=profile,
+                email=email,
+                proxy_url=policy.url_for(5),
+                proxies=policy.dict_for(5),
+            )
+            if not oaics_res.get("ok"):
+                raise PayUpiError(str(oaics_res.get("error") or "oaics rail failed"))
+            verified = await resolve_and_verify_instructions(
+                sess,
+                artifacts=oaics_res.get("artifacts") or {},
+                proxies=policy.dict_for(5),
+                verify_enabled=verify_instructions,
+            )
+            qr_saved = _maybe_save_qr(verified.get("upi_uri"), verified.get("qr_image_url"), sess)
+            return {
+                "ok": bool(verified.get("verdict_ok", True)),
+                "rail": "oaics",
+                "result": "approved",
+                "checkout_session_id": session_id,
+                "processor_entity": processor_entity,
+                "payment_link": verified.get("hosted_instructions_url") or verified.get("redirect_url"),
+                "upi_uri": verified.get("upi_uri"),
+                "qr_image_url": verified.get("qr_image_url"),
+                "qr_expires_at": verified.get("expires_at"),
+                "qr_path": qr_saved,
+                "verdict_code": verified.get("verdict_code"),
+                "verdict_label": verified.get("verdict_label"),
+                "profile": profile,
+                "sub_count": 1,
+                "counts": {"approved": 1, "blocked": 0, "error": 0, "other": 0},
+                "approved_at": 1,
+                "history": [],
+            }
+
+        # Rail C: Standard Stripe Payment Pages (cs_*)
+        await asyncio.gather(
+            bootstrap_checkout_attestation(
+                sess,
+                access_token=access_token,
+                identity=identity,
+                processor_entity=processor_entity,
+                cs_id=session_id,
+                proxies=policy.dict_for(2),
+            ),
+            register_stripe_telemetry(sess, identity, proxies=policy.dict_for(3)),
+            return_exceptions=True,
         )
-        session_id = chatgpt["checkout_session_id"]
-        publishable_key = chatgpt["publishable_key"]
-        stripe_js_id = _uuid4()
 
         init_data = await _stripe_init(
             sess, session_id=session_id, publishable_key=publishable_key,
             stripe_js_id=stripe_js_id, log=log, proxies=policy.dict_for(3),
         )
+        extract_intent_secrets(init_data, intent_secrets)
+        identity.initial_checkout_config_id = str(init_data.get("config_id") or "")
+        amount = extract_due_amount(init_data)
+        return_url = build_return_url(session_id, processor_entity, init_data, identity)
+
+        passive_tokens: dict[str, str] = {}
+        if passive_captcha_enabled:
+            passive_tokens = await resolve_stripe_passive_verification(
+                init_data, proxy=policy.url_for(5), log=log,
+            )
+
         elements_data = await _stripe_elements_session(
             sess, session_id=session_id, publishable_key=publishable_key,
             stripe_js_id=stripe_js_id, log=log, proxies=policy.dict_for(4),
         )
+        extract_intent_secrets(elements_data, intent_secrets)
 
-        # Section 5a: Token config (cùng proxy với step 5 confirm)
+        tax_data = await update_stripe_tax_region(
+            sess,
+            cs_id=session_id,
+            publishable_key=publishable_key,
+            identity=identity,
+            elements_session_id=str(elements_data.get("session_id") or ""),
+            elements_config_id=str(elements_data.get("config_id") or ""),
+            checkout_config_id=str(init_data.get("config_id") or ""),
+            profile=profile,
+            proxies=policy.dict_for(4),
+        )
+        if isinstance(tax_data, dict):
+            extract_intent_secrets(tax_data, intent_secrets)
+            if tax_data.get("init_checksum"):
+                init_data["init_checksum"] = tax_data["init_checksum"]
+            if tax_data.get("config_id"):
+                init_data["config_id"] = tax_data["config_id"]
+        await submit_checkout_billing_snapshot(
+            sess,
+            access_token=access_token,
+            identity=identity,
+            processor_entity=processor_entity,
+            cs_id=session_id,
+            profile=profile,
+            proxies=policy.dict_for(2),
+        )
+
+        # Section 5a: Token config
         proxy_tag5 = "via proxy" if policy.dict_for(5) else "DIRECT"
         log(f"\n{_bold(_cyan('▸ STEP 5a'))}  Stripe token config (auto-fetch + extract) {_dim('(' + proxy_tag5 + ')')}")
         from pathlib import Path as _Path
@@ -895,7 +1178,7 @@ async def run_pay_upi(
         try:
             token_config = await _st.extract_config_live(
                 sess, log=log, use_cache=True, fallback_dir=fallback_dir,
-                proxies=policy.dict_for(5),
+                proxies=None,
             )
             log(
                 f"        {_green('✓')} shift={token_config.shift}  "
@@ -903,30 +1186,96 @@ async def run_pay_upi(
             )
         except _st.StripeTokenExtractError as exc:
             log(f"        {_red('✗')} extract config FAIL: {exc}")
-            log(f"        {_yellow('⚠')} fallback: confirm với token rỗng (Stripe có thể reject)")
             token_config = None
 
-        # Section 5-6: Spam loop (confirm + approve)
-        if sub_count > 1:
-            log(
-                f"\n{_bold(_cyan('▸ STEP 5-6'))}  Spam loop  "
-                f"sub={sub_count}  delay={sub_delay_min}-{sub_delay_max}s  "
-                f"rotate_billing={sub_rotate_billing}  rotate_stripe={sub_rotate_stripe_session}"
-            )
-        else:
-            log(f"\n{_bold(_cyan('▸ STEP 5-6'))}  Submit confirm + approve")
+        # Section 5b: Create explicit PM + Confirm Payment Page
+        active_pm_id = ""
+        clean_vpa = (vpa or "").strip() or None
+        if confirm_mode == "pm_id":
+            try:
+                active_pm_id = await create_stripe_upi_payment_method(
+                    sess,
+                    cs_id=session_id,
+                    publishable_key=publishable_key,
+                    identity=identity,
+                    profile=profile,
+                    email=email,
+                    vpa=clean_vpa,
+                    proxies=policy.dict_for(5),
+                )
+                log(f"  {_blue('[5b/6]')} POST /v1/payment_methods  {_green('✓')} pm={_short(active_pm_id, 14, 6)}")
+            except Exception as exc:
+                log(f"  {_yellow('⚠')} payment_methods fallback inline: {exc}")
+                active_pm_id = ""
 
+        confirm_res = await confirm_stripe_payment_page(
+            sess,
+            cs_id=session_id,
+            publishable_key=publishable_key,
+            processor_entity=processor_entity,
+            identity=identity,
+            init_data=init_data,
+            elements_data=elements_data,
+            profile=profile,
+            email=email,
+            amount=amount,
+            pm_id=active_pm_id,
+            vpa=clean_vpa,
+            token_config=token_config,
+            passive_verification=passive_tokens or None,
+            proxies=policy.dict_for(5),
+        )
+        if not confirm_res.get("ok") and active_pm_id:
+            confirm_res = await confirm_stripe_payment_page(
+                sess,
+                cs_id=session_id,
+                publishable_key=publishable_key,
+                processor_entity=processor_entity,
+                identity=identity,
+                init_data=init_data,
+                elements_data=elements_data,
+                profile=profile,
+                email=email,
+                amount=amount,
+                pm_id="",
+                vpa=clean_vpa,
+                token_config=token_config,
+                passive_verification=passive_tokens or None,
+                proxies=policy.dict_for(5),
+            )
+        if not confirm_res.get("ok"):
+            return {
+                "ok": False,
+                "rail": "cs",
+                "stage": "stripe_confirm",
+                "error": json.dumps(confirm_res.get("error"))[:300],
+                "result": None,
+                "checkout_session_id": session_id,
+                "processor_entity": processor_entity,
+                "profile": profile,
+                "sub_count": sub_count,
+                "counts": {"approved": 0, "blocked": 0, "error": 1, "other": 0},
+                "approved_at": None,
+                "history": [confirm_res],
+            }
+        if isinstance(confirm_res.get("data"), dict):
+            extract_intent_secrets(confirm_res["data"], intent_secrets)
+        return_url = str(confirm_res.get("return_url") or return_url)
+        log(f"  {_blue('[5/6]')} POST /v1/payment_pages/{{cs}}/confirm  {_green('✓')} variant={confirm_res.get('variant')}")
+
+        # Section 6: Approve loop (confirm ran once; only approve retries!)
         history: list[dict] = []
         approved_at: int | None = None
         counts = {"approved": 0, "blocked": 0, "error": 0, "other": 0}
+        browser_fb_tried = False
 
         for i in range(1, sub_count + 1):
             if sub_rotate_billing and i > 1:
                 profile = random_india_profile()
-
             if sub_rotate_stripe_session and i > 1 and (i - 1) % sub_rotate_stripe_session == 0:
                 log(f"\n  {_yellow('↻')} re-init Stripe (every {sub_rotate_stripe_session})")
                 stripe_js_id = _uuid4()
+                identity.stripe_js_id = stripe_js_id
                 init_data = await _stripe_init(
                     sess, session_id=session_id, publishable_key=publishable_key,
                     stripe_js_id=stripe_js_id, log=log, proxies=policy.dict_for(3),
@@ -936,84 +1285,183 @@ async def run_pay_upi(
                     stripe_js_id=stripe_js_id, log=log, proxies=policy.dict_for(4),
                 )
 
-            # Sub header
-            if sub_count > 1:
-                log(
-                    f"\n  {_bold(_blue(f'┌── SUB {i:>3}/{sub_count}'))}  "
-                    f"{_dim('billing=')}{profile['name']}"
-                )
             t0 = time.monotonic()
-            attempt = await _attempt_subscribe(
-                sess,
-                access_token=access_token,
-                session_id=session_id,
-                publishable_key=publishable_key,
-                stripe_js_id=stripe_js_id,
-                init_data=init_data,
-                elements_data=elements_data,
-                profile=profile,
-                vpa=vpa,
-                email=email,
-                token_config=token_config,
-                log=log,
-                policy=policy,
-                retry_attempts=retry_attempts,
-                retry_backoff=retry_backoff,
-            )
+            try:
+                approve_data = await _retry_call(
+                    lambda: _chatgpt_approve(
+                        sess,
+                        access_token=access_token,
+                        session_id=session_id,
+                        log=log,
+                        proxies=policy.dict_for(6),
+                        processor_entity=processor_entity,
+                        identity=identity,
+                        proxy_url=policy.url_for(6),
+                    ),
+                    max_attempts=retry_attempts,
+                    backoff=retry_backoff,
+                    label="approve",
+                    log=log,
+                )
+                result = approve_data.get("result") if isinstance(approve_data, dict) else None
+                status_code = approve_data.get("_status", 200) if isinstance(approve_data, dict) else 200
+                if isinstance(approve_data, dict):
+                    extract_intent_secrets(approve_data, intent_secrets)
+                attempt: dict[str, Any] = {
+                    "ok": result == "approved",
+                    "stage": "approve",
+                    "result": result,
+                    "http_status": status_code,
+                    "approve": approve_data,
+                }
+            except Exception as exc:  # noqa: BLE001
+                result = None
+                attempt = {
+                    "ok": False,
+                    "stage": "approve_network",
+                    "error": f"{type(exc).__name__}: {str(exc)[:200]}",
+                    "result": None,
+                }
+
+            if (
+                not attempt.get("ok")
+                and browser_approve_fallback
+                and not browser_fb_tried
+                and (result == "blocked" or attempt.get("http_status") in (403, 429))
+            ):
+                browser_fb_tried = True
+                log(f"        {_cyan('↻')} browser fallback on /checkout/{processor_entity}/{_short(session_id, 12, 4)}…")
+                bf_res = await browser_approve_checkout_fallback(
+                    access_token=access_token,
+                    session_cookies=identity.session_cookies,
+                    device_id=identity.device_id,
+                    proxy=policy.url_for(6),
+                    processor_entity=processor_entity,
+                    cs_id=session_id,
+                )
+                if bf_res.get("attestation") and not identity.attestation:
+                    identity.attestation = str(bf_res["attestation"])
+                if bf_res.get("ok"):
+                    result = "approved"
+                    attempt = {
+                        "ok": True,
+                        "stage": "approve_browser_fallback",
+                        "result": "approved",
+                        "approve": bf_res.get("data"),
+                    }
+
             elapsed = time.monotonic() - t0
             attempt["sub_index"] = i
             attempt["elapsed_seconds"] = round(elapsed, 2)
             attempt["billing_name"] = profile["name"]
             history.append(attempt)
 
-            result = attempt.get("result")
-            stage = attempt.get("stage")
-            if stage == "stripe_confirm" and not attempt.get("ok"):
+            if attempt.get("stage") == "approve_network":
                 counts["error"] += 1
-                summary = f"  {_red('└─ ERROR')}  confirm fail  {elapsed:.1f}s"
-            elif stage == "stripe_confirm_network":
-                counts["error"] += 1
-                err_short = str(attempt.get('error') or '')[:80]
-                summary = f"  {_red('└─ NETWORK ERROR (confirm)')}  {err_short}  {elapsed:.1f}s — tiếp tục loop"
-            elif stage == "approve_network":
-                counts["error"] += 1
-                err_short = str(attempt.get('error') or '')[:80]
-                summary = f"  {_red('└─ NETWORK ERROR (approve)')}  {err_short}  {elapsed:.1f}s — tiếp tục loop"
             elif result == "approved":
                 counts["approved"] += 1
                 if approved_at is None:
                     approved_at = i
-                summary = f"  {_green(_bold('└─ ✓ APPROVED'))}  {elapsed:.1f}s"
             elif result == "blocked":
                 counts["blocked"] += 1
-                _totals = (
-                    f"totals: ✓{counts['approved']} "
-                    f"✗{counts['blocked']} ⚠{counts['error']}"
-                )
-                summary = f"  {_red('└─ ✗ BLOCKED')}  {elapsed:.1f}s  {_dim(_totals)}"
             else:
                 counts["other"] += 1
-                summary = f"  {_yellow('└─ ?')}  result={result}  {elapsed:.1f}s"
-
-            if sub_count > 1:
-                log(summary)
-            else:
-                log(f"\n{_bold('▸ FINAL')}  result={_bold(result or 'unknown')}  {elapsed:.1f}s")
 
             if result == "approved" and sub_stop_on_approve:
-                log(f"\n  {_green('●')} stop_on_approve=True → dừng tại i={i}")
                 break
-
             if i < sub_count:
-                delay = _random.uniform(sub_delay_min, sub_delay_max)
-                await asyncio.sleep(delay)
+                await asyncio.sleep(_random.uniform(sub_delay_min, sub_delay_max))
 
         ok = counts["approved"] > 0
+        verified_out: dict[str, Any] = {}
+        qr_saved_path: str | None = None
+        if ok:
+            log(f"\n{_bold(_cyan('▸ STEP 7-8'))}  Poll Stripe UPI artifacts & Mandate Verification")
+
+            async def _swap_cli_pm() -> str:
+                new_pm = await create_stripe_upi_payment_method(
+                    sess,
+                    cs_id=session_id,
+                    publishable_key=publishable_key,
+                    identity=identity,
+                    profile=profile,
+                    email=email,
+                    vpa=clean_vpa,
+                    proxies=policy.dict_for(5),
+                )
+                await confirm_stripe_payment_page(
+                    sess,
+                    cs_id=session_id,
+                    publishable_key=publishable_key,
+                    processor_entity=processor_entity,
+                    identity=identity,
+                    init_data=init_data,
+                    elements_data=elements_data,
+                    profile=profile,
+                    email=email,
+                    amount=amount,
+                    pm_id=new_pm,
+                    vpa=clean_vpa,
+                    token_config=token_config,
+                    passive_verification=passive_tokens or None,
+                    proxies=policy.dict_for(5),
+                )
+                return new_pm
+
+            poll_res = await poll_stripe_upi_artifacts(
+                sess,
+                cs_id=session_id,
+                publishable_key=publishable_key,
+                identity=identity,
+                elements_session_id=str(elements_data.get("session_id") or ""),
+                intent_secrets=intent_secrets,
+                current_pm_id=active_pm_id,
+                return_url=return_url,
+                amount=amount,
+                enable_local_mandate=local_mandate_enabled,
+                on_generic_decline_swap_pm=_swap_cli_pm if active_pm_id else None,
+                timeout_seconds=45.0,
+                poll_interval=1.5,
+                proxies=policy.dict_for(5),
+                log=log,
+            )
+            if poll_res.get("ok"):
+                verified_out = await resolve_and_verify_instructions(
+                    sess,
+                    artifacts=poll_res.get("artifacts") or {},
+                    proxies=policy.dict_for(5),
+                    verify_enabled=verify_instructions,
+                )
+                qr_saved_path = _maybe_save_qr(
+                    verified_out.get("upi_uri"), verified_out.get("qr_image_url"), sess
+                )
+                if verify_instructions and not verified_out.get("verdict_ok", True):
+                    ok = False
+                log(
+                    f"        {_green('✓') if ok else _red('✗')} "
+                    f"verdict={verified_out.get('verdict_code')} ({verified_out.get('verdict_label')})  "
+                    f"link={_short_url(str(verified_out.get('hosted_instructions_url') or '-'))}"
+                )
+            elif not clean_vpa:
+                # In QR mode, missing QR/instructions after approve means incomplete
+                ok = False
+                log(f"        {_red('✗')} {poll_res.get('error')}")
+
         return {
             "ok": ok,
+            "rail": "cs",
             "stage": "spam_summary" if sub_count > 1 else "approve",
-            "result": "approved" if ok else (history[-1].get("result") if history else None),
+            "result": "approved" if counts["approved"] > 0 else (history[-1].get("result") if history else None),
             "checkout_session_id": session_id,
+            "processor_entity": processor_entity,
+            "pm_id": active_pm_id or None,
+            "payment_link": verified_out.get("hosted_instructions_url") or verified_out.get("redirect_url"),
+            "upi_uri": verified_out.get("upi_uri"),
+            "qr_image_url": verified_out.get("qr_image_url"),
+            "qr_expires_at": verified_out.get("expires_at"),
+            "qr_path": qr_saved_path,
+            "verdict_code": verified_out.get("verdict_code"),
+            "verdict_label": verified_out.get("verdict_label"),
             "profile": profile,
             "sub_count": sub_count,
             "counts": counts,
@@ -1037,76 +1485,55 @@ async def run_pay_upi(
 # ─────────────────────────────────────────────────────────────────────
 
 
-def _parse_combo(raw: str) -> tuple[str, str, str]:
-    parts = raw.split("|")
-    if len(parts) < 3:
-        raise SystemExit("combo phải là email|password|totp_secret")
-    e, p, s = parts[0].strip(), parts[1].strip(), parts[2].strip()
-    if not (e and p and s):
-        raise SystemExit("combo có field rỗng")
-    return e, p, s
+def _parse_combo(raw: str) -> tuple[str, str, str | None]:
+    parts = [p.strip() for p in raw.split("|")]
+    if len(parts) < 2 or not parts[0] or not parts[1]:
+        raise SystemExit("combo phải là email|password[|totp_secret]")
+    secret = parts[2] if len(parts) >= 3 and parts[2] else None
+    return parts[0], parts[1], secret
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="pay_upi_http",
-        description="Pure-HTTP UPI payment flow (best-effort).",
+        description="Unified UPI payment & QR flow (INR AutoPay Mandate).",
     )
-    p.add_argument("--combo", required=True, help="email|password|totp_secret")
-    p.add_argument("--vpa", required=True, help="UPI VPA, vd 'name@oksbi'")
-    p.add_argument("--proxy", default=None, help="proxy URL (khuyến nghị IN residential)")
+    p.add_argument("--combo", required=True, help="email|password[|totp_secret]")
+    p.add_argument(
+        "--vpa", default="",
+        help="UPI VPA collect (vd 'name@oksbi'). Để trống (mặc định) = tạo UPI QR / payment link.",
+    )
+    p.add_argument("--qr-out", default=None, help="đường dẫn file PNG lưu mã QR (khi có upi:// URI)")
+    p.add_argument("--proxy", default=None, help="proxy URL (khuyến nghị IN residential sticky)")
     p.add_argument(
         "--proxy-from-step", type=int, default=3, choices=tuple(range(1, 7)),
         metavar="N",
-        help=(
-            "Step bắt đầu áp proxy (1-6, default 3 = từ khi bắt đầu request "
-            "đến checkout session cs_live_xxx). Step nhỏ hơn N đi DIRECT. "
-            "1=login, 2=checkout, 3=stripe_init, 4=elements, "
-            "5=token+confirm, 6=approve. "
-            "Default 3 → step 1-2 DIRECT (login + tạo checkout chưa có cs_live_), "
-            "step 3-6 via proxy (mọi request đến cs_live_xxx)."
-        ),
+        help="Step bắt đầu áp proxy (1-6, default 3).",
     )
     p.add_argument(
-        "--retry-attempts", type=int, default=3, metavar="N",
-        help=(
-            "Số lần retry mỗi step (confirm + approve) khi network/timeout "
-            "error (default 3). Lỗi server reject (HTTP 4xx/5xx) KHÔNG retry. "
-            "Hết retry → attempt được đánh dấu network_error, spam loop tiếp tục."
-        ),
+        "--confirm-mode", choices=("pm_id", "inline"), default="pm_id",
+        help="Chế độ confirm Stripe: pm_id (tạo /v1/payment_methods trước, mặc định) hoặc inline.",
     )
-    p.add_argument(
-        "--retry-backoff", type=float, default=2.0, metavar="SEC",
-        help="Backoff giữa các retry (linear: backoff*i). Default 2.0s.",
+    p.add_argument("--no-verify", dest="verify_instructions", action="store_false", help="Tắt verify <meta id=payload>")
+    p.add_argument("--no-mandate-rescue", dest="local_mandate_enabled", action="store_false", help="Tắt SetupIntent AutoPay mandate rescue")
+    p.add_argument("--no-passive-captcha", dest="passive_captcha_enabled", action="store_false", help="Tắt solver passive hCaptcha")
+    p.add_argument("--no-browser-fallback", dest="browser_approve_fallback", action="store_false", help="Tắt Playwright same-session approve fallback")
+    p.set_defaults(
+        verify_instructions=True,
+        local_mandate_enabled=True,
+        passive_captcha_enabled=True,
+        browser_approve_fallback=True,
     )
+    p.add_argument("--retry-attempts", type=int, default=3, metavar="N")
+    p.add_argument("--retry-backoff", type=float, default=2.0, metavar="SEC")
     p.add_argument("--output", default=None, help="ghi result JSON ra file")
-    # Spam loop
-    p.add_argument(
-        "--sub", type=int, default=1, metavar="N",
-        help="số lần spam confirm+approve (default 1). Login + Stripe init chạy 1 lần, "
-        "chỉ confirm+approve lặp.",
-    )
-    p.add_argument(
-        "--sub-delay-min", type=float, default=1.0,
-        help="delay tối thiểu giữa các attempt (giây, default 1.0)",
-    )
-    p.add_argument(
-        "--sub-delay-max", type=float, default=3.0,
-        help="delay tối đa giữa các attempt (giây, default 3.0)",
-    )
-    p.add_argument(
-        "--sub-no-stop-on-approve", dest="sub_stop_on_approve", action="store_false",
-        help="KHÔNG dừng khi gặp approve — chạy đủ N lần",
-    )
+    p.add_argument("--sub", type=int, default=1, metavar="N", help="số lần retry approve (default 1)")
+    p.add_argument("--sub-delay-min", type=float, default=2.0)
+    p.add_argument("--sub-delay-max", type=float, default=4.0)
+    p.add_argument("--sub-no-stop-on-approve", dest="sub_stop_on_approve", action="store_false")
     p.set_defaults(sub_stop_on_approve=True)
-    p.add_argument(
-        "--sub-rotate-billing", action="store_true",
-        help="mỗi attempt random billing IN khác (giảm dup signal). Default: cùng billing.",
-    )
-    p.add_argument(
-        "--sub-rotate-stripe", type=int, default=0, metavar="N",
-        help="mỗi N attempt → re-init Stripe (làm mới init_checksum). 0 = không rotate.",
-    )
+    p.add_argument("--sub-rotate-billing", action="store_true")
+    p.add_argument("--sub-rotate-stripe", type=int, default=0, metavar="N")
     return p.parse_args(argv)
 
 
@@ -1126,10 +1553,10 @@ def main(argv: list[str] | None = None) -> int:
 
     print("", flush=True)
     print(_bold(_cyan("═" * 70)), flush=True)
-    print(_bold(_cyan("  pay_upi_http — Pure-HTTP UPI Payment")), flush=True)
+    print(_bold(_cyan("  pay_upi_http — Unified UPI Payment & QR")), flush=True)
     print(_bold(_cyan("═" * 70)), flush=True)
     print(f"  email     : {_bold(email)}", flush=True)
-    print(f"  vpa       : {args.vpa}", flush=True)
+    print(f"  mode      : {('VPA ' + args.vpa) if args.vpa else 'QR / AutoPay Mandate'} ({args.confirm_mode})", flush=True)
     if args.proxy:
         print(
             f"  proxy     : {_green('yes')}  "
@@ -1138,17 +1565,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         print(f"  proxy     : {_red('no')}", flush=True)
-    print(
-        f"  sub       : {_bold(str(args.sub))}  "
-        f"delay={args.sub_delay_min}-{args.sub_delay_max}s  "
-        f"rotate_billing={args.sub_rotate_billing}  "
-        f"rotate_stripe={args.sub_rotate_stripe}  "
-        f"stop_on_approve={args.sub_stop_on_approve}",
-        flush=True,
-    )
     print(_bold(_cyan("═" * 70)), flush=True)
-    if not args.proxy:
-        print(_yellow("  ⚠ không có proxy → toàn bộ flow đi IP thật"), flush=True)
 
     try:
         result = asyncio.run(run_pay_upi(
@@ -1163,6 +1580,12 @@ def main(argv: list[str] | None = None) -> int:
             proxy_from_step=args.proxy_from_step,
             retry_attempts=args.retry_attempts,
             retry_backoff=args.retry_backoff,
+            confirm_mode=args.confirm_mode,
+            passive_captcha_enabled=args.passive_captcha_enabled,
+            browser_approve_fallback=args.browser_approve_fallback,
+            verify_instructions=args.verify_instructions,
+            local_mandate_enabled=args.local_mandate_enabled,
+            qr_out=args.qr_out,
         ))
     except Exception as exc:
         print(f"\n{_red(_bold('✗ FATAL'))}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)

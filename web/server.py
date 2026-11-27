@@ -193,6 +193,14 @@ async def on_startup():
         "approve_retry_delay": um.approve_retry_delay,
         "restart_threshold": um.restart_threshold,
         "max_restarts": um.max_restarts,
+        "proxy_from_step": um.proxy_from_step,
+        "max_outer_cycles": um.max_outer_cycles,
+        "relogin_block_streak": um.relogin_block_streak,
+        "confirm_mode": um.confirm_mode,
+        "passive_captcha_enabled": um.passive_captcha_enabled,
+        "browser_approve_fallback": um.browser_approve_fallback,
+        "verify_instructions": um.verify_instructions,
+        "local_mandate_enabled": um.local_mandate_enabled,
         "jobs": um.list_jobs(),
     }])
 
@@ -2072,6 +2080,11 @@ class SetUpiConfigRequest(BaseModel):
     proxy_from_step: int | None = Field(default=None, ge=1, le=6)
     max_outer_cycles: int | None = Field(default=None, ge=1, le=5)
     relogin_block_streak: int | None = Field(default=None, ge=0, le=1000)
+    confirm_mode: Literal["pm_id", "inline"] | None = Field(default=None)
+    passive_captcha_enabled: bool | None = Field(default=None)
+    browser_approve_fallback: bool | None = Field(default=None)
+    verify_instructions: bool | None = Field(default=None)
+    local_mandate_enabled: bool | None = Field(default=None)
 
 
 class SetTelegramConfigRequest(BaseModel):
@@ -2247,6 +2260,11 @@ async def get_upi_config() -> JSONResponse:
         "proxy_from_step": um.proxy_from_step,
         "max_outer_cycles": um.max_outer_cycles,
         "relogin_block_streak": um.relogin_block_streak,
+        "confirm_mode": um.confirm_mode,
+        "passive_captcha_enabled": um.passive_captcha_enabled,
+        "browser_approve_fallback": um.browser_approve_fallback,
+        "verify_instructions": um.verify_instructions,
+        "local_mandate_enabled": um.local_mandate_enabled,
         "notify_enabled": get_telegram_notifier().enabled,
     })
 
@@ -2313,6 +2331,24 @@ async def set_upi_config(payload: SetUpiConfigRequest) -> JSONResponse:
             settings_writes["upi.relogin_block_streak"] = payload.relogin_block_streak
         except ValueError as exc:
             raise HTTPException(400, str(exc))
+    if payload.confirm_mode is not None:
+        try:
+            um.set_confirm_mode(payload.confirm_mode)
+            settings_writes["upi.confirm_mode"] = payload.confirm_mode
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+    if payload.passive_captcha_enabled is not None:
+        um.set_passive_captcha_enabled(payload.passive_captcha_enabled)
+        settings_writes["upi.passive_captcha_enabled"] = payload.passive_captcha_enabled
+    if payload.browser_approve_fallback is not None:
+        um.set_browser_approve_fallback(payload.browser_approve_fallback)
+        settings_writes["upi.browser_approve_fallback"] = payload.browser_approve_fallback
+    if payload.verify_instructions is not None:
+        um.set_verify_instructions(payload.verify_instructions)
+        settings_writes["upi.verify_instructions"] = payload.verify_instructions
+    if payload.local_mandate_enabled is not None:
+        um.set_local_mandate_enabled(payload.local_mandate_enabled)
+        settings_writes["upi.local_mandate_enabled"] = payload.local_mandate_enabled
     if payload.notify_enabled is not None:
         get_telegram_notifier().set_enabled(payload.notify_enabled)
         settings_writes["upi.notify_enabled"] = payload.notify_enabled
@@ -2333,6 +2369,11 @@ async def set_upi_config(payload: SetUpiConfigRequest) -> JSONResponse:
         "proxy_from_step": um.proxy_from_step,
         "max_outer_cycles": um.max_outer_cycles,
         "relogin_block_streak": um.relogin_block_streak,
+        "confirm_mode": um.confirm_mode,
+        "passive_captcha_enabled": um.passive_captcha_enabled,
+        "browser_approve_fallback": um.browser_approve_fallback,
+        "verify_instructions": um.verify_instructions,
+        "local_mandate_enabled": um.local_mandate_enabled,
         "notify_enabled": get_telegram_notifier().enabled,
     })
 

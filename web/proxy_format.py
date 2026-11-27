@@ -49,48 +49,67 @@ def has_template(line: str) -> bool:
     return bool(line) and _SID_RE.search(line) is not None
 
 
-def materialize_proxy(line: str, *, sid_len: int = 8) -> str:
-    """Line/template → concrete proxy URL ``http://user:pass@host:port``.
+def _canonicalize_at_order(rest: str) -> str:
+    """Swap `host:port@user:pass` -> `user:pass@host:port` when left side has numeric port."""
+    if "@" not in rest:
+        return rest
+    at_pos = rest.rfind("@")
+    before_at = rest[:at_pos]
+    after_at = rest[at_pos + 1:]
+    c_after = after_at.rfind(":")
+    if c_after > 0 and after_at[:c_after] and after_at[c_after + 1:].isdigit():
+        return rest  # standard user:pass@host:port
+    c_before = before_at.rfind(":")
+    if c_before > 0 and before_at[:c_before] and before_at[c_before + 1:].isdigit():
+        return f"{after_at}@{before_at}"  # swapped host:port@user:pass -> user:pass@host:port
+    return rest
 
-    - Thay **mọi** ``{SID}``/``{sid}`` bằng **cùng 1 SID** (gen 1 lần/call, lazy).
-    - Credential được URL-encode (``quote(safe="")``) → password chứa ``@``/``:``/``/``
-      không phá ``urlparse`` ở browser path.
-    - URL form (có ``://``) → passthrough (chỉ thay SID, không re-parse/re-encode).
-    - Credential-at form ``user:pass@host:port`` (có ``@``, không ``://``) → prepend
-      ``http://`` passthrough (format phổ biến BrightData/CliProxy/Oxylabs).
 
-    Raise ``ValueError`` nếu line rỗng hoặc không đủ ``host:port``.
+_NOVPROXY_REGION_NO_SID_RE = re.compile(
+    r"(-region-[A-Za-z]{2})(?!-sid-)(?=[:@])",
+    re.IGNORECASE,
+)
+
+
+def _ensure_novproxy_sticky_sid(url: str, *, sid_len: int = 8) -> str:
+    """Inject `-sid-<sid>-t-5` into NovProxy `-region-XX` usernames that omit `-sid-`.
+
+    Without `-sid-<id>-t-5`, NovProxy rotates exit IP on every TCP connection,
+    causing OpenAI/Stripe to see different IPs between checkout, confirm, and approve.
     """
+    if ".novproxy.io" not in url.lower() or "-sid-" in url.lower():
+        return url
+    sid = gen_sid(sid_len)
+    return _NOVPROXY_REGION_NO_SID_RE.sub(rf"\1-sid-{sid}-t-5", url, count=1)
+
+
+def materialize_proxy(line: str, *, sid_len: int = 8) -> str:
+    """Line/template → concrete proxy URL ``http://user:pass@host:port``."""
     line = (line or "").strip()
     if not line:
         raise ValueError("empty proxy line")
 
-    # SID thay TRƯỚC khi parse/quote → 1 SID phủ cả user+pass; SID là [a-z0-9]
-    # không chứa ':' nên split phía dưới an toàn.
     if has_template(line):
         sid = gen_sid(sid_len)
         line = _SID_RE.sub(sid, line)
 
-    # URL form: caller tự chuẩn → giữ nguyên (không re-encode để khỏi double-quote).
     if "://" in line:
-        return line
+        scheme, _, rest = line.partition("://")
+        return _ensure_novproxy_sticky_sid(
+            f"{scheme}://{_canonicalize_at_order(rest)}",
+            sid_len=sid_len,
+        )
 
-    # ── Credential-at form: `[user[:pass]@]host:port` ──────────────────────
-    # Nhiều proxy provider cung cấp format `user:pass@host:port` (KHÔNG có
-    # scheme `://`). Nếu có `@` → tách bằng `@` cuối cùng; phần SAU phải
-    # match `host:port` (port toàn digit) → prepend `http://` + passthrough.
-    # Nếu phần SAU @ KHÔNG match host:port → fallback colon-split path cũ
-    # (backward-compat cho edge case user@domain trong colon-form).
     if "@" in line:
-        at_pos = line.rfind("@")
-        after_at = line[at_pos + 1:]
+        canon = _canonicalize_at_order(line)
+        at_pos = canon.rfind("@")
+        after_at = canon[at_pos + 1:]
         colon_pos = after_at.rfind(":")
         if colon_pos > 0:
             host = after_at[:colon_pos]
             port = after_at[colon_pos + 1:]
             if host and port and port.isdigit():
-                # Confirmed: `user[:pass]@host:port` form → prepend http://
-                return f"http://{line}"
+                return _ensure_novproxy_sticky_sid(f"http://{canon}", sid_len=sid_len)
 
     parts = line.split(":", 3)  # maxsplit=3 → pass giữ được dấu ':'
     n = len(parts)
@@ -99,10 +118,16 @@ def materialize_proxy(line: str, *, sid_len: int = 8) -> str:
         return f"http://{host}:{port}"
     if n == 3:
         host, port, user = parts
-        return f"http://{quote(user, safe='')}@{host}:{port}"
+        return _ensure_novproxy_sticky_sid(
+            f"http://{quote(user, safe='')}@{host}:{port}",
+            sid_len=sid_len,
+        )
     if n == 4:
         host, port, user, pwd = parts
-        return f"http://{quote(user, safe='')}:{quote(pwd, safe='')}@{host}:{port}"
+        return _ensure_novproxy_sticky_sid(
+            f"http://{quote(user, safe='')}:{quote(pwd, safe='')}@{host}:{port}",
+            sid_len=sid_len,
+        )
     raise ValueError(f"invalid proxy format (need host:port[:user[:pass]]): {line!r}")
 
 
@@ -118,12 +143,14 @@ def mask_proxy(url: str | None) -> str:
         return "direct"
     scheme, sep, rest = url.partition("://")
     if sep:  # URL form (có scheme)
+        rest = _canonicalize_at_order(rest)
         if "@" not in rest:
             return url  # no-auth URL
         host_part = rest.rsplit("@", 1)[-1]
         return f"{scheme}://***@{host_part}"
-    if "@" in url:  # "user:pass@host:port" (no scheme — hiếm)
-        return f"***@{url.rsplit('@', 1)[-1]}"
+    if "@" in url:  # "user:pass@host:port" or "host:port@user:pass"
+        canon = _canonicalize_at_order(url)
+        return f"***@{canon.rsplit('@', 1)[-1]}"
     # colon-form raw line: host:port[:user[:pass]]
     parts = url.split(":", 3)
     if len(parts) >= 3:  # có credential → ẩn
@@ -131,4 +158,35 @@ def mask_proxy(url: str | None) -> str:
     return url  # host:port / host-only — không creds
 
 
-__all__ = ["gen_sid", "has_template", "materialize_proxy", "mask_proxy", "sanitize_proxy_text"]
+def normalize_curl_proxy(url: str | None) -> str | None:
+    """Normalize proxy URL for curl_cffi (remote DNS + NovProxy port 1000 HTTP upgrade).
+
+    - NovProxy SOCKS5 on port 443 (`socks5[h]://user:pass@*.novproxy.io:443`) drops ~50% of
+      BoringSSL handshakes in curl_cffi (`curl: (35) invalid library`), whereas NovProxy's
+      HTTP port 1000 on the same host & credentials has 0% TLS drops.
+    - Other `socks5://` URLs are upgraded to `socks5h://` so DNS resolves via the proxy.
+    """
+    if not url:
+        return url
+    s = url.strip()
+    if "://" in s:
+        sch, _, rst = s.partition("://")
+        s = f"{sch}://{_canonicalize_at_order(rst)}"
+    lower = s.lower()
+    if (lower.startswith("socks5://") or lower.startswith("socks5h://")) and ".novproxy.io:443" in lower:
+        _, _, rest = s.partition("://")
+        host_rewritten = re.sub(r"(?i)(\.novproxy\.io):443\b", r"\1:1000", rest)
+        return f"http://{host_rewritten}"
+    if lower.startswith("socks5://"):
+        return "socks5h://" + s[len("socks5://"):]
+    return s
+
+
+__all__ = [
+    "gen_sid",
+    "has_template",
+    "materialize_proxy",
+    "mask_proxy",
+    "normalize_curl_proxy",
+    "sanitize_proxy_text",
+]

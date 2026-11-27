@@ -130,24 +130,41 @@ _IN_LAST_NAMES = (
     "Desai", "Kapoor", "Malhotra", "Joshi", "Saxena", "Bhat", "Nayak", "Sinha",
 )
 
-# (city, state, pincode_prefix) — pincode India = 6 chữ số, prefix theo vùng.
-_IN_CITIES = (
-    ("Mumbai", "Maharashtra", "4000"),
-    ("Delhi", "Delhi", "1100"),
-    ("Bengaluru", "Karnataka", "5600"),
-    ("Chennai", "Tamil Nadu", "6000"),
-    ("Hyderabad", "Telangana", "5000"),
-    ("Kolkata", "West Bengal", "7000"),
-    ("Pune", "Maharashtra", "4110"),
-    ("Ahmedabad", "Gujarat", "3800"),
-    ("Jaipur", "Rajasthan", "3020"),
-    ("Lucknow", "Uttar Pradesh", "2260"),
-)
-
-_IN_STREETS = (
-    "MG Road", "Brigade Road", "Linking Road", "Park Street", "Anna Salai",
-    "Connaught Place", "Banjara Hills", "Koramangala", "Andheri West",
-    "Salt Lake", "Jubilee Hills", "Indiranagar", "Sector 18", "Civil Lines",
+# Verified 6-digit Indian PIN address catalog (city, state, state_code, postal_code, localities)
+_IN_VERIFIED_ADDRESSES: tuple[tuple[str, str, str, str, tuple[str, ...]], ...] = (
+    ("New Delhi", "Delhi", "DL", "110001", ("Connaught Place", "Janpath", "Parliament Street", "Barakhamba Road")),
+    ("New Delhi", "Delhi", "DL", "110005", ("Karol Bagh", "Bank Street", "Desh Bandhu Gupta Road", "Sat Nagar")),
+    ("New Delhi", "Delhi", "DL", "110017", ("Saket", "Malviya Nagar", "Panchsheel Enclave", "Pushp Vihar")),
+    ("New Delhi", "Delhi", "DL", "110024", ("Lajpat Nagar", "Defence Colony", "Amar Colony")),
+    ("New Delhi", "Delhi", "DL", "110027", ("Rajouri Garden", "Subhash Nagar", "Tagore Garden")),
+    ("New Delhi", "Delhi", "DL", "110034", ("Pitampura", "Saraswati Vihar", "Rani Bagh")),
+    ("Mumbai", "Maharashtra", "MH", "400001", ("Fort", "Nariman Point", "Dadabhai Naoroji Road")),
+    ("Mumbai", "Maharashtra", "MH", "400020", ("Marine Drive", "Churchgate", "Veer Nariman Road")),
+    ("Mumbai", "Maharashtra", "MH", "400050", ("Bandra West", "Linking Road", "Hill Road")),
+    ("Mumbai", "Maharashtra", "MH", "400053", ("Andheri West", "Lokhandwala Complex", "Veera Desai Road")),
+    ("Mumbai", "Maharashtra", "MH", "400076", ("Powai", "Hiranandani Gardens", "Chandivali")),
+    ("Bengaluru", "Karnataka", "KA", "560001", ("MG Road", "Brigade Road", "Church Street")),
+    ("Bengaluru", "Karnataka", "KA", "560034", ("Koramangala", "80 Feet Road", "Jakkasandra")),
+    ("Bengaluru", "Karnataka", "KA", "560038", ("Indiranagar", "100 Feet Road", "HAL 2nd Stage")),
+    ("Bengaluru", "Karnataka", "KA", "560066", ("Whitefield", "ITPL Main Road", "Brookefield")),
+    ("Chennai", "Tamil Nadu", "TN", "600002", ("Anna Salai", "Mount Road", "Chintadripet")),
+    ("Chennai", "Tamil Nadu", "TN", "600017", ("T Nagar", "Usman Road", "Pondy Bazaar")),
+    ("Chennai", "Tamil Nadu", "TN", "600020", ("Adyar", "Sardar Patel Road", "Gandhi Nagar")),
+    ("Hyderabad", "Telangana", "TS", "500033", ("Jubilee Hills", "Road No 36", "Film Nagar")),
+    ("Hyderabad", "Telangana", "TS", "500034", ("Banjara Hills", "Road No 12", "Punjagutta")),
+    ("Hyderabad", "Telangana", "TS", "500081", ("Madhapur", "HITEC City", "Image Gardens Road")),
+    ("Kolkata", "West Bengal", "WB", "700016", ("Park Street", "Camac Street", "Mirza Ghalib Street")),
+    ("Kolkata", "West Bengal", "WB", "700064", ("Salt Lake", "Bidhannagar Sector 1", "City Centre")),
+    ("Pune", "Maharashtra", "MH", "411001", ("MG Road Camp", "Koregaon Park", "Bund Garden Road")),
+    ("Pune", "Maharashtra", "MH", "411038", ("Kothrud", "Karve Road", "Paud Road")),
+    ("Ahmedabad", "Gujarat", "GJ", "380009", ("Ashram Road", "Navrangpura", "CG Road")),
+    ("Ahmedabad", "Gujarat", "GJ", "380015", ("Satellite", "Prahlad Nagar", "SG Highway")),
+    ("Jaipur", "Rajasthan", "RJ", "302001", ("MI Road", "C Scheme", "Sansar Chandra Road")),
+    ("Lucknow", "Uttar Pradesh", "UP", "226001", ("Hazratganj", "MG Marg", "Lalbagh")),
+    ("Lucknow", "Uttar Pradesh", "UP", "226010", ("Gomti Nagar", "Vibhuti Khand", "Patrakarpuram")),
+    ("Gurugram", "Haryana", "HR", "122001", ("Civil Lines", "Sector 14", "Old Railway Road")),
+    ("Gurugram", "Haryana", "HR", "122002", ("MG Road", "DLF Phase 2", "Cyber City")),
+    ("Noida", "Uttar Pradesh", "UP", "201301", ("Sector 18", "Sector 15", "Atta Market")),
 )
 
 
@@ -158,27 +175,39 @@ def random_india_phone() -> str:
     return f"+91{first}{rest}"
 
 
-def random_india_profile() -> dict:
-    """Profile + billing Ấn Độ đầy đủ để điền form (name, phone, address...).
-
-    Trả về superset của ``random_profile()`` + các field địa chỉ India:
-    name, first_name, last_name, age, password, birthdate, phone,
-    address_line1, city, state, postal_code, country, country_code.
-    """
-    from datetime import datetime
+def random_india_profile(*, city_hint: str = "", region_hint: str = "") -> dict:
+    """Profile + billing Ấn Độ đầy đủ để điền form (name, phone, address...)."""
+    from datetime import datetime, timezone
 
     first = secrets.choice(_IN_FIRST_NAMES)
     last = secrets.choice(_IN_LAST_NAMES)
     age = random_age()
-    today = datetime.utcnow()
+    today = datetime.now(timezone.utc)
     birth_year = today.year - age
     month = secrets.randbelow(12) + 1
     day = secrets.randbelow(28) + 1
 
-    city, state, pin_prefix = secrets.choice(_IN_CITIES)
-    house_no = secrets.randbelow(999) + 1
-    street = secrets.choice(_IN_STREETS)
-    postal_code = f"{pin_prefix}{secrets.randbelow(100):02d}"
+    candidates = list(_IN_VERIFIED_ADDRESSES)
+    c_hint = (city_hint or "").strip().lower()
+    r_hint = (region_hint or "").strip().lower()
+    if c_hint:
+        city_matched = [
+            row for row in candidates
+            if c_hint in row[0].lower() or row[0].lower() in c_hint
+        ]
+        if city_matched:
+            candidates = city_matched
+    elif r_hint:
+        region_matched = [
+            row for row in candidates
+            if r_hint == row[2].lower() or r_hint in row[1].lower() or row[1].lower() in r_hint
+        ]
+        if region_matched:
+            candidates = region_matched
+
+    city, state, state_code, postal_code, localities = secrets.choice(candidates)
+    house_no = secrets.randbelow(450) + 1
+    locality = secrets.choice(localities)
 
     return {
         "name": f"{first} {last}",
@@ -188,9 +217,10 @@ def random_india_profile() -> dict:
         "password": random_password(),
         "birthdate": f"{birth_year:04d}-{month:02d}-{day:02d}",
         "phone": random_india_phone(),
-        "address_line1": f"{house_no}, {street}",
+        "address_line1": f"{house_no}, {locality}",
         "city": city,
         "state": state,
+        "state_code": state_code,
         "postal_code": postal_code,
         "country": "India",
         "country_code": "IN",

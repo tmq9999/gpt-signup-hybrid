@@ -80,6 +80,9 @@ _EXACT_KEYS: frozenset[str] = frozenset([
     "upi.approve.restart_threshold", "upi.approve.max_restarts",
     "upi.proxy_from_step", "upi.max_outer_cycles",
     "upi.relogin_block_streak",
+    "upi.passive_captcha_enabled", "upi.browser_approve_fallback",
+    "upi.verify_instructions", "upi.local_mandate_enabled",
+    "upi.confirm_mode",
     "session.login_flow",
     "session.reuse_enabled", "session.revalidate_http", "session.cookie_max_age_hours",
     "telegram.bot_token", "telegram.chat_id",
@@ -651,6 +654,25 @@ def _validate_type_constraint(key: str, value: Any) -> None:
         if not (1 <= value <= 6):
             raise RepositoryError(
                 "set", ValueError(f"{key}: must be in [1, 6], got {value}")
+            )
+        return
+
+    if key in (
+        "upi.passive_captcha_enabled",
+        "upi.browser_approve_fallback",
+        "upi.verify_instructions",
+        "upi.local_mandate_enabled",
+    ):
+        if not isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be bool, got {type(value).__name__}")
+            )
+        return
+
+    if key == "upi.confirm_mode":
+        if not isinstance(value, str) or value not in ("pm_id", "inline"):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be 'pm_id' or 'inline', got {value!r}")
             )
         return
 

@@ -53,8 +53,12 @@ from user_agent_profile import (
 #     )
 _IMPERSONATE_CHAIN: tuple[str, ...] = ("chrome142", "chrome145", "chrome136")
 
-from .proxy_format import materialize_proxy
-from .proxy_format import sanitize_proxy_text as _sanitize_proxy  # canonical (DRY, F-E)
+try:
+    from .proxy_format import materialize_proxy
+    from .proxy_format import sanitize_proxy_text as _sanitize_proxy  # canonical (DRY, F-E)
+except ImportError:
+    from web.proxy_format import materialize_proxy
+    from web.proxy_format import sanitize_proxy_text as _sanitize_proxy
 
 
 # ─── TLS error detection + rotating session ──────────────────────────
@@ -208,6 +212,11 @@ class UpiQrResult:
     backend_exception_count: int = 0
     restart_count: int = 0
     elapsed_seconds: float = 0.0
+    rail: str = "cs"
+    processor_entity: str = ""
+    pm_id: str | None = None
+    verdict_code: str | None = None
+    verdict_label: str | None = None
     # True khi cycle bị break sớm do block-streak (N approve attempt IP/edge-reject
     # liên tiếp) → outer loop (UpiJobManager) re-login + checkout/IP mới. Chỉ set
     # khi relogin_block_streak>0. KHÔNG vào to_dict (tín hiệu nội bộ outer-loop).
@@ -242,6 +251,11 @@ class UpiQrResult:
             "backend_exception_count": self.backend_exception_count,
             "restart_count": self.restart_count,
             "elapsed_seconds": round(self.elapsed_seconds, 2),
+            "rail": self.rail,
+            "processor_entity": self.processor_entity,
+            "pm_id": self.pm_id,
+            "verdict_code": self.verdict_code,
+            "verdict_label": self.verdict_label,
         }
 
 
@@ -294,7 +308,10 @@ def _mask_proxy(proxy: str | None) -> str:
 def _proxy_dict(proxy: str | None) -> dict[str, str] | None:
     if not proxy:
         return None
-    return {"http": proxy, "https": proxy}
+    from .proxy_format import normalize_curl_proxy
+
+    eff = normalize_curl_proxy(proxy) or proxy
+    return {"http": eff, "https": eff}
 
 
 def _proxy_for_step(proxy: str | None, *, from_step: int, step: int) -> dict[str, str] | None:
@@ -938,8 +955,18 @@ async def _create_chatgpt_checkout(
     access_token: str,
     log: LogFn,
     proxies: dict[str, str] | None,
+    identity: Any | None = None,
+    proxy_url: str | None = None,
+    promo: bool = True,
 ) -> dict[str, Any]:
     from pay_upi_http import _CHATGPT_CHECKOUT_URL, _USER_AGENT, PayUpiError
+    from upi_protocol import (
+        DEFAULT_STRIPE_PK,
+        FLOW_CHECKOUT,
+        UpiAttemptIdentity,
+        extract_custom_upi_cpmt_id,
+        mint_upi_sentinel_headers,
+    )
     from user_agent_profile import (
         SEC_CH_UA as _SEC_CH_UA,
         SEC_CH_UA_MOBILE as _SEC_CH_UA_MOBILE,
@@ -952,36 +979,58 @@ async def _create_chatgpt_checkout(
         "billing_details": {"country": "IN", "currency": "INR"},
         "checkout_ui_mode": "custom",
     }
-    referer = "https://chatgpt.com/?promo_campaign=plus-1-month-free"
-    body["promo_campaign"] = {
-        "promo_campaign_id": "plus-1-month-free",
-        "is_coupon_from_query_param": False,
-    }
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json",
-        "Accept": "*/*",
-        "Accept-Language": "en-IN,en;q=0.9",
-        "Origin": "https://chatgpt.com",
-        "Referer": referer,
-        "User-Agent": _USER_AGENT,
-        "sec-ch-ua": _SEC_CH_UA,
-        "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
-        "x-openai-target-path": "/backend-api/payments/checkout",
-        "x-openai-target-route": "/backend-api/payments/checkout",
-        "OAI-Language": "en-IN",
-    }
+    if promo:
+        referer = "https://chatgpt.com/?promo_campaign=plus-1-month-free"
+        body["promo_campaign"] = {
+            "promo_campaign_id": "plus-1-month-free",
+            "is_coupon_from_query_param": False,
+        }
+    else:
+        referer = "https://chatgpt.com/#pricing"
+    if isinstance(identity, UpiAttemptIdentity):
+        eff_proxy = proxy_url or ((proxies or {}).get("https") if proxies else None)
+        sen_hdrs = await mint_upi_sentinel_headers(
+            identity,
+            flow=FLOW_CHECKOUT,
+            proxy_url=eff_proxy,
+            page_url=referer,
+            impersonate=getattr(sess, "current_impersonate", _IMPERSONATE_CHAIN[0]),
+        )
+        headers = identity.chatgpt_headers(
+            access_token,
+            referer=referer,
+            target_path="/backend-api/payments/checkout",
+            sentinel_headers=sen_hdrs,
+        )
+    else:
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+            "Accept": "*/*",
+            "Accept-Language": "en-IN,en;q=0.9",
+            "Origin": "https://chatgpt.com",
+            "Referer": referer,
+            "User-Agent": _USER_AGENT,
+            "sec-ch-ua": _SEC_CH_UA,
+            "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
+            "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
+            "x-openai-target-path": "/backend-api/payments/checkout",
+            "x-openai-target-route": "/backend-api/payments/checkout",
+            "OAI-Language": "en-IN",
+        }
     resp = await sess.post(
         _CHATGPT_CHECKOUT_URL, headers=headers, json=body, timeout=30, proxies=proxies,
     )
     if resp.status_code != 200:
         raise PayUpiError(f"checkout HTTP {resp.status_code}: {resp.text[:300]}")
     data = resp.json()
-    needed = ("checkout_session_id", "publishable_key")
-    miss = [key for key in needed if not data.get(key)]
-    if miss:
-        raise PayUpiError(f"checkout response missing {miss}: {data}")
+    if not data.get("checkout_session_id"):
+        raise PayUpiError(f"checkout response missing ['checkout_session_id']: {data}")
+    if not data.get("publishable_key"):
+        if extract_custom_upi_cpmt_id(data):
+            data["publishable_key"] = DEFAULT_STRIPE_PK
+        else:
+            raise PayUpiError(f"checkout response missing ['publishable_key']: {data}")
     return data
 
 
@@ -1362,30 +1411,66 @@ async def _chatgpt_approve_checkout(
     session_id: str,
     log: LogFn,
     proxies: dict[str, str] | None,
+    processor_entity: str = "openai_ie",
+    identity: Any | None = None,
+    proxy_url: str | None = None,
 ) -> dict[str, Any]:
     from pay_upi_http import _CHATGPT_APPROVE_URL, _USER_AGENT
+    from upi_protocol import FLOW_APPROVAL, UpiAttemptIdentity, mint_upi_sentinel_headers
     from user_agent_profile import (
         SEC_CH_UA as _SEC_CH_UA,
         SEC_CH_UA_MOBILE as _SEC_CH_UA_MOBILE,
         SEC_CH_UA_PLATFORM as _SEC_CH_UA_PLATFORM,
     )
 
-    body = {"checkout_session_id": session_id, "processor_entity": "openai_llc"}
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json",
-        "Accept": "*/*",
-        "Accept-Language": "en-IN,en;q=0.9",
-        "Origin": "https://chatgpt.com",
-        "Referer": f"https://chatgpt.com/checkout/openai_llc/{session_id}",
-        "User-Agent": _USER_AGENT,
-        "sec-ch-ua": _SEC_CH_UA,
-        "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
-        "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
-        "x-openai-target-path": "/backend-api/payments/checkout/approve",
-        "x-openai-target-route": "/backend-api/payments/checkout/approve",
-        "OAI-Language": "en-IN",
-    }
+    eff_processor = (processor_entity or "openai_ie").strip()
+    referer = f"https://chatgpt.com/checkout/{eff_processor}/{session_id}"
+    body = {"checkout_session_id": session_id, "processor_entity": eff_processor}
+    if isinstance(identity, UpiAttemptIdentity):
+        eff_proxy = proxy_url or ((proxies or {}).get("https") if proxies else None)
+        sen_hdrs = await mint_upi_sentinel_headers(
+            identity,
+            flow=FLOW_APPROVAL,
+            proxy_url=eff_proxy,
+            page_url=referer,
+            impersonate=getattr(sess, "current_impersonate", _IMPERSONATE_CHAIN[0]),
+        )
+        headers = identity.chatgpt_headers(
+            access_token,
+            referer=referer,
+            target_path="/backend-api/payments/checkout/approve",
+            sentinel_headers=sen_hdrs,
+        )
+    else:
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+            "Accept": "*/*",
+            "Accept-Language": "en-IN,en;q=0.9",
+            "Origin": "https://chatgpt.com",
+            "Referer": referer,
+            "User-Agent": _USER_AGENT,
+            "sec-ch-ua": _SEC_CH_UA,
+            "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
+            "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
+            "x-openai-target-path": "/backend-api/payments/checkout/approve",
+            "x-openai-target-route": "/backend-api/payments/checkout/approve",
+            "OAI-Language": "en-IN",
+        }
+    if type(sess).__name__ in ("_RotatingSession", "AsyncSession"):
+        try:
+            ping_hdrs = dict(headers)
+            ping_hdrs["x-openai-target-path"] = "/backend-api/sentinel/ping"
+            ping_hdrs["x-openai-target-route"] = "/backend-api/sentinel/ping"
+            await sess.post(
+                "https://chatgpt.com/backend-api/sentinel/ping",
+                headers=ping_hdrs,
+                json={"flow": "chatgpt_checkout"},
+                timeout=15,
+                proxies=proxies,
+            )
+        except Exception:  # noqa: BLE001
+            pass
     resp = await sess.post(
         _CHATGPT_APPROVE_URL, headers=headers, json=body, timeout=30, proxies=proxies,
     )
@@ -1580,6 +1665,11 @@ async def run_upi_qr_probe(
     auth_sink: dict[str, Any] | None = None,
     login_fn: Callable[..., Awaitable[dict[str, Any]]] | None = None,
     force_fresh: bool = False,
+    confirm_mode: str = "pm_id",
+    passive_captcha_enabled: bool = True,
+    browser_approve_fallback: bool = True,
+    verify_instructions: bool = True,
+    local_mandate_enabled: bool = True,
 ) -> UpiQrResult:
     """Login + checkout + confirm UPI + approve loop → save QR PNG.
 
@@ -1667,6 +1757,10 @@ async def run_upi_qr_probe(
         ("delay", f"{effective_approve_delay:g}s"),
         ("batch", APPROVE_PROXY_BATCH),
         ("proxy_from_step", proxy_from_step),
+        ("confirm_mode", confirm_mode),
+        ("verify", "on" if verify_instructions else "off"),
+        ("mandate", "on" if local_mandate_enabled else "off"),
+        ("browser_fb", "on" if browser_approve_fallback else "off"),
         ("be_consec", APPROVE_BACKEND_EXCEPTION_CONSECUTIVE
                       if APPROVE_BACKEND_EXCEPTION_CONSECUTIVE > 0 else "off"),
         ("restart", (f"{restart_threshold}/{max_restarts}"
@@ -1740,53 +1834,57 @@ async def run_upi_qr_probe(
         return not is_fatal_login_error(exc_msg)
 
     _safe_log(_fmt_step("1/6", "login", "start", "pure-HTTP request_phase"))
-    session_data: dict[str, Any] | None = None
-    last_login_error: str | None = None
     # Khi from_step=1 → step 1 (login) cũng phải route qua proxy IN, đồng bộ
     # với `pay_upi_http._ProxyPolicy` semantics. Step >= 2 → DIRECT (giữ
     # behavior cũ — login pure-HTTP đến auth.openai.com thường chấp nhận IP
     # host).
     login_proxy = first_proxy if (proxy_from_step <= 1 and first_proxy) else None
-    for login_attempt in range(1, LOGIN_MAX_ATTEMPTS + 1):
-        try:
-            if login_fn is not None:
-                # SessionProvider: reuse cookie cũ (revalidate HTTP) → bỏ qua login.
-                # force_fresh=True (cycle re-login đổi IP) → provider bỏ reuse, login mới.
-                # proxy=login_proxy: tôn trọng proxy_from_step (login direct khi >1).
-                session_data = await login_fn(force_fresh=force_fresh, proxy=login_proxy)
-            else:
-                session_data = await get_session_pure_request(
-                    email=email,
-                    password=password,
-                    secret=secret,
-                    proxy=login_proxy,
-                    log=_safe_log,
-                )
-            if login_attempt > 1:
-                _safe_log(
-                    f"[upi-qr] login OK ở attempt {login_attempt}/{LOGIN_MAX_ATTEMPTS}"
-                )
-            break
-        except SessionError as exc:
-            last_login_error = str(exc)
-            retryable = _is_login_error_retryable(last_login_error)
-            if not retryable:
-                _safe_log(
-                    f"[upi-qr] login fail (non-retryable): {last_login_error[:200]}"
-                )
+
+    async def _acquire_session_with_retry(*, force_fresh_login: bool) -> tuple[dict[str, Any] | None, str | None]:
+        sess_out: dict[str, Any] | None = None
+        err_out: str | None = None
+        for login_attempt in range(1, LOGIN_MAX_ATTEMPTS + 1):
+            try:
+                if login_fn is not None:
+                    # SessionProvider: reuse cookie cũ (revalidate HTTP) → bỏ qua login.
+                    # force_fresh=True (cycle re-login đổi IP hoặc 401 token_revoked) → login mới.
+                    sess_out = await login_fn(force_fresh=force_fresh_login, proxy=login_proxy)
+                else:
+                    sess_out = await get_session_pure_request(
+                        email=email,
+                        password=password,
+                        secret=secret,
+                        proxy=login_proxy,
+                        log=_safe_log,
+                    )
+                if login_attempt > 1:
+                    _safe_log(
+                        f"[upi-qr] login OK ở attempt {login_attempt}/{LOGIN_MAX_ATTEMPTS}"
+                    )
                 break
-            if login_attempt >= LOGIN_MAX_ATTEMPTS:
+            except SessionError as exc:
+                err_out = str(exc)
+                retryable = _is_login_error_retryable(err_out)
+                if not retryable:
+                    _safe_log(
+                        f"[upi-qr] login fail (non-retryable): {err_out[:200]}"
+                    )
+                    break
+                if login_attempt >= LOGIN_MAX_ATTEMPTS:
+                    _safe_log(
+                        f"[upi-qr] login fail after {LOGIN_MAX_ATTEMPTS} attempts: "
+                        f"{err_out[:200]}"
+                    )
+                    break
                 _safe_log(
-                    f"[upi-qr] login fail after {LOGIN_MAX_ATTEMPTS} attempts: "
-                    f"{last_login_error[:200]}"
+                    f"[upi-qr] login transient error "
+                    f"(attempt {login_attempt}/{LOGIN_MAX_ATTEMPTS}): "
+                    f"{err_out[:140]} — retry sau {LOGIN_RETRY_DELAY:g}s..."
                 )
-                break
-            _safe_log(
-                f"[upi-qr] login transient error "
-                f"(attempt {login_attempt}/{LOGIN_MAX_ATTEMPTS}): "
-                f"{last_login_error[:140]} — retry sau {LOGIN_RETRY_DELAY:g}s..."
-            )
-            await asyncio.sleep(LOGIN_RETRY_DELAY)
+                await asyncio.sleep(LOGIN_RETRY_DELAY)
+        return sess_out, err_out
+
+    session_data, last_login_error = await _acquire_session_with_retry(force_fresh_login=force_fresh)
 
     if session_data is None:
         _safe_log(_fmt_step("1/6", "login", "fail", last_login_error or "unknown"))
@@ -1811,23 +1909,19 @@ async def run_upi_qr_probe(
     user_email = (session_data.get("user") or {}).get("email") or masked_email
     _safe_log(_fmt_step("1/6", "login", "ok", f"user={user_email}"))
 
-    # Expose auth artifacts cho caller NGAY sau login OK — caller (UpiJobManager)
-    # đọc khi `wait_for(...)` raise TimeoutError để vẫn check_plan được (acc có
-    # thể đã lên Plus dù approve loop bị kill bởi timeout). Best-effort: fill
-    # mọi key, missing key = caller ignore.
-    if auth_sink is not None:
-        try:
-            auth_sink["access_token"] = access_token
-            auth_sink["session_cookies"] = (
-                session_data.get("__cookies")
-                if isinstance(session_data, dict) else None
-            )
-            # active_proxy = first_proxy concrete (= IP login đã dùng / sẽ dùng
-            # cho Stripe Steps khi proxy_from_step <= 5). check_plan replay qua
-            # đúng IP → tránh 403/correlation entitlement endpoint.
-            auth_sink["active_proxy"] = first_proxy
-        except Exception:  # noqa: BLE001 — sink fill best-effort, không break flow
-            pass
+    def _sync_auth_sink() -> None:
+        if auth_sink is not None:
+            try:
+                auth_sink["access_token"] = access_token
+                auth_sink["session_cookies"] = (
+                    session_data.get("__cookies")
+                    if isinstance(session_data, dict) else None
+                )
+                auth_sink["active_proxy"] = first_proxy
+            except Exception:  # noqa: BLE001
+                pass
+
+    _sync_auth_sink()
 
     stripe_js_id = str(uuid.uuid4())
     confirm_attempts: list[dict[str, Any]] = []
@@ -1842,10 +1936,39 @@ async def run_upi_qr_probe(
     amount = 0
     return_url = ""
     session_id = ""
+    processor_entity = "openai_ie"
+    active_rail = "cs"
+    active_pm_id: str = ""
+    verdict_code: str | None = None
+    verdict_label: str | None = None
+    verified_artifacts: dict[str, Any] = {}
     qr_image_url: str | None = None
     upi_uri: str | None = None
     qr_expires_at: int | None = None
     payment_link: str | None = None
+
+    from upi_browser_assist import (
+        browser_approve_checkout_fallback,
+        resolve_stripe_passive_verification,
+    )
+    from upi_protocol import (
+        UpiAttemptIdentity,
+        bootstrap_checkout_attestation,
+        build_return_url,
+        confirm_stripe_payment_page,
+        create_stripe_upi_payment_method,
+        extract_custom_upi_cpmt_id,
+        extract_due_amount,
+        extract_intent_secrets,
+        extract_payment_method_types,
+        poll_stripe_upi_artifacts,
+        register_stripe_telemetry,
+        resolve_and_verify_instructions,
+        run_cpmt_rail,
+        run_oaics_rail,
+        submit_checkout_billing_snapshot,
+        update_stripe_tax_region,
+    )
 
     # ─────────────────────────────────────────────────────────────────
     # Step 2-6 — bọc trong restart loop. Mỗi "phase" tạo 1 checkout session
@@ -1854,7 +1977,7 @@ async def run_upi_qr_probe(
     # approve loop, sang phase kế. KHÔNG reset `approve_index_total` và
     # `proxy_virtual_attempt`.
     # ─────────────────────────────────────────────────────────────────
-    profile = random_india_profile()  # đồng nhất profile mọi phase
+    profile = random_india_profile()  # đồng nhất profile mọi phase (verified real IN PIN)
     token_config = None  # extract 1 lần ở phase 1, các phase sau reuse
     final_confirmed = False
     final_approved = False
@@ -1863,6 +1986,7 @@ async def run_upi_qr_probe(
     proxy_virtual_attempt = 0  # cumulative qua phase — KHÔNG reset
     restart_count = 0
     triggered_restart = False
+    retried_401_relogin = False
     # Per-phase context (overwrite mỗi phase) — giữ ở scope ngoài để
     # aggregate matches dùng phase cuối.
     checkout: dict[str, Any] = {}
@@ -1875,11 +1999,32 @@ async def run_upi_qr_probe(
         and len(proxy_pool) > 1
     )
 
+    def _seed_session_cookies(sess_obj: Any, ident: UpiAttemptIdentity) -> None:
+        try:
+            sess_obj.cookies.set("oai-did", ident.device_id, domain=".chatgpt.com", path="/")
+            sess_obj.cookies.set("oai-did", ident.device_id, domain=".openai.com", path="/")
+            for ck in ident.session_cookies:
+                ck_name = str(ck.get("name") or "").strip()
+                ck_val = str(ck.get("value") or "").strip()
+                if ck_name and ck_val:
+                    sess_obj.cookies.set(ck_name, ck_val, domain=".chatgpt.com", path="/")
+        except Exception:  # noqa: BLE001
+            pass
+
     async with _RotatingSession(_IMPERSONATE_CHAIN, log=_safe_log) as sess:
         while True:
             phase_idx = restart_count + 1  # 1-based
             phase_tag = f" [p{phase_idx}]" if restart_enabled else ""
             triggered_restart = False  # reset per-phase
+            verified_artifacts = {}
+            verdict_code = None
+            verdict_label = None
+            active_pm_id = ""
+            intent_secrets: dict[str, str] = {}
+
+            # Fresh sticky Stripe/OAI session identity per checkout phase (preserves login cookies & oai-did)
+            identity = UpiAttemptIdentity.from_login_session(session_data)
+            stripe_js_id = identity.stripe_js_id
 
             if restart_count > 0:
                 _safe_log(_fmt_step(
@@ -1888,33 +2033,296 @@ async def run_upi_qr_probe(
                     f"approve_idx kept at {approve_index_total}/{approve_retries}",
                 ))
 
-            # Step 2 — checkout creation (DIRECT - chatgpt API).
-            try:
-                checkout = await _create_chatgpt_checkout(
-                    sess, access_token=access_token, log=_silent,
-                    proxies=_proxy_dict(first_proxy if proxy_from_step <= 2 else None),
-                )
-            except Exception as exc:  # noqa: BLE001
-                # Phase 1 fail → propagate (giữ behavior cũ là raise).
-                # Phase >1 fail → fatal restart, không retry tiếp.
-                if restart_count == 0:
-                    raise
-                fatal_approve_error = (
-                    f"phase {phase_idx} checkout fail: "
-                    f"{type(exc).__name__}: {str(exc)[:200]}"
-                )
-                _safe_log(_fmt_step(f"2/6{phase_tag}", "checkout", "fail",
-                                    fatal_approve_error[:160]))
-                break
+            _seed_session_cookies(sess, identity)
 
-            session_id = checkout["checkout_session_id"]
+            # OpenAI /backend-api/payments/checkout enforces "Billing country must match request country."
+            # for country="IN" even when UI proxy_from_step is at default 3 (stripe_init).
+            step2_proxy_url = first_proxy if (first_proxy and proxy_from_step <= 3) else None
+
+            async def _checkout_with_geo_heal(tok: str, ident: UpiAttemptIdentity) -> dict[str, Any]:
+                nonlocal first_proxy, masked_first_proxy, step2_proxy_url
+                cur_proxy = step2_proxy_url
+                for geo_try in range(1, 5):
+                    try:
+                        return await _create_chatgpt_checkout(
+                            sess,
+                            access_token=tok,
+                            log=_silent,
+                            proxies=_proxy_dict(cur_proxy),
+                            identity=ident,
+                            proxy_url=cur_proxy,
+                            promo=PROMO,
+                        )
+                    except Exception as co_exc:  # noqa: BLE001
+                        co_msg = str(co_exc).lower()
+                        is_billing_country_mismatch = (
+                            "billing country must match" in co_msg
+                            or "billing_country" in co_msg
+                        )
+                        is_proxy_tls_or_conn = (
+                            _is_tls_error(co_exc)
+                            or "curl: (35)" in co_msg
+                            or "curl: (28)" in co_msg
+                            or "curl: (56)" in co_msg
+                            or " proxy " in co_msg
+                        )
+                        if (not is_billing_country_mismatch and not is_proxy_tls_or_conn) or not proxy_pool or geo_try >= 4:
+                            raise
+                        if cur_proxy is None and first_proxy:
+                            cur_proxy = first_proxy
+                            step2_proxy_url = cur_proxy
+                            _safe_log(_fmt_step(
+                                f"2/6{phase_tag}", "checkout", "retry",
+                                "HTTP 400 Billing country must match request country (DIRECT) → tự động chuyển Step 2 qua proxy IN...",
+                            ))
+                        else:
+                            raw_cand = proxy_pool[(geo_try - 1) % len(proxy_pool)]
+                            rotated = _safe_materialize(raw_cand) or first_proxy
+                            cur_proxy = rotated
+                            first_proxy = rotated
+                            masked_first_proxy = _mask_proxy(first_proxy)
+                            step2_proxy_url = cur_proxy
+                            reason_lbl = "Billing country mismatch" if is_billing_country_mismatch else "proxy TLS/connect error"
+                            _safe_log(_fmt_step(
+                                f"2/6{phase_tag}", "checkout", "retry",
+                                f"{reason_lbl} → xoay SID proxy IN mới ({geo_try}/3)...",
+                            ))
+                raise RuntimeError("checkout geo heal exhausted")
+
+            # Step 2 — checkout creation (with in-process Sentinel token for chatgpt_checkout).
+            # Self-heal HTTP 401 token_revoked + HTTP 400 Billing country must match request country.
+            try:
+                checkout = await _checkout_with_geo_heal(access_token, identity)
+            except Exception as exc:  # noqa: BLE001
+                exc_str = str(exc)
+                is_auth_401 = any(
+                    m in exc_str.lower()
+                    for m in ("http 401", "token_revoked", "token_expired", "invalidated oauth token")
+                )
+                if is_auth_401 and not retried_401_relogin:
+                    retried_401_relogin = True
+                    _safe_log(_fmt_step(
+                        f"2/6{phase_tag}", "checkout", "retry",
+                        "HTTP 401 token_revoked (session_cache pre-2FA cũ) → xoá cache & login mới...",
+                    ))
+                    try:
+                        from session_provider import get_session_store
+                        get_session_store().delete(email)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    fresh_data, fresh_err = await _acquire_session_with_retry(force_fresh_login=True)
+                    fresh_tok = fresh_data.get("accessToken") if isinstance(fresh_data, dict) else None
+                    if not isinstance(fresh_tok, str) or not fresh_tok:
+                        return UpiQrResult(
+                            ok=False,
+                            email=masked_email,
+                            error=_sanitize_proxy(f"re-login sau 401 token_revoked thất bại: {fresh_err or 'no accessToken'}"),
+                            elapsed_seconds=monotonic() - started,
+                            proxy_used=first_proxy,
+                        )
+                    session_data = fresh_data
+                    access_token = fresh_tok
+                    _sync_auth_sink()
+                    identity = UpiAttemptIdentity.from_login_session(session_data)
+                    stripe_js_id = identity.stripe_js_id
+                    _seed_session_cookies(sess, identity)
+                    _safe_log(_fmt_step("1/6", "re-login", "ok", "fresh post-2FA token ready"))
+                    try:
+                        checkout = await _checkout_with_geo_heal(access_token, identity)
+                    except Exception as exc2:  # noqa: BLE001
+                        if restart_count == 0:
+                            raise
+                        fatal_approve_error = (
+                            f"phase {phase_idx} checkout fail after re-login: "
+                            f"{type(exc2).__name__}: {str(exc2)[:200]}"
+                        )
+                        _safe_log(_fmt_step(f"2/6{phase_tag}", "checkout", "fail",
+                                            fatal_approve_error[:160]))
+                        break
+                else:
+                    if restart_count == 0:
+                        raise
+                    fatal_approve_error = (
+                        f"phase {phase_idx} checkout fail: "
+                        f"{type(exc).__name__}: {str(exc)[:200]}"
+                    )
+                    _safe_log(_fmt_step(f"2/6{phase_tag}", "checkout", "fail",
+                                        fatal_approve_error[:160]))
+                    break
+
+            session_id = str(checkout["checkout_session_id"])
+            processor_entity = str(checkout.get("processor_entity") or "openai_ie").strip() or "openai_ie"
+            publishable_key = str(checkout["publishable_key"])
+            cs_secret_raw = str(checkout.get("client_secret") or "")
+            if "_secret_" in cs_secret_raw:
+                identity.checkout_client_secret_fragment = cs_secret_raw.split("_secret_", 1)[1].strip()
             return_url = _stripe_return_url(session_id)
-            publishable_key = checkout["publishable_key"]
+            cpmt_id = extract_custom_upi_cpmt_id(checkout)
+            ui_mode_str = str(checkout.get("checkout_ui_mode") or "").lower()
+            extract_intent_secrets(checkout, intent_secrets)
+
             _safe_log(_fmt_step(
                 f"2/6{phase_tag}", "checkout", "ok",
-                f"cs={_short(session_id, 14)}  ui={checkout.get('checkout_ui_mode') or '-'}  "
-                f"{_step_proxy_tag(2)}",
+                f"cs={_short(session_id, 14)}  entity={processor_entity}  "
+                f"ui={checkout.get('checkout_ui_mode') or '-'}  "
+                + (f"cpmt={_short(cpmt_id, 12)}  " if cpmt_id else "")
+                + f"{_step_proxy_tag(2)}",
             ))
+
+            # ── Rail A: Custom Payment Method (cpmt_*) ───────────────────
+            if cpmt_id:
+                active_rail = "cpmt"
+                cpmt_proxy_url = first_proxy if proxy_from_step <= 5 else None
+                cpmt_proxies = _proxy_dict(cpmt_proxy_url)
+                _safe_log(_fmt_step(
+                    f"3/6{phase_tag}", "cpmt-rail", "start",
+                    f"id={_short(cpmt_id, 16)}  {_step_proxy_tag(5)}",
+                ))
+                cpmt_res = await run_cpmt_rail(
+                    sess,
+                    access_token=access_token,
+                    identity=identity,
+                    cs_id=session_id,
+                    cpm_id=cpmt_id,
+                    processor_entity=processor_entity,
+                    proxy_url=cpmt_proxy_url,
+                    proxies=cpmt_proxies,
+                )
+                confirm_attempts.append({
+                    "variant": f"cpmt:{cpmt_id}",
+                    "phase": phase_idx,
+                    "http_status": 200 if cpmt_res.get("ok") else 400,
+                    "ok": bool(cpmt_res.get("ok")),
+                    "keys": list((cpmt_res.get("raw") or {}).keys())[:20],
+                    "error": cpmt_res.get("error"),
+                    "data": cpmt_res.get("raw"),
+                })
+                if not cpmt_res.get("ok"):
+                    fatal_approve_error = str(cpmt_res.get("error") or "cpmt rail failed")
+                    _safe_log(_fmt_step(f"3/6{phase_tag}", "cpmt-rail", "fail", fatal_approve_error[:160]))
+                    if restart_enabled and restart_count < max_restarts:
+                        fatal_approve_error = None
+                        restart_count += 1
+                        continue
+                    break
+                verified_artifacts = await resolve_and_verify_instructions(
+                    sess,
+                    artifacts=cpmt_res.get("artifacts") or {},
+                    proxies=cpmt_proxies,
+                    verify_enabled=verify_instructions,
+                )
+                verdict_code = str(verified_artifacts.get("verdict_code") or "")
+                verdict_label = str(verified_artifacts.get("verdict_label") or "")
+                if verify_instructions and not verified_artifacts.get("verdict_ok", True):
+                    _safe_log(_fmt_step(
+                        f"3/6{phase_tag}", "verify", "fail",
+                        f"code={verdict_code}  {verdict_label}",
+                    ))
+                    if restart_enabled and restart_count < max_restarts:
+                        restart_count += 1
+                        continue
+                    fatal_approve_error = f"upi mandate verify fail: {verdict_code} ({verdict_label})"
+                    break
+                final_confirmed = True
+                approved = True
+                final_approved = True
+                break
+
+            # ── Rail B: OAICS deferred-intent (oaics_*) ──────────────────
+            if session_id.startswith("oaics_") or ui_mode_str == "oaics":
+                active_rail = "oaics"
+                oaics_proxy_url = first_proxy if proxy_from_step <= 5 else None
+                oaics_proxies = _proxy_dict(oaics_proxy_url)
+                _safe_log(_fmt_step(
+                    f"3/6{phase_tag}", "oaics-rail", "start",
+                    f"oaics={_short(session_id, 16)}  {_step_proxy_tag(5)}",
+                ))
+                oaics_res = await run_oaics_rail(
+                    sess,
+                    access_token=access_token,
+                    identity=identity,
+                    oaics_id=session_id,
+                    publishable_key=publishable_key,
+                    processor_entity=processor_entity,
+                    checkout_data=checkout,
+                    profile=profile,
+                    email=email,
+                    proxy_url=oaics_proxy_url,
+                    proxies=oaics_proxies,
+                )
+                if isinstance(oaics_res.get("amount"), int):
+                    amount = oaics_res["amount"]
+                confirm_attempts.append({
+                    "variant": "oaics",
+                    "phase": phase_idx,
+                    "http_status": 200 if oaics_res.get("ok") else 400,
+                    "ok": bool(oaics_res.get("ok")),
+                    "keys": list((oaics_res.get("raw") or {}).keys())[:20],
+                    "error": oaics_res.get("error"),
+                    "data": oaics_res.get("raw"),
+                })
+                if not oaics_res.get("ok"):
+                    err_txt = str(oaics_res.get("error") or "oaics rail failed")
+                    _safe_log(_fmt_step(f"3/6{phase_tag}", "oaics-rail", "fail", err_txt[:160]))
+                    if "no free offer" in err_txt and restart_count == 0:
+                        return UpiQrResult(
+                            ok=False, email=masked_email, amount=amount, return_url=return_url,
+                            checkout_session=str(session_id)[:18] + "...",
+                            rail="oaics", processor_entity=processor_entity,
+                            error="no free offer (promo enabled but amount > 0)",
+                            elapsed_seconds=monotonic() - started,
+                            access_token=access_token,
+                            session_cookies=session_data.get("__cookies") if isinstance(session_data, dict) else None,
+                            proxy_used=first_proxy,
+                        )
+                    if restart_enabled and restart_count < max_restarts:
+                        restart_count += 1
+                        continue
+                    fatal_approve_error = err_txt
+                    break
+                verified_artifacts = await resolve_and_verify_instructions(
+                    sess,
+                    artifacts=oaics_res.get("artifacts") or {},
+                    proxies=oaics_proxies,
+                    verify_enabled=verify_instructions,
+                )
+                verdict_code = str(verified_artifacts.get("verdict_code") or "")
+                verdict_label = str(verified_artifacts.get("verdict_label") or "")
+                if verify_instructions and not verified_artifacts.get("verdict_ok", True):
+                    _safe_log(_fmt_step(
+                        f"3/6{phase_tag}", "verify", "fail",
+                        f"code={verdict_code}  {verdict_label}",
+                    ))
+                    if restart_enabled and restart_count < max_restarts:
+                        restart_count += 1
+                        continue
+                    fatal_approve_error = f"upi mandate verify fail: {verdict_code} ({verdict_label})"
+                    break
+                final_confirmed = True
+                approved = True
+                final_approved = True
+                break
+
+            # ── Rail C: Standard Stripe Payment Pages (cs_*) ─────────────
+            active_rail = "cs"
+            step3_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=3)
+            # Bootstrap deployment attestation + Stripe.js telemetry in parallel (best-effort)
+            await asyncio.gather(
+                bootstrap_checkout_attestation(
+                    sess,
+                    access_token=access_token,
+                    identity=identity,
+                    processor_entity=processor_entity,
+                    cs_id=session_id,
+                    proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=2),
+                ),
+                register_stripe_telemetry(
+                    sess,
+                    identity,
+                    proxies=step3_proxies,
+                ),
+                return_exceptions=True,
+            )
 
             # Step 3 — Stripe init.
             try:
@@ -1924,7 +2332,7 @@ async def run_upi_qr_probe(
                     publishable_key=publishable_key,
                     stripe_js_id=stripe_js_id,
                     log=_silent,
-                    proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=3),
+                    proxies=step3_proxies,
                 )
             except Exception as exc:  # noqa: BLE001
                 if restart_count == 0:
@@ -1936,7 +2344,10 @@ async def run_upi_qr_probe(
                 _safe_log(_fmt_step(f"3/6{phase_tag}", "init", "fail",
                                     fatal_approve_error[:160]))
                 break
-            amount = _extract_amount(init_data)
+            extract_intent_secrets(init_data, intent_secrets)
+            identity.initial_checkout_config_id = str(init_data.get("config_id") or "")
+            amount = _extract_amount(init_data) or extract_due_amount(init_data)
+            return_url = build_return_url(session_id, processor_entity, init_data, identity)
             _safe_log(_fmt_step(
                 f"3/6{phase_tag}", "init", "ok",
                 f"amount={amount}  ppage={_short(init_data.get('id') or '', 12)}  "
@@ -1949,15 +2360,29 @@ async def run_upi_qr_probe(
                     return UpiQrResult(
                         ok=False, email=masked_email, amount=amount, return_url=return_url,
                         checkout_session=str(session_id)[:18] + "...",
+                        rail="cs", processor_entity=processor_entity,
                         error="no free offer (promo enabled but amount > 0)",
                         elapsed_seconds=monotonic() - started,
+                        access_token=access_token,
+                        session_cookies=session_data.get("__cookies") if isinstance(session_data, dict) else None,
+                        proxy_used=first_proxy,
                     )
                 fatal_approve_error = (
                     f"phase {phase_idx} no free offer (amount={amount})"
                 )
                 break
 
-            # Step 4 — elements/sessions.
+            # Optional Passive Stripe Verification (only fires when Stripe sends site_key)
+            passive_tokens: dict[str, str] = {}
+            if passive_captcha_enabled:
+                passive_tokens = await resolve_stripe_passive_verification(
+                    init_data,
+                    proxy=first_proxy if proxy_from_step <= 5 else None,
+                    log=_safe_log,
+                )
+
+            # Step 4 — elements/sessions + Indian tax_region sync.
+            step4_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=4)
             try:
                 elements_data = await _stripe_elements_session(
                     sess,
@@ -1966,7 +2391,7 @@ async def run_upi_qr_probe(
                     stripe_js_id=stripe_js_id,
                     amount=amount,
                     log=_silent,
-                    proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=4),
+                    proxies=step4_proxies,
                 )
             except Exception as exc:  # noqa: BLE001
                 if restart_count == 0:
@@ -1978,13 +2403,45 @@ async def run_upi_qr_probe(
                 _safe_log(_fmt_step(f"4/6{phase_tag}", "elements", "fail",
                                     fatal_approve_error[:160]))
                 break
+            extract_intent_secrets(elements_data, intent_secrets)
+            offered_methods = extract_payment_method_types(elements_data) or extract_payment_method_types(init_data)
             _safe_log(_fmt_step(
                 f"4/6{phase_tag}", "elements", "ok",
                 f"session={_short(elements_data.get('session_id') or '', 14)}  "
-                f"{_step_proxy_tag(4)}",
+                + (f"methods={','.join(offered_methods[:4])}  " if offered_methods else "")
+                + f"{_step_proxy_tag(4)}",
             ))
 
+            # Sync Indian billing address & INR tax region before confirming payment page
+            tax_data = await update_stripe_tax_region(
+                sess,
+                cs_id=session_id,
+                publishable_key=publishable_key,
+                identity=identity,
+                elements_session_id=str(elements_data.get("session_id") or ""),
+                elements_config_id=str(elements_data.get("config_id") or ""),
+                checkout_config_id=str(init_data.get("config_id") or ""),
+                profile=profile,
+                proxies=step4_proxies,
+            )
+            if isinstance(tax_data, dict):
+                extract_intent_secrets(tax_data, intent_secrets)
+                if tax_data.get("init_checksum"):
+                    init_data["init_checksum"] = tax_data["init_checksum"]
+                if tax_data.get("config_id"):
+                    init_data["config_id"] = tax_data["config_id"]
+            await submit_checkout_billing_snapshot(
+                sess,
+                access_token=access_token,
+                identity=identity,
+                processor_entity=processor_entity,
+                cs_id=session_id,
+                profile=profile,
+                proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=2),
+            )
+
             # Step 5a — extract Stripe token config (best-effort, chỉ phase 1).
+            step5_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=5)
             if restart_count == 0:
                 try:
                     token_config = await _st.extract_config_live(
@@ -2003,30 +2460,64 @@ async def run_upi_qr_probe(
                         f"extract fail: {str(exc)[:120]}",
                     ))
 
-            # Step 5b — confirm variants. Mỗi phase thử lại từ đầu list.
+            # Step 5b — explicit pm_id confirm (preferred) → inline → legacy variants fallback.
             phase_confirmed = False
             confirm_variant_used: str | None = None
-            for variant in CONFIRM_VARIANTS:
-                attempt = await _stripe_confirm_upi_qr(
+
+            if confirm_mode == "pm_id":
+                try:
+                    active_pm_id = await create_stripe_upi_payment_method(
+                        sess,
+                        cs_id=session_id,
+                        publishable_key=publishable_key,
+                        identity=identity,
+                        profile=profile,
+                        email=email,
+                        vpa=None,  # omit vpa to activate UPI QR / intent rail
+                        proxies=step5_proxies,
+                    )
+                    _safe_log(_fmt_step(
+                        f"5b{phase_tag}", "pm-create", "ok",
+                        f"pm={_short(active_pm_id, 16)}  city={profile['city']}/{profile['postal_code']}  "
+                        f"{_step_proxy_tag(5)}",
+                    ))
+                except Exception as exc:  # noqa: BLE001
+                    active_pm_id = ""
+                    _safe_log(_fmt_step(
+                        f"5b{phase_tag}", "pm-create", "warn",
+                        f"fallback inline ({type(exc).__name__}: {str(exc)[:110]})",
+                    ))
+
+            primary_modes: list[tuple[str, str]] = []
+            if active_pm_id:
+                primary_modes.append(("pm_id", active_pm_id))
+            primary_modes.append(("inline", ""))
+
+            for mode_label, pm_arg in primary_modes:
+                attempt = await confirm_stripe_payment_page(
                     sess,
-                    session_id=session_id,
+                    cs_id=session_id,
                     publishable_key=publishable_key,
-                    stripe_js_id=stripe_js_id,
+                    processor_entity=processor_entity,
+                    identity=identity,
                     init_data=init_data,
                     elements_data=elements_data,
                     profile=profile,
                     email=email,
                     amount=amount,
-                    variant=variant,
-                    log=_silent,
+                    pm_id=pm_arg,
+                    vpa=None,
                     token_config=token_config,
-                    proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=5),
+                    passive_verification=passive_tokens or None,
+                    proxies=step5_proxies,
                 )
                 attempt["phase"] = phase_idx
+                if isinstance(attempt.get("error"), dict):
+                    attempt["error"] = _redact_error(attempt["error"])
                 confirm_attempts.append(attempt)
                 confirm_status = "ok" if attempt.get("ok") else "fail"
                 confirm_detail = (
-                    f"variant={variant}  http={attempt.get('http_status')}  "
+                    f"variant={mode_label}  http={attempt.get('http_status')}  "
                     f"{_step_proxy_tag(5)}"
                 )
                 err = attempt.get("error")
@@ -2037,15 +2528,52 @@ async def run_upi_qr_probe(
                 _safe_log(_fmt_step(f"5b{phase_tag}", "confirm", confirm_status, confirm_detail))
                 if attempt.get("ok"):
                     phase_confirmed = True
-                    confirm_variant_used = variant
+                    confirm_variant_used = mode_label
+                    return_url = str(attempt.get("return_url") or return_url)
+                    if isinstance(attempt.get("data"), dict):
+                        extract_intent_secrets(attempt["data"], intent_secrets)
                     break
+
+            # Legacy fallback variants only if both pm_id and inline confirm rejected
+            if not phase_confirmed:
+                for variant in CONFIRM_VARIANTS:
+                    attempt = await _stripe_confirm_upi_qr(
+                        sess,
+                        session_id=session_id,
+                        publishable_key=publishable_key,
+                        stripe_js_id=stripe_js_id,
+                        init_data=init_data,
+                        elements_data=elements_data,
+                        profile=profile,
+                        email=email,
+                        amount=amount,
+                        variant=variant,
+                        log=_silent,
+                        token_config=token_config,
+                        proxies=step5_proxies,
+                    )
+                    attempt["phase"] = phase_idx
+                    confirm_attempts.append(attempt)
+                    confirm_status = "ok" if attempt.get("ok") else "fail"
+                    confirm_detail = (
+                        f"variant={variant}  http={attempt.get('http_status')}  "
+                        f"{_step_proxy_tag(5)}"
+                    )
+                    err = attempt.get("error")
+                    if err and isinstance(err, dict):
+                        code = err.get("code") or err.get("type") or ""
+                        if code:
+                            confirm_detail += f"  err={code}"
+                    _safe_log(_fmt_step(f"5b{phase_tag}", "confirm", confirm_status, confirm_detail))
+                    if attempt.get("ok"):
+                        phase_confirmed = True
+                        confirm_variant_used = variant
+                        if isinstance(attempt.get("data"), dict):
+                            extract_intent_secrets(attempt["data"], intent_secrets)
+                        break
 
             if not phase_confirmed:
                 if restart_count == 0:
-                    # Phase 1 confirm fail mọi variant → behavior cũ:
-                    # final_confirmed=False, fall through aggregate (QR có thể
-                    # vẫn pop từ confirm response payload), error sẽ là
-                    # "confirm thất bại với mọi variant".
                     break
                 fatal_approve_error = (
                     f"phase {phase_idx} confirm fail mọi variant"
@@ -2057,7 +2585,7 @@ async def run_upi_qr_probe(
                 break
             final_confirmed = True
 
-            # Step 5c — refresh trước approve loop.
+            # Step 5c — refresh trước approve loop (cache client_secret nếu có, giữ nguyên first_proxy IP).
             refresh_attempt = await _stripe_payment_page_refresh_retry(
                 sess,
                 session_id=session_id,
@@ -2065,9 +2593,11 @@ async def run_upi_qr_probe(
                 stripe_js_id=stripe_js_id,
                 elements_data=elements_data,
                 log=_silent,
-                proxy_pool=proxy_pool if proxy_from_step <= 5 else [],
+                proxy_pool=[first_proxy] if (first_proxy and proxy_from_step <= 5) else [],
             )
             page_refresh_attempts.append(refresh_attempt)
+            if isinstance(refresh_attempt.get("data"), dict):
+                extract_intent_secrets(refresh_attempt["data"], intent_secrets)
             _safe_log(_fmt_step(
                 f"5c{phase_tag}", "page-refresh",
                 "ok" if refresh_attempt.get("ok") else "fail",
@@ -2092,12 +2622,17 @@ async def run_upi_qr_probe(
             consecutive_backend_exception = 0  # reset đầu mỗi phase
             consecutive_network_error = 0      # reset đầu mỗi phase
             consecutive_reject = 0             # reset đầu mỗi phase (block-streak)
+            browser_fallback_tried_in_phase = False
 
             approve_started = monotonic()
             # Cache materialized URL theo batch-index: sticky SID/IP trong 1
             # batch, SID/IP tươi sang batch mới. Reset mỗi phase restart →
             # phase mới spawn IP tươi (không reuse cache cũ).
+            # Đặc biệt: batch 0 giữ đúng `first_proxy` khi proxy_from_step <= 5 để
+            # KHÔNG lệch IP giữa checkout/Stripe confirm và approve đầu tiên!
             _approve_mat_cache: dict[int, str | None] = {}
+            if first_proxy and proxy_from_step <= 5:
+                _approve_mat_cache[0] = first_proxy
             while approve_index_total < approve_retries:
                 approve_index_total += 1
                 proxy_virtual_attempt += 1
@@ -2127,6 +2662,9 @@ async def run_upi_qr_probe(
                         session_id=session_id,
                         log=_silent,
                         proxies=_proxy_dict(approve_proxy),
+                        processor_entity=processor_entity,
+                        identity=identity,
+                        proxy_url=approve_proxy,
                     )
                 except Exception as exc:  # noqa: BLE001
                     approve_attempt = {
@@ -2143,6 +2681,8 @@ async def run_upi_qr_probe(
                 approve_attempt["phase"] = phase_idx
                 approve_attempt["proxy"] = _mask_proxy(approve_proxy)
                 approve_attempts.append(approve_attempt)
+                if isinstance(approve_attempt.get("data"), dict):
+                    extract_intent_secrets(approve_attempt["data"], intent_secrets)
                 _safe_log(_fmt_attempt(
                     idx=approve_index_total, total=approve_retries,
                     http_status=approve_attempt.get("http_status"),
@@ -2152,6 +2692,54 @@ async def run_upi_qr_probe(
                 if approve_attempt.get("ok"):
                     approved = True
                     break
+
+                # Same-session Playwright browser approval fallback on blocked/403 (1 shot per phase)
+                if (
+                    browser_approve_fallback
+                    and not browser_fallback_tried_in_phase
+                    and _is_retryable_reject(approve_attempt)
+                ):
+                    browser_fallback_tried_in_phase = True
+                    _safe_log(_fmt_step(
+                        f"6/6{phase_tag}", "browser-fb", "start",
+                        f"same-session approve on /checkout/{processor_entity}/{_short(session_id, 12)}",
+                    ))
+                    bf_res = await browser_approve_checkout_fallback(
+                        access_token=access_token,
+                        session_cookies=identity.session_cookies,
+                        device_id=identity.device_id,
+                        proxy=approve_proxy,
+                        processor_entity=processor_entity,
+                        cs_id=session_id,
+                    )
+                    if bf_res.get("attestation") and not identity.attestation:
+                        identity.attestation = str(bf_res["attestation"])
+                    bf_attempt = {
+                        "variant": f"{confirm_variant_used}:browser_fb",
+                        "attempt": approve_index_total,
+                        "phase": phase_idx,
+                        "proxy": _mask_proxy(approve_proxy),
+                        "http_status": bf_res.get("http_status"),
+                        "ok": bool(bf_res.get("ok")),
+                        "result": bf_res.get("result"),
+                        "error_type": None,
+                        "error": _sanitize_proxy(str(bf_res.get("error") or ""))[:200] if bf_res.get("error") else None,
+                        "keys": list((bf_res.get("data") or {}).keys())[:20],
+                        "data": bf_res.get("data"),
+                    }
+                    approve_attempts.append(bf_attempt)
+                    if isinstance(bf_res.get("data"), dict):
+                        extract_intent_secrets(bf_res["data"], intent_secrets)
+                    _safe_log(_fmt_step(
+                        f"6/6{phase_tag}", "browser-fb",
+                        "ok" if bf_res.get("ok") else "warn",
+                        f"http={bf_res.get('http_status')}  result={bf_res.get('result')}  "
+                        f"obs={'yes' if bf_res.get('observation') else 'no'}",
+                    ))
+                    if bf_res.get("ok"):
+                        approved = True
+                        break
+
                 # Block-streak detector (chỉ active khi relogin_block_streak>0,
                 # tức max_outer_cycles>1 ở manager). N attempt IP/edge-reject
                 # (blocked|403|429) LIÊN TIẾP → break cycle sớm để outer loop
@@ -2169,17 +2757,6 @@ async def run_upi_qr_probe(
                             break
                     else:
                         consecutive_reject = 0
-                # Phân loại response để counter chính xác:
-                #   - http_status=None → network/timeout/DNS error (KHÔNG có
-                #     response từ Stripe). Stripe state vẫn nguyên, KHÔNG đụng
-                #     vào consecutive_backend_exception.
-                #   - http_status=200 + result=exception → Stripe stuck. Tăng
-                #     consecutive_backend_exception, reset network counter.
-                #   - http_status=200 + result clean (approved/blocked/...) →
-                #     Stripe state OK. Reset CẢ 2 counter.
-                #   - http_status=4xx/5xx → proxy block hoặc Stripe transient.
-                #     Reset network counter (ít nhất có response), KHÔNG reset
-                #     consecutive_backend_exception (Stripe có thể vẫn stuck).
                 if _is_network_error(approve_attempt):
                     consecutive_network_error += 1
                     if consecutive_network_error >= NETWORK_FAIL_DETECT:
@@ -2191,8 +2768,6 @@ async def run_upi_qr_probe(
                         ok_recover = await _wait_network_recovery(sess, _safe_log)
                         if ok_recover:
                             consecutive_network_error = 0
-                            # Resume approve loop ở attempt kế (KHÔNG đốt thêm
-                            # budget trong lúc đợi). Skip sleep cuối loop.
                             continue
                         fatal_approve_error = (
                             f"network outage không recover trong "
@@ -2205,9 +2780,6 @@ async def run_upi_qr_probe(
                     backend_exception_count += 1
                     consecutive_backend_exception += 1
 
-                    # NEW: restart trigger — khi consecutive đạt threshold và
-                    # vẫn còn quota restart_count < max_restarts. KHÔNG reset
-                    # approve_index_total / proxy_virtual_attempt.
                     if (
                         restart_enabled
                         and consecutive_backend_exception >= restart_threshold
@@ -2222,8 +2794,6 @@ async def run_upi_qr_probe(
                         ))
                         break
 
-                    # Hard threshold cũ (default 0 = OFF). Khi user opt-in
-                    # APPROVE_BACKEND_EXCEPTION_CONSECUTIVE > 0, sẽ fatal-break.
                     if (
                         APPROVE_BACKEND_EXCEPTION_CONSECUTIVE > 0
                         and consecutive_backend_exception
@@ -2254,7 +2824,6 @@ async def run_upi_qr_probe(
                     http_st = approve_attempt.get("http_status")
                     res = approve_attempt.get("result")
                     if http_st == 200 and res and res != "exception":
-                        # Stripe trả response clean (vd "blocked") → state OK.
                         consecutive_network_error = 0
                         if consecutive_backend_exception > 0:
                             _safe_log(_fmt_step(
@@ -2265,9 +2834,24 @@ async def run_upi_qr_probe(
                             ))
                             consecutive_backend_exception = 0
                     else:
-                        # 4xx/5xx hoặc 200 thiếu result — proxy/Stripe issue.
-                        # Reset network counter (server alive), giữ stripe.
                         consecutive_network_error = 0
+                    if (
+                        _is_retryable_reject(approve_attempt)
+                        and restart_enabled
+                        and restart_count < max_restarts
+                        and approve_index_total < approve_retries
+                    ):
+                        if proxy_pool:
+                            raw_next = proxy_pool[(restart_count + 1) % len(proxy_pool)]
+                            first_proxy = _safe_materialize(raw_next) or first_proxy
+                            masked_first_proxy = _mask_proxy(first_proxy)
+                        _safe_log(_fmt_step(
+                            f"6/6{phase_tag}", "approve", "warn",
+                            f"result={res or http_st} → xoay SID proxy IN & restart checkout session "
+                            f"({restart_count + 1}/{max_restarts})",
+                        ))
+                        triggered_restart = True
+                        break
                 if approve_index_total < approve_retries:
                     await asyncio.sleep(effective_approve_delay)
 
@@ -2281,11 +2865,98 @@ async def run_upi_qr_probe(
                     f"({approve_elapsed:.1f}s, restarts={restart_count})",
                 ))
 
-            # Refresh post-approve (best-effort) — chỉ làm khi không restart
-            # (vì restart sẽ làm refresh ở step 5c phase kế).
-            if not triggered_restart and not fatal_approve_error and (
-                approved or approve_attempts
-            ):
+                # Step 7 — Poll payment_pages + cached setup_intents/payment_intents,
+                # auto-rescue SetupIntent AutoPay mandate, and swap fresh PM on generic_decline!
+                poll_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=5)
+
+                async def _swap_fresh_pm() -> str:
+                    fresh_pm = await create_stripe_upi_payment_method(
+                        sess,
+                        cs_id=session_id,
+                        publishable_key=publishable_key,
+                        identity=identity,
+                        profile=profile,
+                        email=email,
+                        vpa=None,
+                        proxies=poll_proxies,
+                    )
+                    await confirm_stripe_payment_page(
+                        sess,
+                        cs_id=session_id,
+                        publishable_key=publishable_key,
+                        processor_entity=processor_entity,
+                        identity=identity,
+                        init_data=init_data,
+                        elements_data=elements_data,
+                        profile=profile,
+                        email=email,
+                        amount=amount,
+                        pm_id=fresh_pm,
+                        vpa=None,
+                        token_config=token_config,
+                        passive_verification=passive_tokens or None,
+                        proxies=poll_proxies,
+                    )
+                    return fresh_pm
+
+                poll_res = await poll_stripe_upi_artifacts(
+                    sess,
+                    cs_id=session_id,
+                    publishable_key=publishable_key,
+                    identity=identity,
+                    elements_session_id=str(elements_data.get("session_id") or ""),
+                    intent_secrets=intent_secrets,
+                    current_pm_id=active_pm_id,
+                    return_url=return_url,
+                    amount=amount,
+                    enable_local_mandate=local_mandate_enabled,
+                    on_generic_decline_swap_pm=_swap_fresh_pm if active_pm_id else None,
+                    timeout_seconds=45.0,
+                    poll_interval=1.5,
+                    proxies=poll_proxies,
+                    log=_safe_log,
+                )
+                active_pm_id = str(poll_res.get("pm_id") or active_pm_id)
+                for idx_p, p_att in enumerate(poll_res.get("page_attempts") or [], start=1):
+                    p_att.setdefault("attempt", idx_p)
+                    p_att.setdefault("proxy", _mask_proxy(first_proxy if proxy_from_step <= 5 else None))
+                    page_refresh_attempts.append(p_att)
+
+                if not poll_res.get("ok"):
+                    poll_err = str(poll_res.get("error") or "poll QR timeout")
+                    _safe_log(_fmt_step(f"7/8{phase_tag}", "poll-upi", "fail", poll_err[:160]))
+                    if restart_enabled and restart_count < max_restarts and approve_index_total < approve_retries:
+                        approved = False
+                        final_approved = False
+                        restart_count += 1
+                        continue
+                    fatal_approve_error = poll_err
+                    break
+
+                # Step 8 — Follow redirects, hydrate <meta id="payload">, verify AutoPay mandate
+                verified_artifacts = await resolve_and_verify_instructions(
+                    sess,
+                    artifacts=poll_res.get("artifacts") or {},
+                    proxies=poll_proxies,
+                    verify_enabled=verify_instructions,
+                )
+                verdict_code = str(verified_artifacts.get("verdict_code") or "")
+                verdict_label = str(verified_artifacts.get("verdict_label") or "")
+                _safe_log(_fmt_step(
+                    f"8/8{phase_tag}", "verify",
+                    "ok" if verified_artifacts.get("verdict_ok", True) else "fail",
+                    f"code={verdict_code}  {verdict_label}",
+                ))
+                if verify_instructions and not verified_artifacts.get("verdict_ok", True):
+                    if restart_enabled and restart_count < max_restarts and approve_index_total < approve_retries:
+                        approved = False
+                        final_approved = False
+                        restart_count += 1
+                        continue
+                    fatal_approve_error = f"upi mandate verify fail: {verdict_code} ({verdict_label})"
+                    break
+
+            elif not triggered_restart and not fatal_approve_error and approve_attempts:
                 refresh2 = await _stripe_payment_page_refresh_retry(
                     sess,
                     session_id=session_id,
@@ -2293,7 +2964,7 @@ async def run_upi_qr_probe(
                     stripe_js_id=stripe_js_id,
                     elements_data=elements_data,
                     log=_silent,
-                    proxy_pool=proxy_pool if proxy_from_step <= 5 else [],
+                    proxy_pool=[first_proxy] if (first_proxy and proxy_from_step <= 5) else [],
                 )
                 page_refresh_attempts.append(refresh2)
                 _safe_log(_fmt_step(
@@ -2306,7 +2977,6 @@ async def run_upi_qr_probe(
             if approved or fatal_approve_error or relogin_requested:
                 break
             if approve_index_total >= approve_retries:
-                # Cạn budget mà vẫn không approved → kết thúc, không restart.
                 _safe_log(_fmt_step(
                     "6/6", "approve", "fail",
                     f"không approved sau {approve_retries} attempts "
@@ -2316,12 +2986,9 @@ async def run_upi_qr_probe(
             if triggered_restart:
                 restart_count += 1
                 continue
-            # Defensive: nếu không trigger gì mà loop vẫn break (không nên xảy
-            # ra trong logic hiện tại), vẫn out để tránh treo.
             break
 
-        # Aggregate matches từ mọi response (kể cả khi approve fail — QR có thể
-        # đã có từ confirm response để user scan thủ công).
+        # Aggregate matches từ verified_artifacts (ưu tiên) + mọi response JSON.
         matches: list[dict[str, Any]] = []
         matches.extend(_find_matches(checkout, source="chatgpt_checkout"))
         matches.extend(_find_matches(init_data, source="stripe_init"))
@@ -2335,12 +3002,16 @@ async def run_upi_qr_probe(
         for index, attempt in enumerate(page_refresh_attempts, start=1):
             if attempt.get("data") is not None:
                 matches.extend(_find_matches(attempt["data"], source=f"payment_page_refresh:{index}"))
-        upi_uri = _find_upi_uri(matches)
-        qr_image_url = _find_qr_image_url(matches)
-        qr_expires_at = _find_qr_expires_at(matches)
-        payment_link = _find_hosted_instructions_url(matches)
+        upi_uri = verified_artifacts.get("upi_uri") or _find_upi_uri(matches)
+        qr_image_url = verified_artifacts.get("qr_image_url") or _find_qr_image_url(matches)
+        qr_expires_at = verified_artifacts.get("expires_at") or _find_qr_expires_at(matches)
+        payment_link = (
+            verified_artifacts.get("hosted_instructions_url")
+            or _find_hosted_instructions_url(matches)
+            or verified_artifacts.get("redirect_url")
+        )
 
-        # QR rendering (download Stripe image hoặc render từ upi:// URI).
+        # QR rendering: prefer local PNG from verified upi:// URI when available, or Stripe QR image.
         qr_path: str | None = None
         qr_source: str | None = None
         qr_reason: str | None = None
@@ -2354,6 +3025,13 @@ async def run_upi_qr_probe(
             if qr_dl.get("rendered") and qr_dl.get("path"):
                 qr_path = qr_dl["path"]
                 qr_source = qr_dl.get("source") or "stripe_image"
+            elif upi_uri:
+                try:
+                    _render_qr_png(upi_uri, qr_out_path)
+                    qr_path = str(qr_out_path)
+                    qr_source = "upi_uri"
+                except Exception as exc:  # noqa: BLE001
+                    qr_reason = f"qrcode render fail: {type(exc).__name__}: {exc}"
             else:
                 qr_reason = qr_dl.get("reason") or qr_dl.get("error") or "stripe image download fail"
         elif upi_uri:
@@ -2363,6 +3041,17 @@ async def run_upi_qr_probe(
                 qr_source = "upi_uri"
             except Exception as exc:  # noqa: BLE001
                 qr_reason = f"qrcode render fail: {type(exc).__name__}: {exc}"
+        elif payment_link and str(payment_link).startswith("https://payments.stripe.com/upi/instructions/"):
+            target = qr_out_path.with_suffix(".png")
+            qr_dl = await _download_qr_image(
+                sess, url=str(payment_link), out_path=target,
+                proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=5),
+            )
+            if qr_dl.get("rendered") and qr_dl.get("path"):
+                qr_path = qr_dl["path"]
+                qr_source = qr_dl.get("source") or "hosted_html"
+            else:
+                qr_reason = qr_dl.get("reason") or qr_dl.get("error") or "hosted instructions HTML download fail"
         else:
             qr_reason = "no upi:// URI or QR image URL found in any response"
 
@@ -2439,6 +3128,11 @@ async def run_upi_qr_probe(
         restart_count=restart_count,
         error=error_msg,
         elapsed_seconds=elapsed,
+        rail=active_rail,
+        processor_entity=processor_entity,
+        pm_id=active_pm_id or None,
+        verdict_code=verdict_code,
+        verdict_label=verdict_label,
         # Lưu auth artifacts để caller (UpiJobManager) re-check session sau
         # khi QR hết hạn. Cookies được get_session_pure_request inject vào
         # session_data["__cookies"] (httpOnly cookie chatgpt.com). access_token

@@ -257,6 +257,21 @@
           <input type="number" id="upi-approve-retry-delay" value="2" min="2" max="60" step="1" />
         </label>
         <span class="settings-divider" aria-hidden="true"></span>
+        <label class="toggle-wrap" id="upi-verify-wrap" title="Kiểm tra trang hosted instructions Stripe là mandate ₹0 hợp lệ (requires_action/processing, không phải ₹1999 payment chain)">
+          <input type="checkbox" id="upi-verify-toggle" checked />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="toggle-label">Verify QR</span>
+        </label>
+        <label class="toggle-wrap" id="upi-mandate-wrap" title="Tự động ký bổ sung AutoPay mandate ₹1,999 ceiling cho SetupIntent nếu bị kẹt sau approve">
+          <input type="checkbox" id="upi-mandate-toggle" checked />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="toggle-label">Mandate</span>
+        </label>
+        <label class="toggle-wrap" id="upi-browser-fb-wrap" title="Fallback mở headless browser cùng session để vượt blocked/403 ở bước approve">
+          <input type="checkbox" id="upi-browser-fb-toggle" checked />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="toggle-label">Browser FB</span>
+        </label>
         <label class="toggle-wrap" id="upi-notify-wrap" title="Bật để gửi QR + thông tin account qua Telegram khi job xong">
           <input type="checkbox" id="upi-notify-toggle" />
           <span class="toggle-track"><span class="toggle-thumb"></span></span>

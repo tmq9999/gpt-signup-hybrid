@@ -417,24 +417,41 @@
 
   // ── Coupon & Payment Method Badges ────────────────────────────────
   const COUPON_BADGE_SPECS = Object.freeze({
-    trial_0d:   { cls: 'badge-trial-0d',   iconHtml: '<span class="cb-icon">🎁</span>', label: 'TRIAL 0Đ',      filterLabel: '🎁 Trial 0Đ' },
-    momo_trial: { cls: 'badge-momo-trial', iconHtml: '<span class="cb-icon">🌸</span>', label: 'MOMO TRIAL 0Đ', filterLabel: '🌸 MoMo 0Đ' },
-    apple_pay:  { cls: 'badge-apple-pay',  iconHtml: '<span class="cb-icon">🍎</span>', label: 'APPLE PAY',     filterLabel: '🍎 Apple Pay' },
-    gpay:       { cls: 'badge-gpay',       iconHtml: '<span class="cb-gpay-g">G</span>', label: 'GPAY',         filterLabel: 'G GPay' },
-    card:       { cls: 'badge-card',       iconHtml: '<span class="cb-icon">💳</span>', label: 'CARD',          filterLabel: '💳 Card' },
-    link:       { cls: 'badge-link',       iconHtml: '<span class="cb-icon">🔗</span>', label: 'LINK',          filterLabel: '🔗 Link' },
-    gopay:      { cls: 'badge-gopay',      iconHtml: '',                                label: 'GOPAY',         filterLabel: 'GoPay' },
-    paypal:     { cls: 'badge-paypal',     iconHtml: '',                                label: 'PAYPAL',        filterLabel: 'PayPal' },
-    upi:        { cls: 'badge-upi',        iconHtml: '',                                label: 'UPI',           filterLabel: 'UPI' },
-    team_trial: { cls: 'badge-team-trial', iconHtml: '<span class="cb-icon">👥</span>', label: 'TEAM 0Đ',       filterLabel: '👥 Team 0Đ' },
+    trial_0d:    { cls: 'badge-trial-0d',      iconHtml: '<span class="cb-icon">🎁</span>', label: 'TRIAL 0Đ',      filterLabel: '🎁 Trial 0Đ' },
+    momo_trial:  { cls: 'badge-momo-trial',    iconHtml: '<span class="cb-icon">🌸</span>', label: 'MOMO TRIAL 0Đ', filterLabel: '🌸 MoMo 0Đ' },
+    plus_50_off: { cls: 'badge-plus-discount', iconHtml: '<span class="cb-icon">🏷️</span>', label: 'GIẢM 50%',      filterLabel: '🏷️ Giảm 50%' },
+    apple_pay:   { cls: 'badge-apple-pay',     iconHtml: '<span class="cb-icon">🍎</span>', label: 'APPLE PAY',     filterLabel: '🍎 Apple Pay' },
+    gpay:        { cls: 'badge-gpay',          iconHtml: '<span class="cb-gpay-g">G</span>', label: 'GPAY',         filterLabel: 'G GPay' },
+    card:        { cls: 'badge-card',          iconHtml: '<span class="cb-icon">💳</span>', label: 'CARD',          filterLabel: '💳 Card' },
+    link:        { cls: 'badge-link',          iconHtml: '<span class="cb-icon">🔗</span>', label: 'LINK',          filterLabel: '🔗 Link' },
+    gopay:       { cls: 'badge-gopay',         iconHtml: '',                                label: 'GOPAY',         filterLabel: 'GoPay' },
+    paypal:      { cls: 'badge-paypal',        iconHtml: '',                                label: 'PAYPAL',        filterLabel: 'PayPal' },
+    upi:         { cls: 'badge-upi',           iconHtml: '',                                label: 'UPI',           filterLabel: 'UPI' },
+    team_trial:  { cls: 'badge-team-trial',    iconHtml: '<span class="cb-icon">👥</span>', label: 'TEAM 1M 0Đ',    filterLabel: '👥 Team 1M 0Đ' },
   });
+
+  function resolveCouponBadgeSpec(key) {
+    const k = String(key || '').trim();
+    if (COUPON_BADGE_SPECS[k]) return COUPON_BADGE_SPECS[k];
+    const m = /^plus_(\d{1,2})_off$/i.exec(k);
+    if (m) {
+      const pct = m[1];
+      return {
+        cls: 'badge-plus-discount',
+        iconHtml: '<span class="cb-icon">🏷️</span>',
+        label: `GIẢM ${pct}%`,
+        filterLabel: `🏷️ Giảm ${pct}%`,
+      };
+    }
+    return null;
+  }
 
   let activeSuccessBadgeFilter = ''; // '' = all, or badge key
 
   function renderCouponBadges(badges) {
     if (!Array.isArray(badges) || badges.length === 0) return '';
     const items = badges.map((key) => {
-      const spec = COUPON_BADGE_SPECS[key];
+      const spec = resolveCouponBadgeSpec(key);
       if (!spec) {
         return `<span class="coupon-badge">${escHtml(String(key).toUpperCase())}</span>`;
       }
@@ -576,10 +593,11 @@
     }
 
     if (dom.successBadgeFilters) {
-      const filterKeys = ['trial_0d', 'momo_trial', 'card', 'apple_pay', 'gpay', 'link', 'team_trial']
-        .filter((k) => badgeCounts[k] > 0);
+      const knownOrder = ['trial_0d', 'momo_trial', 'plus_50_off', 'card', 'apple_pay', 'gpay', 'link', 'team_trial'];
+      const extraKeys = Object.keys(badgeCounts).filter((k) => badgeCounts[k] > 0 && !knownOrder.includes(k));
+      const filterKeys = knownOrder.filter((k) => badgeCounts[k] > 0).concat(extraKeys);
       dom.successBadgeFilters.innerHTML = filterKeys.map((k) => {
-        const spec = COUPON_BADGE_SPECS[k] || { filterLabel: k };
+        const spec = resolveCouponBadgeSpec(k) || { filterLabel: k, label: k };
         const isActive = activeSuccessBadgeFilter === k ? ' is-active' : '';
         return `<button type="button" class="btn-badge-filter ${spec.cls || ''}${isActive}" data-badge-filter="${escHtml(k)}" title="Lọc & copy tài khoản có ${escHtml(spec.label || k)}">${escHtml(spec.filterLabel)} ( ${badgeCounts[k]} )</button>`;
       }).join('');

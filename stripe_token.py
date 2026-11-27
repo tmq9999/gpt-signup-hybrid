@@ -230,28 +230,25 @@ def extract_config(
             "Stripe có thể đã đổi thuật toán encode."
         )
 
-    # 2. js_checksum builder → extract shift
+    # 2. rv_timestamp + optional js_checksum builder → extract shift
     js_match = _JS_CHECKSUM_RE.search(bundle_source)
-    if not js_match:
-        raise StripeTokenExtractError(
-            "js_checksum builder pattern không tìm thấy — "
-            "Stripe có thể đã đổi cấu trúc payload."
-        )
-    shift = int(js_match.group("shift"))
-    encmod_local = js_match.group("encmod")  # vd 'P'
-
-    # 3. rv_timestamp — extract module local cho constants ('C')
     rv_match = _RV_TIMESTAMP_RE.search(bundle_source)
     if not rv_match:
+        if not js_match:
+            raise StripeTokenExtractError(
+                "js_checksum / rv_timestamp builder pattern không tìm thấy — "
+                "Stripe có thể đã đổi cấu trúc payload."
+            )
         raise StripeTokenExtractError(
             "rv_timestamp builder pattern không tìm thấy."
         )
-    keys_literal = rv_match.group("keys")
-    if int(rv_match.group("shift")) != shift:
+    shift = int(rv_match.group("shift"))
+    if js_match and int(js_match.group("shift")) != shift:
         raise StripeTokenExtractError(
-            f"shift mismatch js_checksum={shift} vs rv_timestamp={rv_match.group('shift')} "
+            f"shift mismatch js_checksum={js_match.group('shift')} vs rv_timestamp={shift} "
             "— builder có thể đã tách ra dùng shift khác."
         )
+    keys_literal = rv_match.group("keys")
 
     # Map rv/sv/rvTs key trong JSON.stringify → module member
     member_refs = re.findall(
