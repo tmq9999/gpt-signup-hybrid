@@ -775,21 +775,40 @@ async def _page_access_token(page, *, log) -> str | None:
         return None
 
 
-async def fetch_auth_session_in_page(page, *, log, attempts: int = 2) -> dict[str, Any] | None:
+async def fetch_auth_session_in_page(page, *, log, attempts: int = 3) -> dict[str, Any] | None:
     """GET /api/auth/session bằng fetch trong page (đã qua Cloudflare, đúng IP proxy).
 
     Trả ``{"access_token", "user_id"}`` hoặc None. GET không đổi state server nên thử lại an toàn.
     """
     for attempt in range(1, attempts + 1):
+        cur_url = getattr(page, "url", "") or ""
+        if cur_url and "chatgpt.com" not in cur_url and hasattr(page, "goto"):
+            try:
+                await page.goto("https://chatgpt.com/", wait_until="domcontentloaded", timeout=20_000)
+            except Exception:
+                pass
         try:
             status, text = await _page_request(
                 page, method="GET", path="/api/auth/session", body=None, token=None,
             )
         except Exception as exc:
+            err_msg = str(exc)
+            if attempt < attempts and ("Execution context was destroyed" in err_msg or "navigation" in err_msg.lower()):
+                if hasattr(page, "wait_for_load_state"):
+                    try:
+                        await page.wait_for_load_state("domcontentloaded", timeout=5_000)
+                    except Exception:
+                        pass
+                await asyncio.sleep(1.2)
+                continue
             log(f"[browser] /api/auth/session trong page lỗi ({attempt}/{attempts}): {type(exc).__name__}: {exc}")
+            if attempt < attempts:
+                await asyncio.sleep(1.0)
             continue
         if status != 200:
             log(f"[browser] /api/auth/session trong page HTTP {status} ({attempt}/{attempts})")
+            if attempt < attempts:
+                await asyncio.sleep(1.0)
             continue
         try:
             data = json.loads(text)
@@ -799,6 +818,8 @@ async def fetch_auth_session_in_page(page, *, log, attempts: int = 2) -> dict[st
         token = data.get("accessToken")
         if not token:
             log(f"[browser] /api/auth/session trong page thiếu accessToken ({attempt}/{attempts})")
+            if attempt < attempts:
+                await asyncio.sleep(1.0)
             continue
         user = data.get("user") or {}
         return {"access_token": token, "user_id": user.get("id")}

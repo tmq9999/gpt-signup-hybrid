@@ -102,9 +102,9 @@ def _create_session(proxy: str | None, impersonate: str = _UA_IMPERSONATE_PRIMAR
     session._impersonate_token = impersonate
     session._doc_nav_id = str(uuid.uuid4())
     if proxy:
-        normalized = proxy
-        if proxy.startswith("socks5://"):
-            normalized = "socks5h://" + proxy[len("socks5://"):]
+        from web.proxy_format import normalize_curl_proxy
+
+        normalized = normalize_curl_proxy(proxy) or proxy
         session.proxies = {"https": normalized, "http": normalized}
     else:
         session.proxies = {"https": "", "http": ""}
@@ -1558,6 +1558,13 @@ def _run_request_phase_sync(
                     f"— cần email mới để reg"
                 )
 
+            # 400 account_creation_failed = OpenAI chặn tạo tài khoản cho email/domain này
+            # (kể cả passwordless/send-otp cũng chỉ trả HTTP 200 giả mà không gửi mail) → fail-fast
+            if resp.status_code == 400 and "account_creation_failed" in (resp.text or ""):
+                raise RequestPhaseError(
+                    f"OpenAI từ chối tạo tài khoản cho email/domain này (HTTP 400 account_creation_failed): {request.email}"
+                )
+
             body = (resp.text or "")[:300]
 
             # 409 invalid_state = state machine desync → re-bootstrap fresh và retry
@@ -1745,6 +1752,24 @@ def _run_request_phase_sync(
             log("[request] WARNING: callback xong nhưng không đọc được "
                 "session-token cookie từ jar chatgpt.com (chỉ có access_token)")
 
+        # ── Check coupon (Plus + Team 1M Free) TRƯỚC khi activate 2FA (vì activate_enrollment revoke token pre-MFA) ──
+        coupon_info = None
+        if access_token:
+            try:
+                from coupon_check import check_account_coupons
+                log("[coupon] checking eligible coupons & payment methods (Plus + Team 1M Free)...")
+                coupon_info = asyncio.run(
+                    check_account_coupons(
+                        access_token,
+                        cookies=cookies,
+                        proxy=request.proxy,
+                        timeout=20.0,
+                        log=log,
+                    )
+                )
+            except Exception as exc_cp:
+                log(f"[coupon] check skipped: {exc_cp}")
+
         # ── Inline 2FA enroll (CF-clean) — tái dùng session vừa pass CF ──
         # Session này vừa create_account thành công nên còn cf_clearance fresh
         # + đúng proxy/IP. Enroll ngay tại đây an toàn hơn spawn session mới.
@@ -1781,6 +1806,7 @@ def _run_request_phase_sync(
             "device_id": device_id,
             "two_factor": two_factor,
             "two_factor_partial": two_factor_partial,
+            "coupon_info": coupon_info,
         }
     finally:
         try:
@@ -1836,6 +1862,7 @@ async def run_request_phase(
         result.phase2_seconds = 0.0  # No separate phase 2 in pure-request mode
         result.two_factor = phase_result.get("two_factor")
         result.two_factor_partial = phase_result.get("two_factor_partial")
+        result.coupon_info = phase_result.get("coupon_info")
 
         # Compute age
         try:

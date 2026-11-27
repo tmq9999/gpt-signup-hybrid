@@ -7,12 +7,63 @@ fn is_py_space(c: char) -> bool {
     c.is_whitespace() || matches!(c, '\x1c'..='\x1f')
 }
 
-/// Port of `build_coupon_badges` (`coupon_check.py:281`).
+#[inline]
+fn infer_campaign_discount_pct(
+    campaign_id: Option<&str>,
+    discount_pct: Option<i64>,
+) -> Option<i64> {
+    if let Some(pct) = discount_pct
+        && (1..=100).contains(&pct)
+    {
+        return Some(pct);
+    }
+    let cid = campaign_id?.trim_matches(is_py_space);
+    if cid.is_empty() {
+        return None;
+    }
+    let lower = cid.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    // Match `(^|[-_])(\d{1,3})[-_]pct[-_]off($|[-_])`
+    let mut i = 0;
+    while i < bytes.len() {
+        let boundary_ok = i == 0 || bytes[i - 1] == b'-' || bytes[i - 1] == b'_';
+        if boundary_ok && bytes[i].is_ascii_digit() {
+            let mut j = i;
+            while j < bytes.len() && j - i < 3 && bytes[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j < bytes.len() && (bytes[j] == b'-' || bytes[j] == b'_') {
+                let rest = &lower[j + 1..];
+                if let Some(after_pct) = rest.strip_prefix("pct")
+                    && (after_pct.starts_with("-off") || after_pct.starts_with("_off"))
+                {
+                    let tail = &after_pct[4..];
+                    if tail.is_empty() || tail.starts_with('-') || tail.starts_with('_') {
+                        if let Ok(pct) = lower[i..j].parse::<i64>()
+                            && (1..=100).contains(&pct)
+                        {
+                            return Some(pct);
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    if lower.contains("free") {
+        return Some(100);
+    }
+    None
+}
+
+/// Port of `build_coupon_badges` (`coupon_check.py`).
 pub fn build_coupon_badges(
     plus_eligible: bool,
     team_eligible: bool,
     amount_due: Option<i64>,
     methods: Option<Vec<String>>,
+    campaign_id: String,
+    discount_pct: Option<i64>,
 ) -> Result<Vec<String>, String> {
     const M_MOMO: u16 = 1 << 0;
     const M_APPLE: u16 = 1 << 1;
@@ -57,7 +108,11 @@ pub fn build_coupon_badges(
         }
     }
 
-    let is_zero_trial = plus_eligible && matches!(amount_due, None | Some(0));
+    let inferred_pct = infer_campaign_discount_pct(Some(campaign_id.as_str()), discount_pct);
+    let is_partial_discount =
+        matches!(inferred_pct, Some(1..=99)) || matches!(amount_due, Some(amt) if amt > 0);
+    let is_zero_trial =
+        plus_eligible && !is_partial_discount && matches!(amount_due, None | Some(0));
     let mut badges: Vec<String> = Vec::with_capacity(6);
     let mut has_momo_trial = false;
 
@@ -68,6 +123,11 @@ pub fn build_coupon_badges(
         } else {
             badges.push("trial_0d".to_string()); // recorded-literal: badge id from coupon_check.py
         }
+    } else if plus_eligible
+        && let Some(pct) = inferred_pct
+        && (1..=99).contains(&pct)
+    {
+        badges.push(format!("plus_{pct}_off"));
     }
 
     if (mask & M_APPLE != 0) && !has_momo_trial {
@@ -114,6 +174,8 @@ mod tests {
                 "google_pay".to_string(),
                 "link".to_string(),
             ]),
+            String::new(),
+            None,
         )
         .unwrap();
         assert_eq!(b, vec!["trial_0d", "apple_pay", "gpay", "card", "link"]);
@@ -126,8 +188,24 @@ mod tests {
             true,
             None,
             Some(vec!["MOMO".to_string(), "card".to_string()]),
+            String::new(),
+            None,
         )
         .unwrap();
         assert_eq!(b, vec!["momo_trial", "team_trial"]);
+    }
+
+    #[test]
+    fn maps_50_pct_off_never_trial_0d() {
+        let b = build_coupon_badges(
+            true,
+            false,
+            None,
+            Some(vec![]),
+            "plus-1-month-50-pct-off".to_string(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(b, vec!["plus_50_off"]);
     }
 }

@@ -460,7 +460,10 @@ async def _open_context(
         geo_config["geolocation:accuracy"] = 50.0
 
     if options.browser == "camoufox":
+        from _camoufox_compat import ensure_camoufox_compat
         from camoufox.async_api import AsyncCamoufox
+
+        ensure_camoufox_compat()
 
         # Pin OS theo host + pin screen theo viewport (mirror session_phase /
         # browser_phase) để loại bỏ random OS/UA/screen — nguyên nhân render lỗi
@@ -485,6 +488,8 @@ async def _open_context(
             extra_config["screen.height"] = h + chrome_h
             extra_config["screen.availWidth"] = w
             extra_config["screen.availHeight"] = h + chrome_h
+            extra_config.setdefault("window.devicePixelRatio", 1.0)
+            screen_kwargs["viewport"] = viewport
             screen_kwargs["screen"] = _Screen(
                 min_width=w, max_width=w, min_height=h + chrome_h, max_height=h + chrome_h,
             )
@@ -533,7 +538,6 @@ async def _open_context(
             headless=bool(options.headless),
             persistent_context=True,
             os=host_os,
-            viewport=viewport,
             humanize=False,
             config=extra_config,
             # Auto-grant persistent-storage để Firefox không hiện popup "store

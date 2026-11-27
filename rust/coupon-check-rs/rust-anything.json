@@ -41,6 +41,22 @@
           "rest": false,
           "default": "None",
           "keyword_only": true
+        },
+        {
+          "name": "campaign_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "discount_pct",
+          "ts_type": "int | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
         }
       ],
       "returns": "string[]",

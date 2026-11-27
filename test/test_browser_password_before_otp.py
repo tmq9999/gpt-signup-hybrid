@@ -406,6 +406,136 @@ class BrowserPasswordBeforeOtpTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(page.one_time_code_clicked)
 
+    async def test_delayed_password_input_hydration_and_auth_page_query_preserved(self) -> None:
+        """Trang /create-account/password?auth_page=... chưa mount input ngay lúc đầu -> đợi hydrate thành công và giữ nguyên ?auth_page khi reload."""
+        page = _PasswordFormPage(
+            register_body={"continue_url": "https://auth.openai.com/email-verification?auth_page=tok123"},
+            sentinel_ready_after_loads=1,
+        )
+        page.url = "https://auth.openai.com/create-account/password?auth_page=tok123"
+        page.password_loads = 1
+        visibility_checks = 0
+
+        orig_locator = page.locator
+
+        class _DelayedLocator(_FakeLocator):
+            async def is_visible(self, *, timeout: int) -> bool:
+                nonlocal visibility_checks
+                del timeout
+                visibility_checks += 1
+                return visibility_checks >= 5
+
+        page.locator = lambda selector: _DelayedLocator(page, selector)  # type: ignore[assignment]
+        orig_goto = page.goto
+
+        async def _goto_preserve_query(url: str, **kwargs):
+            self.events_urls.append(url)
+            if "/create-account/password" in url:
+                page.url = url
+                page.password_loads += 1
+                return _NavigationResponse(200, url)
+            return await orig_goto(url, **kwargs)
+
+        self.events_urls: list[str] = []
+        page.goto = _goto_preserve_query  # type: ignore[assignment]
+
+        with (
+            patch.object(browser_phase, "_SENTINEL_READY_TIMEOUT_SECONDS", 0.2),
+            patch.object(browser_phase.asyncio, "sleep", lambda _s: _noop_async()),
+        ):
+            await browser_phase._register_with_password(
+                page,
+                email="new@example.com",
+                password="ValidPassword123!",
+                log=lambda _m: None,
+            )
+
+        self.assertGreaterEqual(visibility_checks, 5)
+        self.assertIn(
+            "https://auth.openai.com/create-account/password?auth_page=tok123",
+            self.events_urls,
+        )
+
+    async def test_account_creation_failed_fails_fast_with_clear_error(self) -> None:
+        """Domain vùng (vd @outlook.in, @outlook.com.tr) trả HTTP 400 account_creation_failed -> báo lỗi rõ ngay, không treo chờ OTP 6 phút."""
+        page = _PasswordFormPage(
+            register_status=400,
+            register_body={"error": {"code": "account_creation_failed", "message": "Failed to create account."}},
+        )
+        page.url = "https://auth.openai.com/email-verification?auth_page=orig999"
+
+        with self.assertRaisesRegex(browser_phase.BrowserPhaseError, "account_creation_failed"):
+            await browser_phase._register_with_password(
+                page,
+                email="regional@outlook.in",
+                password="ValidPassword123!",
+                log=lambda _m: None,
+            )
+
+    async def test_continue_screen_does_not_loop_after_password_attempt(self) -> None:
+        """Sau khi đã thử tạo mật khẩu (hoặc fallback về /email-verification), nút password trên trang không được gây vòng lặp vô hạn."""
+        events: list[str] = []
+
+        class _EmailVerificationWithPwdBtnPage:
+            url = "https://auth.openai.com/email-verification"
+
+            def locator(self, selector: str):
+                visible = "password" in selector or 'name="code"' in selector
+
+                class _Loc:
+                    @property
+                    def first(self):
+                        return self
+
+                    async def is_visible(self, *, timeout: int = 0) -> bool:
+                        del timeout
+                        return visible
+
+                    async def inner_text(self, *, timeout: int = 0) -> str:
+                        del timeout
+                        return "Check your inbox"
+
+                return _Loc()
+
+        async def register_once(_page, *, email, password, log):
+            del email, password, log
+            events.append("register")
+
+        async def otp_form_ready(*_args, **_kwargs):
+            return 'input[name="code"]'
+
+        request = SimpleNamespace(
+            email="regional@outlook.in",
+            password="ValidPassword123!",
+            source_email=None,
+            otp_timeout_seconds=1.0,
+            otp_resend_after_seconds=1.0,
+            otp_poll_interval_seconds=0.01,
+        )
+
+        with (
+            patch.object(browser_phase, "_register_with_password", register_once),
+            patch.object(browser_phase, "_wait_otp_form", otp_form_ready),
+            patch.object(browser_phase.asyncio, "sleep", lambda _s: _noop_async()),
+        ):
+            with self.assertRaisesRegex(browser_phase.BrowserPhaseError, "OTP provider failed"):
+                await browser_phase._drive_signup_flow(
+                    ctx=object(),
+                    page=_EmailVerificationWithPwdBtnPage(),
+                    request=request,
+                    mail_provider=_FailingMailProvider(events),
+                    callback_holder={},
+                    otp_started_at=None,
+                    log=lambda _m: None,
+                    overall_timeout=3.0,
+                )
+
+        self.assertEqual(events, ["register", "poll"])
+
+
+async def _noop_async() -> None:
+    return None
+
 
 if __name__ == "__main__":
     unittest.main()

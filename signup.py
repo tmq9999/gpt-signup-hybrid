@@ -261,6 +261,7 @@ async def run_signup(
             # 2FA inline (enroll trong browser page — CF-clean)
             result.two_factor = handoff.two_factor
             result.two_factor_partial = handoff.two_factor_partial
+            result.coupon_info = handoff.coupon_info
             # Compute age
             try:
                 y, m, d = request.birthdate.split("-")

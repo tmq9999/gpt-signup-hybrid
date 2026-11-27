@@ -70,20 +70,39 @@ fn build_coupon_badges_inner(
     team_eligible: bool,
     amount_due: Option<i64>,
     methods: Option<Vec<String>>,
+    campaign_id: String,
+    discount_pct: Option<i64>,
 ) -> Result<Vec<String>, String> {
-    port::build_coupon_badges(plus_eligible, team_eligible, amount_due, methods)
+    port::build_coupon_badges(
+        plus_eligible,
+        team_eligible,
+        amount_due,
+        methods,
+        campaign_id,
+        discount_pct,
+    )
 }
 
 /// `build_coupon_badges`.
 #[pyfunction]
-#[pyo3(name = "build_coupon_badges", signature = (*, plus_eligible, team_eligible=false, amount_due=None, methods=None))]
+#[pyo3(name = "build_coupon_badges", signature = (*, plus_eligible, team_eligible=false, amount_due=None, methods=None, campaign_id=String::from(""), discount_pct=None))]
 fn build_coupon_badges(
     plus_eligible: bool,
     team_eligible: bool,
     amount_due: Option<i64>,
     methods: Option<Vec<String>>,
+    campaign_id: String,
+    discount_pct: Option<i64>,
 ) -> PyResult<Vec<String>> {
-    build_coupon_badges_inner(plus_eligible, team_eligible, amount_due, methods).map_err(error)
+    build_coupon_badges_inner(
+        plus_eligible,
+        team_eligible,
+        amount_due,
+        methods,
+        campaign_id,
+        discount_pct,
+    )
+    .map_err(error)
 }
 
 #[pymodule]

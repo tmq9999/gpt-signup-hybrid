@@ -157,6 +157,10 @@ class BrowserHandoff(BaseModel):
         default=None,
         description="State {secret, factor_id, session_id} khi enroll OK nhưng activate fail — để retry activate-only.",
     )
+    coupon_info: dict[str, Any] | None = Field(
+        default=None,
+        description="Kết quả check coupon (Plus + Team 1M Free) chạy inline trước khi bật 2FA.",
+    )
 
     # Cookies Phase 2 cần dùng (helpers)
     @property
@@ -192,3 +196,4 @@ class SignupResult(BaseModel):
     # activate fail → caller persist + retry activate-only (không enroll lại).
     two_factor: dict[str, Any] | None = Field(default=None, description="MFA result inline (đầy đủ).")
     two_factor_partial: dict[str, Any] | None = Field(default=None, description="MFA partial state (activate fail).")
+    coupon_info: dict[str, Any] | None = Field(default=None, description="Kết quả check coupon (Plus + Team 1M Free).")

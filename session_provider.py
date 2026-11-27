@@ -173,6 +173,13 @@ class SessionProvider:
                 log(f"[session-cache] save fail: {type(exc).__name__}: {exc}")
             return session
 
+    def invalidate(self, email: str) -> bool:
+        """Xoá record cache của ``email`` (khi downstream phát hiện HTTP 401 token_revoked)."""
+        try:
+            return self._store.delete(email)
+        except Exception:  # noqa: BLE001
+            return False
+
     def save_login_result(self, result: Any, proxy: str | None, log: LogFn = print) -> None:
         """Reg flow (save-only): lưu record từ SignupResult, KHÔNG reuse.
         Best-effort — lỗi cache không làm fail job."""

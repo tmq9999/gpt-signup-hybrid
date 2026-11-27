@@ -1182,13 +1182,19 @@ class OutlookCascadeProvider:
                 log=log,
             )
 
-        # Thử DongVanFB trước
-        log(f"[otp:cascade] thử DongVanFB trước (timeout {timeout_seconds:.0f}s)")
+        # Thử DongVanFB trước; nếu tổng timeout đủ dài (>= 60s), chừa lại tối thiểu
+        # _CASCADE_FALLBACK_MIN_SECONDS cho Microsoft Graph (quét cả Junk Email).
+        dv_timeout = (
+            max(timeout_seconds - _CASCADE_FALLBACK_MIN_SECONDS, timeout_seconds * 0.6)
+            if timeout_seconds >= _CASCADE_FALLBACK_MIN_SECONDS * 2
+            else timeout_seconds
+        )
+        log(f"[otp:cascade] thử DongVanFB trước (timeout {dv_timeout:.0f}s/{timeout_seconds:.0f}s)")
         try:
             return await self._dongvanfb.poll_otp(
                 recipient=recipient,
                 started_at=started_at,
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=dv_timeout,
                 poll_interval_seconds=poll_interval_seconds,
                 log=log,
             )

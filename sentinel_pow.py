@@ -77,7 +77,16 @@ def _make_fresh_session(template_session):
     try:
         proxies = getattr(template_session, "proxies", None)
         if proxies:
-            fresh.proxies = dict(proxies)
+            from web.proxy_format import normalize_curl_proxy
+
+            norm_proxies = {}
+            for pk, pv in dict(proxies).items():
+                if isinstance(pv, str) and pv:
+                    pv = normalize_curl_proxy(pv) or pv
+                norm_proxies[pk] = pv
+            fresh.proxies = norm_proxies
+        if hasattr(template_session, "cookies"):
+            fresh.cookies.update(template_session.cookies)
     except Exception:  # noqa: BLE001
         pass
     return fresh

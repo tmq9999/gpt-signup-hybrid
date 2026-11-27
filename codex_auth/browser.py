@@ -76,15 +76,19 @@ def _parse_callback(url: str) -> tuple[Optional[str], Optional[str], Optional[st
 
 
 async def _first_visible(page: Any, selectors: tuple[str, ...], timeout_ms: int) -> Any:
-    """Trả locator đầu tiên visible trong danh sách selectors, hoặc None."""
-    for sel in selectors:
-        try:
-            loc = page.locator(sel).first
-            if await loc.is_visible(timeout=timeout_ms):
-                return loc
-        except Exception:
-            continue
-    return None
+    """Trả locator đầu tiên visible trong danh sách selectors (có poll tới ``timeout_ms``), hoặc None."""
+    deadline = time.monotonic() + max(0.0, timeout_ms / 1000.0)
+    while True:
+        for sel in selectors:
+            try:
+                loc = page.locator(sel).first
+                if await loc.is_visible(timeout=200):
+                    return loc
+            except Exception:
+                continue
+        if time.monotonic() >= deadline:
+            return None
+        await asyncio.sleep(0.25)
 
 
 async def _click_first(page: Any, selectors: tuple[str, ...], timeout_ms: int = 3000) -> bool:

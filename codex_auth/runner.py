@@ -67,7 +67,10 @@ async def get_codex_auth(
     Raises:
         CodexAuthError (+ subclass) nếu bất kỳ bước nào fail.
     """
+    from _camoufox_compat import ensure_camoufox_compat
     from camoufox.async_api import AsyncCamoufox
+
+    ensure_camoufox_compat()
 
     pkce = generate_pkce()
     state = generate_state()

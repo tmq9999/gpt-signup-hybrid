@@ -196,11 +196,40 @@ async def _bootstrap_oauth_url(page, *, email: str, device_id: str, logging_id: 
     return url
 
 
+_AUTHORIZE_NAV_ATTEMPTS = 5
+
+
 async def _navigate_authorize(ctx, authorize_url: str, *, log):
-    """Navigate OAuth authorize on a fresh tab to avoid detached bootstrap frames."""
+    """Navigate OAuth authorize on a fresh tab, retrying transient Cloudflare 403 challenges."""
     page = await ctx.new_page()
     log("[browser] opening authorize URL in fresh page")
-    await page.goto(authorize_url, wait_until="commit", timeout=60000)
+    for attempt in range(1, _AUTHORIZE_NAV_ATTEMPTS + 1):
+        resp = await page.goto(
+            authorize_url,
+            referer="https://chatgpt.com/",
+            wait_until="commit",
+            timeout=60000,
+        )
+        try:
+            await page.wait_for_load_state("domcontentloaded", timeout=10_000)
+        except Exception:
+            pass
+
+        status = getattr(resp, "status", None)
+        settle_wait = 8.0 if status == 403 else 4.0
+        settle_deadline = time.monotonic() + settle_wait
+        while time.monotonic() < settle_deadline and "/oauth/authorize" in (page.url or ""):
+            await asyncio.sleep(0.4)
+
+        if "/oauth/authorize" not in (page.url or ""):
+            return page
+
+        if attempt < _AUTHORIZE_NAV_ATTEMPTS:
+            log(
+                f"[browser] authorize bị giữ lại (HTTP {status or '?'}) — "
+                f"thử lại {attempt}/{_AUTHORIZE_NAV_ATTEMPTS - 1}"
+            )
+            await asyncio.sleep(2.5)
     return page
 
 
@@ -215,8 +244,45 @@ _REGISTER_CLICK_WINDOW_SECONDS = 10.0
 _REGISTER_RESPONSE_TIMEOUT_SECONDS = 30.0
 
 
+_PASSWORD_INPUT_SELECTORS: tuple[str, ...] = (
+    'input[type="password"]',
+    'input[name="password"]',
+    'input[autocomplete="new-password"]',
+    'input[id*="password" i]',
+)
+_PASSWORD_VISIBLE_TIMEOUT_SECONDS = 25.0
+
+
+async def _wait_visible_locator(
+    page,
+    selectors: tuple[str, ...],
+    *,
+    timeout_seconds: float,
+):
+    """Poll thực sự tới ``timeout_seconds`` cho tới khi 1 selector hiển thị.
+
+    LƯU Ý QUAN TRỌNG: ``Locator.is_visible(timeout=...)`` trong Playwright KHÔNG chờ
+    mà trả kết quả tức thì (~1ms); phải lặp poll để đợi SPA React hydrate hoặc
+    Cloudflare interstitial tự giải xong.
+    """
+    deadline = time.monotonic() + max(0.0, float(timeout_seconds))
+    while True:
+        for selector in selectors:
+            candidate = page.locator(selector).first
+            try:
+                if await candidate.is_visible(timeout=200):
+                    return candidate
+            except Exception:
+                continue
+        if time.monotonic() >= deadline:
+            return None
+        if "/auth/error" in (getattr(page, "url", "") or ""):
+            return None
+        await asyncio.sleep(0.3)
+
+
 async def _register_timeout_detail(page) -> str:
-    """Trạng thái trang khi POST /user/register không có phản hồi (chỉ metadata, không nội dung nhạy cảm)."""
+    """Trạng thái trang khi form mật khẩu lỗi hoặc POST /user/register không phản hồi."""
     try:
         info = await page.evaluate(
             r"""() => {
@@ -229,6 +295,7 @@ async def _register_timeout_detail(page) -> str:
                     cfFrame: !!document.querySelector('iframe[src*="challenges.cloudflare.com"]'),
                     sentinelSdk: typeof window.SentinelSDK,
                     title: document.title,
+                    inputs: [...document.querySelectorAll('input')].map(i => (i.type || '') + ':' + (i.name || '')).slice(0, 8),
                     buttons: [...document.querySelectorAll('button')].map(b => (b.textContent || '').trim().slice(0, 30)).slice(0, 6),
                     body: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 200),
                 };
@@ -240,12 +307,14 @@ async def _register_timeout_detail(page) -> str:
 
 
 async def _open_password_form(page, *, password: str, log, force_load: bool):
-    """Mở form tạo mật khẩu (nếu chưa ở đó hoặc force_load), điền mật khẩu, trả nút submit."""
+    """Mở form tạo mật khẩu (giữ nguyên query ``?auth_page=...`` nếu đã ở trang mật khẩu), đợi hydrate, điền mật khẩu."""
     password_url = "https://auth.openai.com/create-account/password"
-    if force_load or urlparse(page.url).path != "/create-account/password":
+    on_password_path = urlparse(page.url).path == "/create-account/password"
+    if force_load or not on_password_path:
+        target_url = page.url if on_password_path else password_url
         log("[browser] forcing password registration page before OTP")
         password_page = await page.goto(
-            password_url,
+            target_url,
             wait_until="domcontentloaded",
             timeout=30_000,
         )
@@ -253,38 +322,68 @@ async def _open_password_form(page, *, password: str, log, force_load: bool):
         if password_status is not None and not 200 <= password_status < 400:
             raise BrowserPhaseError(f"password page HTTP {password_status}")
 
-    password_input = None
-    for selector in ('input[type="password"]', 'input[name="password"]'):
-        candidate = page.locator(selector).first
-        try:
-            if await candidate.is_visible(timeout=2_000):
-                password_input = candidate
-                break
-        except Exception:
-            continue
+    password_input = await _wait_visible_locator(
+        page,
+        _PASSWORD_INPUT_SELECTORS,
+        timeout_seconds=_PASSWORD_VISIBLE_TIMEOUT_SECONDS,
+    )
     if password_input is None:
+        detail = await _register_timeout_detail(page)
         raise BrowserPhaseError(
-            f"password page has no visible password input. URL: {page.url}"
+            f"password page has no visible password input. URL: {page.url} ({detail})"
         )
-    await password_input.fill(password)
     sentinel_ready = await _wait_sentinel_sdk(page, log=log)
-    return page.locator('button[type="submit"], button:has-text("Continue")').first, sentinel_ready
+    if not sentinel_ready:
+        return page.locator('button[type="submit"], button:has-text("Continue")').first, False
+
+    if hasattr(password_input, "press_sequentially"):
+        try:
+            await password_input.click(timeout=3_000)
+        except Exception:
+            pass
+        await password_input.fill("")
+        await password_input.press_sequentially(password, delay=45)
+        await asyncio.sleep(0.35)
+    else:
+        await password_input.fill(password)
+    return page.locator('button[type="submit"], button:has-text("Continue")').first, True
 
 
-_SENTINEL_READY_TIMEOUT_SECONDS = 20.0
+_SENTINEL_READY_TIMEOUT_SECONDS = 15.0
+
+_SENTINEL_READY_PROBE_JS = r"""() => {
+    if (typeof window.SentinelSDK === 'object' && window.SentinelSDK !== null) return true;
+    try {
+        if (window.wrappedJSObject && typeof window.wrappedJSObject.SentinelSDK === 'object') {
+            return true;
+        }
+    } catch {}
+    if (document.querySelector('iframe[src*="sentinel"]')) return true;
+    try {
+        const entries = performance.getEntriesByType('resource') || [];
+        const loaded = entries.some(
+            (e) => e && e.name && e.name.includes('sentinel') && (
+                e.name.includes('sdk.js') || e.name.includes('frame') || e.name.includes('/req')
+            )
+        );
+        if (loaded && document.readyState === 'complete') return true;
+    } catch {}
+    return false;
+}"""
 
 
 async def _wait_sentinel_sdk(page, *, log) -> bool:
-    """Chờ window.SentinelSDK có mặt trên trang mật khẩu.
+    """Chờ Sentinel SDK sẵn sàng trên trang mật khẩu (hỗ trợ cả isolated world của Camoufox).
 
-    Nút Continue cần token Sentinel trước khi POST /user/register. sdk.js nạp sau HTML 2-4s
-    qua proxy; bấm trước lúc đó hoặc khi sdk.js tải hỏng thì không có request nào được gửi.
+    Camoufox cô lập ``page.evaluate()`` khỏi main JS world nên ``window.SentinelSDK``
+    có thể trả ``undefined`` dù ``sdk.js`` đã chạy thật; kết hợp kiểm tra DOM iframe
+    ``sentinel`` và ``performance.getEntriesByType('resource')`` để tránh nạp lại oan.
     """
     t0 = time.monotonic()
     deadline = t0 + _SENTINEL_READY_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
         try:
-            if await page.evaluate("() => typeof window.SentinelSDK === 'object'"):
+            if await page.evaluate(_SENTINEL_READY_PROBE_JS):
                 log(f"[browser] Sentinel SDK sẵn sàng sau {time.monotonic() - t0:.1f}s")
                 return True
         except Exception:
@@ -409,6 +508,20 @@ async def _register_with_password_inner(page, *, email: str, password: str, log,
         register_body = None
 
     if register_status != 200:
+        err_code = (
+            register_body.get("error", {}).get("code", "")
+            if isinstance(register_body, dict) and isinstance(register_body.get("error"), dict)
+            else ""
+        )
+        if register_status == 400 and err_code == "invalid_auth_step":
+            raise AccountAlreadyExistsError(
+                f"email {email} đã được đăng ký trên OpenAI (invalid_auth_step) — cần email mới để reg"
+            )
+        if register_status == 400 and err_code == "account_creation_failed":
+            raise BrowserPhaseError(
+                f"OpenAI từ chối tạo tài khoản cho email/domain này (HTTP 400 account_creation_failed): {email}"
+            )
+
         detail = json.dumps(register_body) if isinstance(register_body, dict) else ""
         raise BrowserPhaseError(
             f"register failed HTTP {register_status}: {detail[:200]}"
@@ -421,11 +534,17 @@ async def _register_with_password_inner(page, *, email: str, password: str, log,
         raise BrowserPhaseError("register HTTP 200 missing continue_url")
     if continue_url.startswith("/"):
         continue_url = f"https://auth.openai.com{continue_url}"
+    _VALID_REGISTER_CONTINUE_PATHS = (
+        "/api/accounts/email-otp/send",
+        "/email-verification",
+        "/email-otp",
+        "/about-you",
+    )
     parsed_continue = urlparse(continue_url)
     if (
         parsed_continue.scheme != "https"
         or parsed_continue.netloc != "auth.openai.com"
-        or parsed_continue.path != "/api/accounts/email-otp/send"
+        or parsed_continue.path not in _VALID_REGISTER_CONTINUE_PATHS
     ):
         raise BrowserPhaseError(f"register returned invalid continue_url: {continue_url}")
 
@@ -434,8 +553,8 @@ async def _register_with_password_inner(page, *, email: str, password: str, log,
     frontend_deadline = time.monotonic() + _FRONTEND_OTP_WAIT_SECONDS
     while time.monotonic() < frontend_deadline:
         current_path = urlparse(page.url).path
-        if current_path in ("/email-verification", "/email-otp"):
-            log("[browser] register OK → frontend opened OTP page")
+        if current_path in ("/email-verification", "/email-otp", "/about-you"):
+            log(f"[browser] register OK → frontend opened {current_path}")
             return
         await asyncio.sleep(0.1)
 
@@ -445,7 +564,7 @@ async def _register_with_password_inner(page, *, email: str, password: str, log,
         log("[browser] frontend đã gửi email-otp/send, chờ thêm (không gửi lần hai)")
         inflight_deadline = time.monotonic() + _FRONTEND_OTP_INFLIGHT_WAIT_SECONDS
         while time.monotonic() < inflight_deadline:
-            if urlparse(page.url).path in ("/email-verification", "/email-otp"):
+            if urlparse(page.url).path in ("/email-verification", "/email-otp", "/about-you"):
                 log("[browser] register OK → frontend opened OTP page (chậm)")
                 return
             await asyncio.sleep(0.2)
@@ -462,25 +581,31 @@ async def _register_with_password_inner(page, *, email: str, password: str, log,
     send_status = getattr(send_response, "status", None)
     if send_status is None or not 200 <= send_status < 400:
         raise BrowserPhaseError(f"OTP send HTTP {send_status or 'unknown'}")
-    if urlparse(page.url).path not in ("/email-verification", "/email-otp"):
+    if urlparse(page.url).path not in ("/email-verification", "/email-otp", "/about-you"):
         raise BrowserPhaseError(f"OTP send did not reach verification page: {page.url}")
     log("[browser] register OK → OTP send confirmed")
 
 
 async def _wait_otp_form(page, *, timeout_seconds: float, log) -> str:
-    """Đợi OTP form xuất hiện. Return selector."""
+    """Đợi OTP form xuất hiện (poll song song mọi selector). Return selector."""
     selectors = (
         'input[name="code"]',
         'input[autocomplete="one-time-code"]',
         'input[inputmode="numeric"]',
+        'input[type="tel"]',
     )
-    for sel in selectors:
-        try:
-            await page.wait_for_selector(sel, state="visible", timeout=int(timeout_seconds * 1000))
-            log(f"[browser] OTP input ready ({sel})")
-            return sel
-        except Exception:
-            continue
+    deadline = time.monotonic() + max(0.0, float(timeout_seconds))
+    while True:
+        for sel in selectors:
+            try:
+                if await page.locator(sel).first.is_visible(timeout=200):
+                    log(f"[browser] OTP input ready ({sel})")
+                    return sel
+            except Exception:
+                continue
+        if time.monotonic() >= deadline:
+            break
+        await asyncio.sleep(0.3)
     raise BrowserPhaseError(f"OTP input không xuất hiện sau {timeout_seconds}s. URL: {page.url}")
 
 
@@ -501,10 +626,20 @@ async def _submit_otp(ctx, page, *, otp_code: str, otp_selector: str, log) -> No
         await _submit_otp_via_api(ctx, otp_code=otp_code, log=log)
         return
 
-    # UI path: fill input + click submit
+    # UI path: gõ tuần tự để kích hoạt React controlled input + Sentinel observer
     ui_failed_with: BaseException | None = None
     try:
-        await page.fill(otp_selector, otp_code)
+        otp_loc = page.locator(otp_selector).first
+        if hasattr(otp_loc, "press_sequentially"):
+            try:
+                await otp_loc.click(timeout=2_500)
+            except Exception:
+                pass
+            await otp_loc.fill("")
+            await otp_loc.press_sequentially(otp_code, delay=55)
+            await asyncio.sleep(0.25)
+        else:
+            await page.fill(otp_selector, otp_code)
     except Exception as exc:
         ui_failed_with = exc
         if _is_driver_dead_error(exc):
@@ -587,7 +722,7 @@ async def _submit_otp_via_api(ctx, *, otp_code: str, log) -> None:
         )
 
 
-async def _detect_screen(page) -> str:
+async def _detect_screen(page, *, password_registered: bool = False) -> str:
     """Detect màn hình hiện tại từ URL + DOM. Return 1 trong:
       - 'chatgpt'              : đã login xong, page ở chatgpt.com
       - 'about_you'            : form name+age (auth.openai.com/about-you)
@@ -604,6 +739,8 @@ async def _detect_screen(page) -> str:
     cur = page.url
     if "/auth/error" in cur:
         return "auth_error"
+    if "/oauth/authorize" in cur:
+        return "turnstile_challenge"
     if "chatgpt.com" in cur and "auth.openai.com" not in cur:
         return "chatgpt"
     if "auth.openai.com/about-you" in cur:
@@ -633,7 +770,8 @@ async def _detect_screen(page) -> str:
     except Exception:
         pass
 
-    # Error text takes priority even when an SPA retains a password URL/input.
+    # Error text & Cloudflare interstitial check
+    normalized_body = ""
     try:
         body_text = await page.locator("body").inner_text(timeout=500)
         normalized_body = (body_text or "").replace("’", "'").lower()
@@ -650,7 +788,27 @@ async def _detect_screen(page) -> str:
         pass
 
     if "/create-account/password" in cur:
-        return "password_create"
+        for sel in _PASSWORD_INPUT_SELECTORS:
+            try:
+                if await page.locator(sel).first.is_visible(timeout=200):
+                    return "password_create"
+            except Exception:
+                continue
+        if any(
+            m in normalized_body
+            for m in ("just a moment", "verify you are human", "checking your browser", "performing security verification")
+        ):
+            return "turnstile_challenge"
+        try:
+            turnstile_pw = page.locator(
+                'iframe[src*="challenges.cloudflare.com"], #cf-turnstile, .cf-turnstile'
+            ).first
+            if await turnstile_pw.is_visible(timeout=200):
+                return "turnstile_challenge"
+        except Exception:
+            pass
+        # SPA /create-account/password?auth_page=... đang tải bundle JS/hydrate DOM
+        return "unknown"
     if "/log-in/password" in cur:
         # SPA case: URL vẫn là /log-in/password nhưng content đã chuyển sang OTP form
         # hoặc "Check your inbox" page (email verification sau login)
@@ -670,26 +828,27 @@ async def _detect_screen(page) -> str:
             pass
         return "password_login"
     # /email-verification: ƯU TIÊN button "password" để bắt buộc set password
-    # Nếu cả OTP input và password button cùng visible, password button thắng
+    # Nếu cả OTP input và password button cùng visible (và chưa qua bước đăng ký mật khẩu), password button thắng
     _PWD_BTN_SELECTOR = (
         'button:has-text("password"), a:has-text("password"), '
         '[role="button"]:has-text("password")'
     )
-    if "/email-verification" in cur or "/email-otp" in cur or "/identifier" in cur:
-        try:
-            pwd_btn = page.locator(_PWD_BTN_SELECTOR).first
-            if await pwd_btn.is_visible(timeout=800):
-                return "continue"
-        except Exception:
-            pass
-    # Broad check: trên bất kỳ auth.openai.com page nào có nút password → ưu tiên click
-    if "auth.openai.com" in cur:
-        try:
-            pwd_btn = page.locator(_PWD_BTN_SELECTOR).first
-            if await pwd_btn.is_visible(timeout=300):
-                return "continue"
-        except Exception:
-            pass
+    if not password_registered:
+        if "/email-verification" in cur or "/email-otp" in cur or "/identifier" in cur:
+            try:
+                pwd_btn = page.locator(_PWD_BTN_SELECTOR).first
+                if await pwd_btn.is_visible(timeout=800):
+                    return "continue"
+            except Exception:
+                pass
+        # Broad check: trên bất kỳ auth.openai.com page nào có nút password → ưu tiên click
+        if "auth.openai.com" in cur:
+            try:
+                pwd_btn = page.locator(_PWD_BTN_SELECTOR).first
+                if await pwd_btn.is_visible(timeout=300):
+                    return "continue"
+            except Exception:
+                pass
     # Turnstile / Cloudflare challenge — check trước OTP vì có thể overlay trên OTP form
     try:
         turnstile = page.locator(
@@ -841,7 +1000,13 @@ async def _drive_signup_flow(
     same_screen_count = 0
 
     while time.monotonic() < deadline:
-        screen = await _detect_screen(page)
+        try:
+            screen = await _detect_screen(
+                page,
+                password_registered=(signup_password_registered or login_attempted),
+            )
+        except TypeError:
+            screen = await _detect_screen(page)
 
         if screen != last_screen:
             log(f"[flow] screen={screen} url={page.url.split('?')[0]}")
@@ -886,15 +1051,18 @@ async def _drive_signup_flow(
             )
 
         if screen == "continue":
-            await _register_with_password(
-                page,
-                email=request.email,
-                password=request.password,
-                log=log,
-            )
-            signup_password_registered = True
-            await asyncio.sleep(1.0)
-            continue
+            if signup_password_registered or login_attempted:
+                screen = "otp"
+            else:
+                await _register_with_password(
+                    page,
+                    email=request.email,
+                    password=request.password,
+                    log=log,
+                )
+                signup_password_registered = True
+                await asyncio.sleep(1.0)
+                continue
 
         if screen == "password_create":
             await _register_with_password(
@@ -922,15 +1090,11 @@ async def _drive_signup_flow(
                 await asyncio.sleep(1.0)
                 continue
             log("[flow] login with password")
-            pwd_input = None
-            for sel in ('input[type="password"]', 'input[name="password"]'):
-                try:
-                    loc = page.locator(sel).first
-                    if await loc.is_visible(timeout=2000):
-                        pwd_input = loc
-                        break
-                except Exception:
-                    continue
+            pwd_input = await _wait_visible_locator(
+                page,
+                ('input[type="password"]', 'input[name="password"]', 'input[autocomplete="current-password"]'),
+                timeout_seconds=15.0,
+            )
             if not pwd_input:
                 raise BrowserPhaseError(f"login page but no password input. URL: {page.url}")
             await pwd_input.click(force=True, timeout=3000)
@@ -1210,7 +1374,17 @@ async def _drive_signup_flow(
             await _wait_chatgpt_session(ctx, page, timeout_seconds=60.0, log=log)
             return callback_url, otp_seconds_total
 
-        # screen == 'unknown' → đợi page settle
+        # screen == 'unknown' → đợi page settle; nếu kẹt quá lâu trên /create-account/password thì ép nạp/chẩn đoán
+        if "/create-account/password" in page.url and same_screen_count >= 25 and not signup_password_registered:
+            await _register_with_password(
+                page,
+                email=request.email,
+                password=request.password,
+                log=log,
+            )
+            signup_password_registered = True
+            await asyncio.sleep(1.0)
+            continue
         await asyncio.sleep(0.7)
 
     raise BrowserPhaseError(f"flow timeout {overall_timeout}s. last URL: {page.url}, last screen: {last_screen}")
@@ -1499,13 +1673,23 @@ async def _fill_about_you(page, *, name: str, birthdate: str, timeout_seconds: f
 
     page.on("response", _on_resp)
     try:
-        # Name input (hỗ trợ cả 1 ô full name lẫn biến thể tách 2 ô first_name + last_name)
+        # Name input (poll song song cả biến thể 1 ô full name lẫn 2 ô first_name + last_name)
+        _ANY_NAME_SELECTORS = (
+            'input[name="first_name"]',
+            'input[name="given-name"]',
+            'input[autocomplete="given-name"]',
+            'input[name="name"]',
+            'input[autocomplete="name"]',
+            'input[id*="name" i]',
+        )
+        await _wait_visible_locator(page, _ANY_NAME_SELECTORS, timeout_seconds=20.0)
+
         name_input = None
         for sel in ('input[name="name"]', 'input[autocomplete="name"]', 'input[id*="name" i]'):
             try:
-                await page.wait_for_selector(sel, state="visible", timeout=5000)
-                name_input = sel
-                break
+                if await page.locator(sel).first.is_visible(timeout=250):
+                    name_input = sel
+                    break
             except Exception:
                 continue
 
@@ -1896,6 +2080,7 @@ async def _drive_signup_in_context(
     mark_otp_started,
     enroll_2fa_inline,
     fetch_session_inline,
+    check_coupons_inline=None,
 ) -> tuple[str, float, str, list[dict[str, Any]]]:
     """Drive the shared signup sequence inside an already-open context."""
     callback_holder: dict[str, str] = {}
@@ -1905,28 +2090,7 @@ async def _drive_signup_in_context(
         if "chatgpt.com/api/auth/callback/openai" in url and "code=" in url:
             callback_holder.setdefault("url", url)
 
-    failed_logged = 0
-
-    def _log_failed(req) -> None:
-        # Lỗi mạng (proxy rớt, tunnel fail, reset) là nguyên nhân hay gặp nhưng bị ẩn sau
-        # chrome-error://; chỉ log host+path+mã lỗi, tối đa 25 dòng/job.
-        nonlocal failed_logged
-        parsed = urlparse(req.url)
-        if failed_logged >= 25 or parsed.netloc not in _WATCHED_NET_HOSTS:
-            return
-        if "/cdn-cgi/" in parsed.path:
-            return
-        # ERR_ABORTED của telemetry (unauth-mweb, ces, rum, connectivity-probe) là bình thường khi
-        # trang điều hướng; chỉ giữ ERR_ABORTED của API đăng ký và Sentinel.
-        if "ERR_ABORTED" in str(req.failure) and not (
-            parsed.path.startswith("/api/accounts/") or "sentinel" in parsed.path
-        ):
-            return
-        failed_logged += 1
-        log(f"[net] request failed {req.method} {parsed.netloc}{parsed.path}: {req.failure}")
-
     ctx.on("request", _capture_callback)
-    ctx.on("requestfailed", _log_failed)
     try:
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
         await _goto_first_page(page, "https://chatgpt.com/", log=log)
@@ -1941,7 +2105,7 @@ async def _drive_signup_in_context(
         # Keep the bootstrap tab isolated; Camoufox can detach its frame when
         # a cross-origin OAuth redirect replaces the original document.
         page = await _navigate_authorize(ctx, authorize_url, log=log)
-        await asyncio.sleep(1.0)
+        await asyncio.sleep(0.8)
 
         mark_otp_started()
         callback_url, otp_seconds = await _drive_signup_flow(
@@ -1962,14 +2126,15 @@ async def _drive_signup_in_context(
         cookies = await ctx.cookies()
         await _dismiss_post_login_onboarding(page, log=log)
         await fetch_session_inline(page)
+        if check_coupons_inline is not None:
+            await check_coupons_inline(page, cookies)
         await enroll_2fa_inline(page)
         return callback_url, otp_seconds, state or "", cookies
     finally:
-        for event, handler in (("request", _capture_callback), ("requestfailed", _log_failed)):
-            try:
-                ctx.remove_listener(event, handler)
-            except Exception:
-                pass
+        try:
+            ctx.remove_listener("request", _capture_callback)
+        except Exception:
+            pass
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -2071,6 +2236,7 @@ async def run_browser_phase(
     # (account đã create — phải trả cookies cho fallback Phase 2).
     mfa_holder: dict[str, Any] = {}
     session_holder: dict[str, Any] = {}
+    coupon_holder: dict[str, Any] = {}
 
     async def _fetch_session_inline(page) -> None:
         """Lấy access_token trong page (CF-clean, đúng IP proxy). Không raise; lỗi -> Phase 2 curl_cffi."""
@@ -2085,6 +2251,27 @@ async def run_browser_phase(
             log("[browser] access_token lấy trong page OK")
         else:
             log("[browser] không lấy được access_token trong page (fallback Phase 2)")
+
+    async def _check_coupons_inline(page, cookies: list[dict[str, Any]]) -> None:
+        """Kiểm tra coupon (Plus + Team 1M Free) NGAY TRƯỚC KHI activate 2FA (token chưa bị revoke, đúng IP browser)."""
+        tok = session_holder.get("access_token")
+        if not tok:
+            return
+        try:
+            from coupon_check import check_account_coupons
+            log("[coupon] checking eligible coupons & payment methods (Plus + Team 1M Free)...")
+            c_info = await check_account_coupons(
+                str(tok),
+                cookies=cookies,
+                proxy=request.proxy,
+                page=page,
+                timeout=20.0,
+                log=log,
+            )
+            if isinstance(c_info, dict):
+                coupon_holder["coupon_info"] = c_info
+        except Exception as exc:
+            log(f"[coupon] inline check warning (sẽ fallback Phase 2): {exc}")
 
     async def _enroll_2fa_inline(page) -> None:
         """Enroll 2FA bằng page đang login. Ghi kết quả vào mfa_holder, không raise."""
@@ -2114,39 +2301,31 @@ async def run_browser_phase(
 
     # ─── Inner runners (mỗi runner là 1 lần launch + drive flow) ───
     async def _run_camoufox_once() -> tuple[str, float, str, list[dict[str, Any]]]:
+        from _camoufox_compat import build_camoufox_stealth_kwargs, ensure_camoufox_compat
         from camoufox.async_api import AsyncCamoufox
 
+        ensure_camoufox_compat()
+
         extra_config: dict = {"fonts:spacing_seed": 0} if request.off_font else {}
-        screen_kwargs: dict[str, Any] = {}
-
-        if not settings.browser_random_screen:
-            from camoufox.utils import Screen as _Screen
-
-            chrome_h = 85
-            extra_config["window.innerWidth"] = w
-            extra_config["window.innerHeight"] = h
-            extra_config["window.outerWidth"] = w
-            extra_config["window.outerHeight"] = h + chrome_h
-            extra_config["screen.width"] = w
-            extra_config["screen.height"] = h + chrome_h
-            extra_config["screen.availWidth"] = w
-            extra_config["screen.availHeight"] = h + chrome_h
-            screen_kwargs["screen"] = _Screen(
-                min_width=w, max_width=w, min_height=h + chrome_h, max_height=h + chrome_h
-            )
-            screen_kwargs["i_know_what_im_doing"] = True
+        stealth_kwargs = build_camoufox_stealth_kwargs(
+            headless=request.headless,
+            random_screen=settings.browser_random_screen,
+            viewport_width=w,
+            viewport_height=h,
+            has_proxy=bool(request.proxy),
+        )
+        if request.off_font:
+            stealth_kwargs["i_know_what_im_doing"] = True
 
         cf = AsyncCamoufox(
             headless=request.headless,
             persistent_context=True,
             user_data_dir=str(profile_dir),
             os=list(_CAMOUFOX_OS),
-            viewport=viewport,
-            locale="en-US",
             ignore_https_errors=request.tls_insecure,
             geoip=bool(request.proxy),
             config=extra_config,
-            **screen_kwargs,
+            **stealth_kwargs,
             **proxy_kwargs,
             **har_kwargs,
         )
@@ -2167,6 +2346,7 @@ async def run_browser_phase(
                 mark_otp_started=_mark_otp_started,
                 enroll_2fa_inline=_enroll_2fa_inline,
                 fetch_session_inline=_fetch_session_inline,
+                check_coupons_inline=_check_coupons_inline,
             )
         except BaseException as exc:
             # Plan D: log health snapshot trước khi propagate để debug được
@@ -2221,6 +2401,7 @@ async def run_browser_phase(
                 mark_otp_started=_mark_otp_started,
                 enroll_2fa_inline=_enroll_2fa_inline,
                 fetch_session_inline=_fetch_session_inline,
+                check_coupons_inline=_check_coupons_inline,
             )
             if not (request.keep_browser_open and not request.headless):
                 await ctx.close()
@@ -2272,6 +2453,7 @@ async def run_browser_phase(
                     mark_otp_started=_mark_otp_started,
                     enroll_2fa_inline=_enroll_2fa_inline,
                     fetch_session_inline=_fetch_session_inline,
+                    check_coupons_inline=_check_coupons_inline,
                 )
         except BaseException as exc:
             try:
@@ -2398,6 +2580,7 @@ async def run_browser_phase(
             user_id=session_holder.get("user_id"),
             two_factor=mfa_holder.get("two_factor"),
             two_factor_partial=mfa_holder.get("two_factor_partial"),
+            coupon_info=coupon_holder.get("coupon_info"),
         ),
         otp_seconds,
     )

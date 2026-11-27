@@ -23,6 +23,8 @@ Sau khi hoàn tất flow đăng ký + bật 2FA (đã có `access_token`), modul
 """
 from __future__ import annotations
 
+import asyncio
+import json
 import re
 import uuid
 from typing import Any, Callable
@@ -105,11 +107,132 @@ def _chatgpt_api_headers(
     return headers
 
 
-def _seed_session_cookies(session: AsyncSession, cookies: list[dict[str, Any]] | None) -> str:
-    """Nạp cookies từ SignupResult vào AsyncSession và trả về `oai-did` nếu có."""
+def _team_coupon_headers(
+    access_token: str,
+    *,
+    device_id: str = "",
+    account_id: str = "",
+) -> dict[str, str]:
+    """Headers cho `check_coupon?coupon=team-1-month-free&is_coupon_from_query_param=true` (Codex Browser parity)."""
+    ua = user_agent_for_impersonate(_IMPERSONATE)
+    ch_ua = sec_ch_ua_for_impersonate(_IMPERSONATE)
+    headers: dict[str, str] = {
+        "Accept": "*/*",
+        "Accept-Language": "en-US,en;q=0.9,vi;q=0.8,zh-CN;q=0.7,zh;q=0.6",
+        "Authorization": f"Bearer {access_token}",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
+        "Priority": "u=1, i",
+        "Referer": "https://chatgpt.com/",
+        "User-Agent": ua,
+        "oai-language": "en-US",
+        "originator": "Codex Browser",
+        "x-openai-codex-window-type": "browser",
+        "x-openai-rate-limit-join-workspace": "1",
+        "x-openai-rejoin-pro-cta": "1",
+        "x-openai-web-frontend": "codex_webview",
+    }
+    if ch_ua:
+        headers["sec-ch-ua"] = ch_ua
+        headers["sec-ch-ua-mobile"] = "?0"
+        headers["sec-ch-ua-platform"] = '"Windows"'
+    if device_id:
+        headers["oai-device-id"] = device_id
+        headers["oai-did"] = device_id
+    if account_id:
+        headers["chatgpt-account-id"] = account_id
+    return headers
+
+
+_PAGE_BACKEND_FETCH_JS = r"""
+async ({method, path, headers, body, timeoutMs}) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const opt = {
+        method: method,
+        headers: headers || {},
+        credentials: 'include',
+        cache: 'no-cache',
+        signal: ctrl.signal,
+    };
+    if (body !== null && body !== undefined) {
+        opt.body = JSON.stringify(body);
+    }
+    try {
+        const resp = await fetch(path, opt);
+        const text = await resp.text();
+        return {status: resp.status, text: text};
+    } finally {
+        clearTimeout(timer);
+    }
+}
+"""
+
+_FORBIDDEN_FETCH_HEADERS = frozenset({
+    "user-agent",
+    "origin",
+    "referer",
+    "sec-ch-ua",
+    "sec-ch-ua-mobile",
+    "sec-ch-ua-platform",
+    "cookie",
+    "priority",
+})
+
+
+async def _backend_request(
+    session: AsyncSession,
+    *,
+    page: Any | None,
+    method: str,
+    path: str,
+    headers: dict[str, str],
+    json_body: dict[str, Any] | None = None,
+    timeout: float = 20.0,
+) -> tuple[int, str]:
+    """Gọi `/backend-api/...`: ưu tiên chạy same-origin `fetch()` trong browser `page` nếu có (CF-clean, đúng IP)."""
+    if page is not None and hasattr(page, "evaluate"):
+        cur_url = getattr(page, "url", "") or ""
+        if "chatgpt.com" in cur_url:
+            js_headers = {
+                k: v for k, v in headers.items()
+                if k.lower() not in _FORBIDDEN_FETCH_HEADERS
+            }
+            try:
+                res = await asyncio.wait_for(
+                    page.evaluate(
+                        _PAGE_BACKEND_FETCH_JS,
+                        {
+                            "method": method,
+                            "path": path,
+                            "headers": js_headers,
+                            "body": json_body,
+                            "timeoutMs": int(timeout * 1000),
+                        },
+                    ),
+                    timeout=timeout + 5.0,
+                )
+                return int(res["status"]), str(res.get("text") or "")
+            except Exception:
+                pass  # fallback sang curl_cffi AsyncSession bên dưới
+
+    url = f"{CHATGPT_BASE}{path}"
+    if method.upper() == "POST":
+        resp = await session.post(url, headers=headers, json=json_body, timeout=timeout)
+    else:
+        resp = await session.get(url, headers=headers, timeout=timeout)
+    return int(resp.status_code), str(resp.text or "")
+
+
+def _seed_session_cookies(
+    session: AsyncSession,
+    cookies: list[dict[str, Any]] | None,
+) -> tuple[str, str]:
+    """Nạp cookies từ SignupResult vào AsyncSession và trả về `(oai-did, _account)` nếu có."""
     device_id = ""
+    cookie_account_id = ""
     if not cookies:
-        return ""
+        return "", ""
     for c in cookies:
         if not isinstance(c, dict):
             continue
@@ -121,11 +244,13 @@ def _seed_session_cookies(session: AsyncSession, cookies: list[dict[str, Any]] |
             continue
         if name == "oai-did" and not device_id:
             device_id = value
+        elif name == "_account" and not cookie_account_id and _UUID_RE.match(value):
+            cookie_account_id = value
         try:
             session.cookies.set(name, value, domain=domain, path=path)
         except Exception:
             pass
-    return device_id
+    return device_id, cookie_account_id
 
 
 def _extract_accounts_info(payload: Any) -> dict[str, Any]:
@@ -167,17 +292,32 @@ def _extract_accounts_info(payload: Any) -> dict[str, Any]:
     entitlement = block.get("entitlement") if isinstance(block.get("entitlement"), dict) else {}
     promo = block.get("eligible_promo_campaigns") if isinstance(block.get("eligible_promo_campaigns"), dict) else {}
     plus_promo = promo.get("plus") if isinstance(promo.get("plus"), dict) else {}
+    team_promo = promo.get("team") if isinstance(promo.get("team"), dict) else {}
+    plus_meta = plus_promo.get("metadata") if isinstance(plus_promo.get("metadata"), dict) else {}
+    discount_obj = plus_meta.get("discount") if isinstance(plus_meta.get("discount"), dict) else {}
+    raw_pct = discount_obj.get("percentage")
+    plus_discount_pct = (
+        int(raw_pct)
+        if isinstance(raw_pct, (int, float)) and not isinstance(raw_pct, bool)
+        else None
+    )
+    plus_promotion_type = str(plus_meta.get("promotion_type") or "").strip().lower()
 
     plan_type = str(account_obj.get("plan_type") or "free").strip().lower()
     has_active_sub = bool(entitlement.get("has_active_subscription"))
     plus_campaign_id = str(plus_promo.get("id") or plus_promo.get("campaign_id") or "").strip()
+    team_campaign_id = str(team_promo.get("id") or team_promo.get("campaign_id") or "").strip()
 
     return {
         "personal_account_id": personal_id,
         "plan_type": plan_type,
         "has_active_subscription": has_active_sub,
         "plus_campaign_id": plus_campaign_id,
+        "plus_discount_pct": plus_discount_pct,
+        "plus_promotion_type": plus_promotion_type,
         "has_plus_promo_in_catalog": bool(plus_promo),
+        "team_campaign_id": team_campaign_id,
+        "has_team_promo_in_catalog": bool(team_promo),
     }
 
 
@@ -278,23 +418,54 @@ def _extract_stripe_init_details(init_data: Any) -> dict[str, Any]:
     }
 
 
+_PCT_OFF_RE = re.compile(r"(?:^|[-_])(\d{1,3})[-_]pct[-_]off(?:$|[-_])", re.I)
+
+
+def _infer_campaign_discount_pct(campaign_id: str = "", discount_pct: int | None = None) -> int | None:
+    """Xác định % giảm giá của promo campaign (100 = free 0đ, 50 = giảm 50%, None = không rõ)."""
+    if isinstance(discount_pct, int) and not isinstance(discount_pct, bool) and 0 < discount_pct <= 100:
+        return discount_pct
+    cid = (campaign_id or "").strip().lower()
+    if not cid:
+        return None
+    m = _PCT_OFF_RE.search(cid)
+    if m:
+        pct = int(m.group(1))
+        if 0 < pct <= 100:
+            return pct
+    if "free" in cid:
+        return 100
+    return None
+
+
 def build_coupon_badges(
     *,
     plus_eligible: bool,
     team_eligible: bool = False,
     amount_due: int | None = None,
     methods: list[str] | None = None,
+    campaign_id: str = "",
+    discount_pct: int | None = None,
 ) -> list[str]:
     """Chuyển kết quả probe thành danh sách mã badge chuẩn hiển thị trên UI.
 
-    Thứ tự ưu tiên hiển thị giống hệt ảnh thiết kế:
-      - Nếu có `momo` và trial 0đ (`plus_eligible` + `amount_due in (0, None)`):
-        `["momo_trial"]` (hoặc kèm các method khác nếu có).
-      - Nếu trial 0đ không phải MoMo:
-        `["trial_0d", "apple_pay", "gpay", "card", "link", ...]`
+    Phân biệt rạch ròi giữa:
+      - Trial 0đ thật sự (`amount_due == 0`, hoặc `amount_due is None` khi campaign là
+        100% free / không phải mã giảm X%): sinh `momo_trial` hoặc `trial_0d`.
+      - Mã giảm giá một phần (vd `plus-1-month-50-pct-off`, `discount_pct=50`):
+        KHÔNG bao giờ gắn `trial_0d`, mà sinh `plus_50_off` (hoặc `plus_<pct>_off`).
     """
     mset = {str(m).strip().lower() for m in (methods or []) if str(m).strip()}
-    is_zero_trial = plus_eligible and (amount_due is None or amount_due == 0)
+    inferred_pct = _infer_campaign_discount_pct(campaign_id, discount_pct)
+    is_partial_discount = (
+        (inferred_pct is not None and 0 < inferred_pct < 100)
+        or (isinstance(amount_due, int) and not isinstance(amount_due, bool) and amount_due > 0)
+    )
+    is_zero_trial = (
+        plus_eligible
+        and not is_partial_discount
+        and (amount_due is None or amount_due == 0)
+    )
     badges: list[str] = []
 
     if is_zero_trial:
@@ -302,6 +473,8 @@ def build_coupon_badges(
             badges.append("momo_trial")
         else:
             badges.append("trial_0d")
+    elif plus_eligible and inferred_pct is not None and 0 < inferred_pct < 100:
+        badges.append(f"plus_{inferred_pct}_off")
 
     if "apple_pay" in mset and "momo_trial" not in badges:
         badges.append("apple_pay")
@@ -345,6 +518,8 @@ async def check_account_coupons(
     proxy: str | None = None,
     region: str = "VN",
     timeout: float = 20.0,
+    page: Any | None = None,
+    account_id: str | None = None,
     log: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Kiểm tra toàn diện coupon (`plus-1-month-free`, `team-1-month-free`) và phương thức thanh toán 0đ.
@@ -363,14 +538,17 @@ async def check_account_coupons(
 
     async with AsyncSession(impersonate=_IMPERSONATE, proxies=proxies) as session:
         session.trust_env = False
-        device_id = _seed_session_cookies(session, cookies) or str(uuid.uuid4())
+        seeded_did, seeded_aid = _seed_session_cookies(session, cookies)
+        device_id = seeded_did or str(uuid.uuid4())
 
         # 1. GET /backend-api/accounts/check/v4-2023-04-27
         acc_info: dict[str, Any] = {}
         try:
-            check_url = f"{CHATGPT_BASE}{ACCOUNTS_CHECK_PATH}?timezone_offset_min=-420"
-            check_resp = await session.get(
-                check_url,
+            check_status, check_text = await _backend_request(
+                session,
+                page=page,
+                method="GET",
+                path=f"{ACCOUNTS_CHECK_PATH}?timezone_offset_min=-420",
                 headers=_chatgpt_api_headers(
                     access_token,
                     target_path=ACCOUNTS_CHECK_PATH,
@@ -378,24 +556,26 @@ async def check_account_coupons(
                 ),
                 timeout=timeout,
             )
-            if check_resp.status_code == 200:
-                acc_info = _extract_accounts_info(check_resp.json())
+            if check_status == 200 and check_text:
+                acc_info = _extract_accounts_info(json.loads(check_text))
         except Exception as exc:
             _log(f"[coupon] accounts/check warning: {exc}")
 
-        personal_id = str(acc_info.get("personal_account_id") or "")
+        personal_id = str(acc_info.get("personal_account_id") or account_id or seeded_aid or "").strip()
         campaign_id = str(acc_info.get("plus_campaign_id") or "") or DEFAULT_PLUS_COUPON
+        discount_pct = acc_info.get("plus_discount_pct")
+        promotion_type = str(acc_info.get("plus_promotion_type") or "")
+        team_campaign_id = str(acc_info.get("team_campaign_id") or "") or TEAM_TRIAL_COUPON
 
-        # 2. GET /backend-api/promo_campaign/check_coupon (Plus Trial)
+        # 2. GET /backend-api/promo_campaign/check_coupon (Plus Trial / Discount)
         plus_eligible = bool(acc_info.get("has_plus_promo_in_catalog"))
         coupon_state = ""
         try:
-            coupon_url = (
-                f"{CHATGPT_BASE}{COUPON_CHECK_PATH}"
-                f"?coupon={campaign_id}&is_coupon_from_query_param=true"
-            )
-            c_resp = await session.get(
-                coupon_url,
+            c_status, c_text = await _backend_request(
+                session,
+                page=page,
+                method="GET",
+                path=f"{COUPON_CHECK_PATH}?coupon={campaign_id}&is_coupon_from_query_param=true",
                 headers=_chatgpt_api_headers(
                     access_token,
                     referer=f"{CHATGPT_BASE}/?promo_campaign={campaign_id}",
@@ -405,51 +585,63 @@ async def check_account_coupons(
                 ),
                 timeout=timeout,
             )
-            if c_resp.status_code == 200:
-                c_data = c_resp.json()
+            if c_status == 200 and c_text:
+                c_data = json.loads(c_text)
                 if isinstance(c_data, dict):
                     coupon_state = str(c_data.get("state") or c_data.get("status") or "").strip().lower()
                     redemption = c_data.get("redemption") if isinstance(c_data.get("redemption"), dict) else {}
-                    redeemed = bool(redemption.get("redeemed"))
+                    redeemed = (
+                        bool(redemption.get("redeemed"))
+                        or bool(redemption.get("redeemed_by_user"))
+                    )
                     if coupon_state == "eligible" and not redeemed:
                         plus_eligible = True
-                    elif redeemed or coupon_state in ("ineligible", "expired", "invalid"):
+                    elif redeemed or (coupon_state and coupon_state != "eligible"):
                         plus_eligible = False
         except Exception as exc:
             _log(f"[coupon] check_coupon ({campaign_id}) warning: {exc}")
 
-        # 3. Optional Team Trial coupon check
-        team_eligible = False
-        if personal_id:
-            try:
-                team_url = (
-                    f"{CHATGPT_BASE}{COUPON_CHECK_PATH}"
-                    f"?coupon={TEAM_TRIAL_COUPON}&is_coupon_from_query_param=true"
-                )
-                t_resp = await session.get(
-                    team_url,
-                    headers=_chatgpt_api_headers(
-                        access_token,
-                        referer=f"{CHATGPT_BASE}/?promo_campaign={TEAM_TRIAL_COUPON}",
-                        target_path=COUPON_CHECK_PATH,
-                        device_id=device_id,
-                        account_id=personal_id,
-                    ),
-                    timeout=min(12.0, timeout),
-                )
-                if t_resp.status_code == 200:
-                    t_data = t_resp.json()
-                    if isinstance(t_data, dict):
-                        t_state = str(t_data.get("state") or "").strip().lower()
-                        t_red = t_data.get("redemption") if isinstance(t_data.get("redemption"), dict) else {}
-                        team_eligible = t_state == "eligible" and not bool(t_red.get("redeemed"))
-            except Exception:
-                pass
+        # 3. GET /backend-api/promo_campaign/check_coupon?coupon=team-1-month-free&is_coupon_from_query_param=true
+        team_eligible = bool(acc_info.get("has_team_promo_in_catalog"))
+        team_state = ""
+        try:
+            t_status, t_text = await _backend_request(
+                session,
+                page=page,
+                method="GET",
+                path=f"{COUPON_CHECK_PATH}?coupon={team_campaign_id}&is_coupon_from_query_param=true",
+                headers=_team_coupon_headers(
+                    access_token,
+                    device_id=device_id,
+                    account_id=personal_id,
+                ),
+                timeout=min(15.0, timeout),
+            )
+            if t_status == 200 and t_text:
+                t_data = json.loads(t_text)
+                if isinstance(t_data, dict):
+                    team_state = str(t_data.get("state") or t_data.get("status") or "").strip().lower()
+                    t_red = t_data.get("redemption") if isinstance(t_data.get("redemption"), dict) else {}
+                    t_redeemed = (
+                        bool(t_red.get("redeemed"))
+                        or bool(t_red.get("redeemed_by_user"))
+                        or bool(t_red.get("redeemed_by_workspace"))
+                    )
+                    if team_state == "eligible" and not t_redeemed:
+                        team_eligible = True
+                    elif t_redeemed or (team_state and team_state != "eligible"):
+                        team_eligible = False
+        except Exception as exc:
+            _log(f"[coupon] check_coupon ({team_campaign_id}) warning: {exc}")
 
-        # Nếu tài khoản không đủ điều kiện Plus Trial coupon -> dừng sớm, trả về kết quả
+        # Nếu tài khoản không đủ điều kiện Plus coupon -> trả về ngay (vẫn giữ kết quả Team 1M Free!)
         if not plus_eligible:
             badges = build_coupon_badges(plus_eligible=False, team_eligible=team_eligible)
-            _log(f"[coupon] Plus trial: ineligible (state={coupon_state or 'none'})")
+            _log(
+                f"[coupon] plus={coupon_state or 'ineligible'} ({campaign_id}) | "
+                f"team={team_state or ('eligible' if team_eligible else 'ineligible')} ({team_campaign_id}) | "
+                f"badges={badges}"
+            )
             return {
                 "ok": True,
                 "eligible": bool(badges),
@@ -457,13 +649,15 @@ async def check_account_coupons(
                 "team_trial_eligible": team_eligible,
                 "campaign_id": campaign_id,
                 "coupon_state": coupon_state or "ineligible",
+                "team_campaign_id": team_campaign_id,
+                "team_coupon_state": team_state or ("eligible" if team_eligible else "ineligible"),
                 "amount_due": None,
                 "currency": "",
                 "payment_methods": [],
                 "badges": badges,
             }
 
-        # 4. Khi Plus Trial eligible -> Probe Checkout + Stripe Init để lấy payment methods & xác nhận 0đ
+        # 4. Khi Plus eligible -> Probe Checkout + Stripe Init để lấy payment methods & xác nhận 0đ
         exit_country = await _detect_exit_country(session)
         pref_country = str(region or "").strip().upper() or "VN"
         candidate_countries: list[str] = []
@@ -492,8 +686,11 @@ async def check_account_coupons(
                 },
             }
             try:
-                co_resp = await session.post(
-                    f"{CHATGPT_BASE}{CHECKOUT_PATH}",
+                co_status, co_text = await _backend_request(
+                    session,
+                    page=page,
+                    method="POST",
+                    path=CHECKOUT_PATH,
                     headers={
                         **_chatgpt_api_headers(
                             access_token,
@@ -504,20 +701,20 @@ async def check_account_coupons(
                         ),
                         "Content-Type": "application/json",
                     },
-                    json=payload,
+                    json_body=payload,
                     timeout=timeout,
                 )
             except Exception as exc:
                 _log(f"[coupon] checkout probe ({country_code}) network warning: {exc}")
                 continue
 
-            if co_resp.status_code == 400 and "billing country" in (co_resp.text or "").lower():
+            if co_status == 400 and "billing country" in (co_text or "").lower():
                 continue
-            if co_resp.status_code != 200:
+            if co_status != 200:
                 break
 
             try:
-                co_data = co_resp.json()
+                co_data = json.loads(co_text)
             except Exception:
                 break
             if not isinstance(co_data, dict):
@@ -570,27 +767,40 @@ async def check_account_coupons(
                 methods = details["methods"]
             break
 
-        # Nếu checkout bị rate-limit hoặc skip nhưng check_coupon đã xác nhận eligible,
-        # vẫn gán badge trial_0d để user biết tài khoản có coupon 0đ.
-        is_zero_trial = plus_eligible and (amount_due is None or amount_due == 0)
+        inferred_pct = _infer_campaign_discount_pct(campaign_id, discount_pct)
+        is_partial_discount = (
+            (inferred_pct is not None and 0 < inferred_pct < 100)
+            or (isinstance(amount_due, int) and not isinstance(amount_due, bool) and amount_due > 0)
+            or (promotion_type == "discount" and inferred_pct != 100 and amount_due != 0)
+        )
+        is_zero_trial = (
+            plus_eligible
+            and not is_partial_discount
+            and (amount_due is None or amount_due == 0)
+        )
         badges = build_coupon_badges(
-            plus_eligible=is_zero_trial,
+            plus_eligible=plus_eligible,
             team_eligible=team_eligible,
             amount_due=amount_due,
             methods=methods,
+            campaign_id=campaign_id,
+            discount_pct=inferred_pct,
         )
         _log(
-            f"[coupon] eligible={is_zero_trial} campaign={campaign_id} "
-            f"country={checkout_country or '?'} amount={amount_due} "
-            f"methods={methods} badges={badges}"
+            f"[coupon] plus={coupon_state or 'eligible'} ({campaign_id}, zero_trial={is_zero_trial}, discount_pct={inferred_pct}) | "
+            f"team={team_state or ('eligible' if team_eligible else 'ineligible')} ({team_campaign_id}) | "
+            f"country={checkout_country or '?'} amount={amount_due} methods={methods} badges={badges}"
         )
         return {
             "ok": True,
             "eligible": bool(badges),
             "plus_trial_eligible": is_zero_trial,
+            "plus_discount_pct": inferred_pct,
             "team_trial_eligible": team_eligible,
             "campaign_id": campaign_id,
             "coupon_state": coupon_state or "eligible",
+            "team_campaign_id": team_campaign_id,
+            "team_coupon_state": team_state or ("eligible" if team_eligible else "ineligible"),
             "checkout_country": checkout_country,
             "amount_due": amount_due,
             "currency": currency,

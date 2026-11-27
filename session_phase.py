@@ -134,6 +134,20 @@ async def _get_session_browser(
             settings.browser_profile_template_dir,
         )
 
+    async def _wait_first_visible(page: Any, selectors: tuple[str, ...], timeout_seconds: float) -> Any:
+        deadline = time.monotonic() + max(0.0, timeout_seconds)
+        while True:
+            for sel in selectors:
+                try:
+                    loc = page.locator(sel).first
+                    if await loc.is_visible(timeout=200):
+                        return loc
+                except Exception:
+                    continue
+            if time.monotonic() >= deadline:
+                return None
+            await asyncio.sleep(0.3)
+
     async def _drive_session_flow(ctx: Any, page: Any) -> dict[str, Any]:
         device_id = str(uuid.uuid4())
         logging_id = str(uuid.uuid4())
@@ -158,19 +172,11 @@ async def _get_session_browser(
         # Có thể ở /log-in (email step) → cần fill email trước
         # Hoặc ở /log-in/password → fill password luôn
         if "/log-in/password" not in page.url:
-            email_input = None
-            for sel in (
-                'input[name="email"]',
-                'input[type="email"]',
-                'input[inputmode="email"]',
-            ):
-                try:
-                    loc = page.locator(sel).first
-                    if await loc.is_visible(timeout=8000):
-                        email_input = loc
-                        break
-                except Exception:
-                    continue
+            email_input = await _wait_first_visible(
+                page,
+                ('input[name="email"]', 'input[type="email"]', 'input[inputmode="email"]'),
+                10.0,
+            )
 
             if email_input:
                 log("[session] filling email...")
@@ -192,15 +198,11 @@ async def _get_session_browser(
                 log(f"[session] after email: {page.url.split('?')[0]}")
 
         # Step 3: fill password
-        pwd_input = None
-        for sel in ('input[type="password"]', 'input[name="password"]'):
-            try:
-                loc = page.locator(sel).first
-                if await loc.is_visible(timeout=15000):
-                    pwd_input = loc
-                    break
-            except Exception:
-                continue
+        pwd_input = await _wait_first_visible(
+            page,
+            ('input[type="password"]', 'input[name="password"]', 'input[autocomplete="current-password"]'),
+            20.0,
+        )
 
         if not pwd_input:
             raise SessionError(f"password input not found. URL: {page.url}")
@@ -310,20 +312,16 @@ async def _get_session_browser(
             log("[session] generating TOTP...")
             code = generate_code(secret)
 
-            otp_input = None
-            for sel in (
-                'input[name="code"]',
-                'input[inputmode="numeric"]',
-                'input[autocomplete="one-time-code"]',
-                'input[maxlength="6"]',
-            ):
-                try:
-                    loc = page.locator(sel).first
-                    if await loc.is_visible(timeout=8000):
-                        otp_input = loc
-                        break
-                except Exception:
-                    continue
+            otp_input = await _wait_first_visible(
+                page,
+                (
+                    'input[name="code"]',
+                    'input[inputmode="numeric"]',
+                    'input[autocomplete="one-time-code"]',
+                    'input[maxlength="6"]',
+                ),
+                12.0,
+            )
 
             if not otp_input:
                 raise SessionError(f"TOTP input not found. URL: {page.url}")
@@ -398,39 +396,27 @@ async def _get_session_browser(
         return session_data
 
     async def _run_camoufox_once(profile_dir: Any) -> dict[str, Any]:
+        from _camoufox_compat import build_camoufox_stealth_kwargs, ensure_camoufox_compat
         from camoufox.async_api import AsyncCamoufox
 
-        extra_config: dict = {}
-        screen_kwargs: dict[str, Any] = {}
+        ensure_camoufox_compat()
 
-        if not settings.browser_random_screen:
-            from camoufox.utils import Screen as _Screen
-
-            chrome_h = 85
-            extra_config["window.innerWidth"] = w
-            extra_config["window.innerHeight"] = h
-            extra_config["window.outerWidth"] = w
-            extra_config["window.outerHeight"] = h + chrome_h
-            extra_config["screen.width"] = w
-            extra_config["screen.height"] = h + chrome_h
-            extra_config["screen.availWidth"] = w
-            extra_config["screen.availHeight"] = h + chrome_h
-            screen_kwargs["screen"] = _Screen(
-                min_width=w, max_width=w, min_height=h + chrome_h, max_height=h + chrome_h,
-            )
-            screen_kwargs["i_know_what_im_doing"] = True
+        stealth_kwargs = build_camoufox_stealth_kwargs(
+            headless=headless,
+            random_screen=settings.browser_random_screen,
+            viewport_width=w,
+            viewport_height=h,
+            has_proxy=bool(proxy),
+        )
 
         cf = AsyncCamoufox(
             headless=headless,
             persistent_context=True,
             user_data_dir=str(profile_dir),
             os=list(_CAMOUFOX_OS),
-            viewport=viewport,
-            locale="en-US",
             ignore_https_errors=tls_insecure,
             geoip=bool(proxy),
-            config=extra_config,
-            **screen_kwargs,
+            **stealth_kwargs,
             **proxy_kwargs,
         )
         ctx = await cf.__aenter__()
@@ -1235,87 +1221,200 @@ async def get_session_pure_request(
                         f"unexpected login state: page_type={page_type!r} landing={landing[:80]!r}"
                     )
 
+        def _run_password_verify() -> tuple[str, str]:
+            if flow_mode == "anti409":
+                # Warm sentinel.openai.com sdk.js + frame.html với Referer
+                # /log-in/password → server nhận token là từ password verify
+                # flow (giảm reject token yếu).
+                try:
+                    session.get(
+                        "https://sentinel.openai.com/backend-api/sentinel/sdk.js",
+                        headers={"Referer": "https://auth.openai.com/log-in/password"},
+                        timeout=15,
+                    )
+                    session.get(
+                        "https://sentinel.openai.com/backend-api/sentinel/frame.html",
+                        params={"sv": "20260219f9f6"},
+                        headers={"Referer": "https://auth.openai.com/log-in/password"},
+                        timeout=15,
+                    )
+                except Exception as _warm_exc:
+                    log(f"[session-req] sentinel warming non-fatal: {_warm_exc}")
+            headers = _common_headers("https://auth.openai.com/log-in/password")
+            headers["Content-Type"] = "application/json"
+            if device_id:
+                headers["oai-device-id"] = device_id
+            # anti409: sentinel flow="password_verify" (reference) — server map
+            # flow → required action; "login" có thể trả token không hợp lệ cho
+            # endpoint password/verify. legacy giữ "login".
+            _sentinel_flow = "password_verify" if flow_mode == "anti409" else "login"
+            sentinel_pw = _get_sentinel_token(session, device_id, _sentinel_flow, log)
+            if sentinel_pw:
+                headers["openai-sentinel-token"] = sentinel_pw
+
+            resp = session.post(
+                "https://auth.openai.com/api/accounts/password/verify",
+                headers=headers,
+                json={"password": password},
+                timeout=30,
+            )
+            if resp.status_code != 200:
+                body = (resp.text or "")[:300]
+                raise SessionError(f"password verify failed: HTTP {resp.status_code} - {body}")
+            log("[session-req] password verified")
+            pw_data = resp.json() if resp is not None else {}
+            pt = ((pw_data.get("page") or {}).get("type") or "").strip()
+            cu = (pw_data.get("continue_url") or "").strip()
+            log(f"[session-req] post-password → page_type={pt!r} continue_url={cu[:80]!r}")
+            return pt, cu
+
+        def _resolve_auto_mail_provider(target_email: str) -> Any:
+            try:
+                from config import load_settings
+                from db import get_engine
+                from db.repositories import ComboRepository
+                from mail_providers import OutlookCascadeProvider, OutlookCombo, WorkerMailProvider
+
+                eng = get_engine()
+                combo_repo = ComboRepository(eng)
+                row = combo_repo.get_by_email(target_email)
+                if row is None:
+                    with eng.get_connection() as conn:
+                        r = conn.execute(
+                            "SELECT email, password, refresh_token, client_id "
+                            "FROM outlook_combos WHERE lower(email) = lower(?) LIMIT 1",
+                            (target_email,),
+                        ).fetchone()
+                        if r is not None:
+                            row = {
+                                "email": r[0],
+                                "password": r[1],
+                                "refresh_token": r[2],
+                                "client_id": r[3],
+                            }
+                settings = load_settings()
+                if row and str(row.get("refresh_token") or "").startswith("M.C") and row.get("client_id"):
+                    combo_obj = OutlookCombo(
+                        email=str(row["email"]),
+                        password=str(row.get("password") or ""),
+                        refresh_token=str(row["refresh_token"]),
+                        client_id=str(row["client_id"]),
+                    )
+                    log("[session-req] auto-resolved OutlookCascadeProvider from SQLite")
+                    return OutlookCascadeProvider(
+                        combo=combo_obj,
+                        state_dir=settings.runtime_dir / "outlook_state",
+                        proxy=None,
+                        combo_repo=combo_repo,
+                    )
+                if getattr(settings, "worker_logs_url", None):
+                    with eng.get_connection() as conn:
+                        ic = conn.execute(
+                            "SELECT 1 FROM icloud_emails WHERE lower(email) = lower(?) LIMIT 1",
+                            (target_email,),
+                        ).fetchone()
+                    if ic is not None:
+                        log("[session-req] auto-resolved WorkerMailProvider from SQLite")
+                        return WorkerMailProvider(
+                            logs_url=settings.worker_logs_url,
+                            api_key=getattr(settings, "worker_api_key", None),
+                        )
+            except Exception as _mp_exc:
+                log(f"[session-req] auto mail_provider lookup non-fatal: {_mp_exc}")
+            return None
+
         try:
 
             # ── Branch A: password login ──
             if flow == "password":
                 log("[session-req] password login flow...")
-                if flow_mode == "anti409":
-                    # Warm sentinel.openai.com sdk.js + frame.html với Referer
-                    # /log-in/password → server nhận token là từ password verify
-                    # flow (giảm reject token yếu).
+                page_type, continue_url = _run_password_verify()
+
+            # ── Branch B: /email-verification landing (switch to password first if provided, fallback OTP) ──
+            elif flow == "otp":
+                pw_switched_ok = False
+                pw_verify_exc: SessionError | None = None
+                if password and password.strip():
+                    log("[session-req] landing=/email-verification with password → switching to /log-in/password...")
                     try:
                         session.get(
-                            "https://sentinel.openai.com/backend-api/sentinel/sdk.js",
-                            headers={"Referer": "https://auth.openai.com/log-in/password"},
-                            timeout=15,
+                            "https://auth.openai.com/log-in/password",
+                            headers={
+                                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                                "Accept-Language": "en-US,en;q=0.9",
+                                "Referer": landing or "https://auth.openai.com/email-verification",
+                                "Upgrade-Insecure-Requests": "1",
+                                "Sec-Fetch-Dest": "document",
+                                "Sec-Fetch-Mode": "navigate",
+                                "Sec-Fetch-Site": "same-origin",
+                                "User-Agent": USER_AGENT,
+                                "sec-ch-ua": _SEC_CH_UA,
+                                "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
+                                "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
+                            },
+                            timeout=20,
+                            allow_redirects=True,
                         )
-                        session.get(
-                            "https://sentinel.openai.com/backend-api/sentinel/frame.html",
-                            params={"sv": "20260219f9f6"},
-                            headers={"Referer": "https://auth.openai.com/log-in/password"},
-                            timeout=15,
+                        page_type, continue_url = _run_password_verify()
+                        pw_switched_ok = True
+                    except SessionError as _pw_exc:
+                        pw_verify_exc = _pw_exc
+                        log(f"[session-req] /log-in/password switch rejected ({str(_pw_exc)[:120]}) → fallback OTP...")
+
+                if not pw_switched_ok:
+                    eff_mail_provider = mail_provider or _resolve_auto_mail_provider(email)
+                    if eff_mail_provider is None:
+                        if pw_verify_exc is not None and any(
+                            k in str(pw_verify_exc).lower()
+                            for k in ("http 401", "wrong", "incorrect", "invalid_credentials")
+                        ):
+                            raise pw_verify_exc
+                        raise SessionError(
+                            "account uses passwordless OTP login but no mail_provider available. "
+                            "Use an Outlook/mail combo so OTP can be polled, or use browser mode."
                         )
-                    except Exception as _warm_exc:
-                        log(f"[session-req] sentinel warming non-fatal: {_warm_exc}")
-                headers = _common_headers("https://auth.openai.com/log-in/password")
-                headers["Content-Type"] = "application/json"
-                if device_id:
-                    headers["oai-device-id"] = device_id
-                # anti409: sentinel flow="password_verify" (reference) — server map
-                # flow → required action; "login" có thể trả token không hợp lệ cho
-                # endpoint password/verify. legacy giữ "login".
-                _sentinel_flow = "password_verify" if flow_mode == "anti409" else "login"
-                sentinel_pw = _get_sentinel_token(session, device_id, _sentinel_flow, log)
-                if sentinel_pw:
-                    headers["openai-sentinel-token"] = sentinel_pw
-
-                resp = session.post(
-                    "https://auth.openai.com/api/accounts/password/verify",
-                    headers=headers,
-                    json={"password": password},
-                    timeout=30,
-                )
-                if resp.status_code != 200:
-                    body = (resp.text or "")[:300]
-                    raise SessionError(f"password verify failed: HTTP {resp.status_code} - {body}")
-                log("[session-req] password verified")
-                pw_data = resp.json() if resp is not None else {}
-                page_type = ((pw_data.get("page") or {}).get("type") or "").strip()
-                continue_url = (pw_data.get("continue_url") or "").strip()
-                log(f"[session-req] post-password → page_type={page_type!r} continue_url={continue_url[:80]!r}")
-
-            # ── Branch B: passwordless OTP login ──
-            elif flow == "otp":
-                if mail_provider is None:
-                    raise SessionError(
-                        "account uses passwordless OTP login but no mail_provider available. "
-                        "Use an Outlook/mail combo so OTP can be polled, or use browser mode."
+                    if pw_verify_exc is not None:
+                        try:
+                            session.get(
+                                landing or "https://auth.openai.com/email-verification",
+                                headers={
+                                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                                    "Referer": "https://auth.openai.com/log-in/password",
+                                    "Upgrade-Insecure-Requests": "1",
+                                    "Sec-Fetch-Dest": "document",
+                                    "Sec-Fetch-Mode": "navigate",
+                                    "Sec-Fetch-Site": "same-origin",
+                                    "User-Agent": USER_AGENT,
+                                },
+                                timeout=20,
+                                allow_redirects=True,
+                            )
+                        except Exception:
+                            pass
+                    log("[session-req] passwordless OTP login flow...")
+                    # Trigger OTP send
+                    otp_send_headers = _common_headers("https://auth.openai.com/email-verification")
+                    if device_id:
+                        otp_send_headers["oai-device-id"] = device_id
+                    session.get(
+                        "https://auth.openai.com/api/accounts/email-otp/send",
+                        headers=otp_send_headers,
+                        timeout=30,
                     )
-                log("[session-req] passwordless OTP login flow...")
-                # Trigger OTP send
-                otp_send_headers = _common_headers("https://auth.openai.com/email-verification")
-                if device_id:
-                    otp_send_headers["oai-device-id"] = device_id
-                session.get(
-                    "https://auth.openai.com/api/accounts/email-otp/send",
-                    headers=otp_send_headers,
-                    timeout=30,
-                )
-                log("[session-req] OTP sent, polling mail provider...")
+                    log("[session-req] OTP sent, polling mail provider...")
 
-                # Poll OTP via mail provider (sync bridge)
-                otp_started = datetime.now(timezone.utc)
-                otp_code = _run_async_poll(
-                    mail_provider, email, otp_started, log,
-                )
-                if not otp_code:
-                    raise SessionError("OTP polling returned empty code")
+                    # Poll OTP via mail provider (sync bridge)
+                    otp_started = datetime.now(timezone.utc)
+                    otp_code = _run_async_poll(
+                        eff_mail_provider, email, otp_started, log,
+                    )
+                    if not otp_code:
+                        raise SessionError("OTP polling returned empty code")
 
-                otp_resp = _step_verify_otp(session, otp_code, device_id, log)
-                page_type = ((otp_resp.get("page") or {}).get("type") or "").strip()
-                continue_url = (otp_resp.get("continue_url") or "").strip()
-                log(f"[session-req] post-OTP → page_type={page_type!r} continue_url={continue_url[:80]!r}")
+                    otp_resp = _step_verify_otp(session, otp_code, device_id, log)
+                    page_type = ((otp_resp.get("page") or {}).get("type") or "").strip()
+                    continue_url = (otp_resp.get("continue_url") or "").strip()
+                    log(f"[session-req] post-OTP → page_type={page_type!r} continue_url={continue_url[:80]!r}")
 
             # Step 6: MFA (if needed)
             if "mfa" in page_type or "mfa" in (continue_url or ""):

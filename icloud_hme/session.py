@@ -153,12 +153,15 @@ async def launch_camoufox(
     Yields BrowserContext (Camoufox đã enter persistent context).
     """
     try:
+        from _camoufox_compat import ensure_camoufox_compat
         from camoufox.async_api import AsyncCamoufox
     except ImportError as exc:
         raise RuntimeError(
             "Camoufox chưa cài. Chạy: .venv/bin/pip install camoufox && "
             ".venv/bin/python -m camoufox fetch"
         ) from exc
+
+    ensure_camoufox_compat()
 
     profile_dir.mkdir(parents=True, exist_ok=True)
     w, h = viewport
@@ -179,6 +182,7 @@ async def launch_camoufox(
             "screen.height": h + 85,
             "screen.availWidth": w,
             "screen.availHeight": h + 85,
+            "window.devicePixelRatio": 1.0,
         },
     }
     if proxy:
