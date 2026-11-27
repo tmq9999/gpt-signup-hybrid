@@ -1,0 +1,145 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "mail_providers.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "mail-providers-rs",
+  "exports": [
+    {
+      "name": "extract_otp",
+      "file": "mail_providers.py",
+      "line": 77,
+      "params": [
+        {
+          "name": "subject",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "body",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_openai_sender",
+      "file": "mail_providers.py",
+      "line": 110,
+      "params": [
+        {
+          "name": "sender",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "build_provider_worker",
+      "file": "mail_providers.py",
+      "line": 1250,
+      "reason": "constructs httpx-backed WorkerMailProvider instance"
+    },
+    {
+      "name": "build_provider_outlook",
+      "file": "mail_providers.py",
+      "line": 1256,
+      "reason": "constructs OutlookCascadeProvider with Path and SQLite repo"
+    },
+    {
+      "name": "build_provider_gmail_advanced",
+      "file": "mail_providers.py",
+      "line": 1275,
+      "reason": "constructs httpx-backed GmailAdvancedProvider instance"
+    },
+    {
+      "name": "build_provider_gmail94",
+      "file": "mail_providers.py",
+      "line": 1281,
+      "reason": "constructs async Gmail94MailProvider gateway"
+    },
+    {
+      "name": "build_provider_dongvanfb",
+      "file": "mail_providers.py",
+      "line": 1289,
+      "reason": "constructs httpx-backed DongVanFBOutlookProvider instance"
+    },
+    {
+      "name": "MailProvider",
+      "file": "mail_providers.py",
+      "line": 119,
+      "reason": "class: async or generator method `poll_otp`, inherits from Protocol"
+    },
+    {
+      "name": "WorkerMailProvider",
+      "file": "mail_providers.py",
+      "line": 151,
+      "reason": "class: async or generator method `poll_all_codes`, async or generator method `poll_otp`, public attribute `api_key`, public attribute `insecure_tls`, public attribute `logs_url`"
+    },
+    {
+      "name": "OutlookComboError",
+      "file": "mail_providers.py",
+      "line": 373,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "OutlookProviderUnavailable",
+      "file": "mail_providers.py",
+      "line": 377,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "OutlookCombo",
+      "file": "mail_providers.py",
+      "line": 385,
+      "reason": "class: `@classmethod` method `parse`, public attribute `client_id`, public attribute `email`, public attribute `password`, public attribute `refresh_token`"
+    },
+    {
+      "name": "OutlookMailProvider",
+      "file": "mail_providers.py",
+      "line": 420,
+      "reason": "class: async or generator method `poll_otp`, public attribute `combo`, public attribute `proxy`, public attribute `scope`, public attribute `state_dir`, public attribute `state_path`"
+    },
+    {
+      "name": "DongVanFBOutlookProvider",
+      "file": "mail_providers.py",
+      "line": 749,
+      "reason": "class: async or generator method `poll_otp`, public attribute `combo`, public attribute `proxy`"
+    },
+    {
+      "name": "GmailAdvancedParseError",
+      "file": "mail_providers.py",
+      "line": 912,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "GmailAdvancedProvider",
+      "file": "mail_providers.py",
+      "line": 916,
+      "reason": "class: `@classmethod` method `parse_line`, async or generator method `poll_otp`, async or generator method `pre_check`, public attribute `api_url`, public attribute `email`"
+    },
+    {
+      "name": "OutlookCascadeProvider",
+      "file": "mail_providers.py",
+      "line": 1127,
+      "reason": "class: async or generator method `poll_otp`, public attribute `combo`"
+    }
+  ]
+}

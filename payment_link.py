@@ -115,13 +115,16 @@ DEFAULT_REGION = "VN"
 # ---------------------------------------------------------------------------
 
 
-def _replace_stripe_host(url: str) -> str:
+def replace_stripe_host(url: str) -> str:
     """Replace checkout.stripe.com → pay.openai.com, preserve path/query."""
     parsed = urlparse(url)
     if parsed.hostname == "checkout.stripe.com":
         replaced = parsed._replace(netloc="pay.openai.com")
         return urlunparse(replaced)
     return url
+
+
+_replace_stripe_host = replace_stripe_host
 
 
 def _generate_stripe_js_id() -> str:
@@ -349,7 +352,7 @@ async def _get_checkout_url(
     )
 
     if checkout.url:
-        replaced = _replace_stripe_host(checkout.url)
+        replaced = replace_stripe_host(checkout.url)
         parsed = urlparse(replaced)
         if "/c/pay/" in (parsed.path or ""):
             return replaced, checkout.publishable_key
@@ -360,7 +363,7 @@ async def _get_checkout_url(
         checkout.publishable_key,
         timeout=timeout,
     )
-    return _replace_stripe_host(hosted_url), checkout.publishable_key
+    return replace_stripe_host(hosted_url), checkout.publishable_key
 
 
 def _validate_trial_init_data(init_data: dict) -> None:
@@ -411,7 +414,7 @@ async def _get_trial_checkout(
         raise StripeInitError(
             f"stripe init response missing stripe_hosted_url — keys: {list(init_data.keys())}"
         )
-    return _replace_stripe_host(hosted_url), checkout.publishable_key
+    return replace_stripe_host(hosted_url), checkout.publishable_key
 
 
 async def _get_trial_checkout_url(
@@ -493,11 +496,14 @@ _GOPAY_BILLING = {
 }
 
 
-def _extract_cs_session_id(payment_url: str) -> str | None:
+def extract_cs_session_id(payment_url: str) -> str | None:
     """Extract cs_live_... or cs_test_... from pay.openai.com URL."""
     # URL format: https://pay.openai.com/c/pay/cs_live_xxxxx#...
     match = re.search(r'(cs_(?:live|test)_[A-Za-z0-9]+)', payment_url)
     return match.group(1) if match else None
+
+
+_extract_cs_session_id = extract_cs_session_id
 
 
 def _extract_publishable_key(payment_url: str) -> str:
@@ -505,7 +511,7 @@ def _extract_publishable_key(payment_url: str) -> str:
     return "pk_live_51HOrSwC6h1nxGoI3lTAgRjYVrz4dU3fVOabyCcKR3pbEJguCVAlqCxdxCUvoRh1XWwRacViovU3kLKvpkjh7IqkW00iXQsjo3n"
 
 
-def _is_midtrans_url(value: str) -> bool:
+def is_midtrans_url(value: str) -> bool:
     """Return True only for HTTPS URLs hosted by Midtrans."""
     try:
         parsed = urlparse(value)
@@ -519,13 +525,16 @@ def _is_midtrans_url(value: str) -> bool:
     )
 
 
+_is_midtrans_url = is_midtrans_url
+
+
 def _build_gopay_checkout_context(
     payment_url: str,
     publishable_key: str,
     init_data: dict,
 ) -> GopayCheckoutContext:
     """Validate live Stripe init metadata before creating a GoPay method."""
-    checkout_session_id = _extract_cs_session_id(payment_url)
+    checkout_session_id = extract_cs_session_id(payment_url)
     if not checkout_session_id:
         raise GopayLinkError(
             f"cannot extract checkout session ID from URL: {payment_url[:100]}"
@@ -631,7 +640,7 @@ def _build_gopay_confirm_data(
     }
 
 
-def _summarize_stripe_error(body: str) -> str:
+def summarize_stripe_error(body: str) -> str:
     """Trích các field chẩn đoán quan trọng từ Stripe error response.
 
     Stripe nhét lý do thật vào nhiều chỗ lồng nhau (error.decline_code,
@@ -677,6 +686,9 @@ def _summarize_stripe_error(body: str) -> str:
     return " ".join(parts) if parts else body[:600]
 
 
+_summarize_stripe_error = summarize_stripe_error
+
+
 async def get_gopay_midtrans_url(
     payment_url: str,
     *,
@@ -708,7 +720,7 @@ async def get_gopay_midtrans_url(
     Raises:
         GopayLinkError: any step fails
     """
-    cs_session = _extract_cs_session_id(payment_url)
+    cs_session = extract_cs_session_id(payment_url)
     if not cs_session:
         raise GopayLinkError(f"cannot extract checkout session ID from URL: {payment_url[:100]}")
 
@@ -794,7 +806,7 @@ async def get_gopay_midtrans_url(
 
         if resp.status_code != 200:
             raise GopayLinkError(
-                f"confirm HTTP {resp.status_code}: {_summarize_stripe_error(resp.text)}"
+                f"confirm HTTP {resp.status_code}: {summarize_stripe_error(resp.text)}"
             )
 
         try:
@@ -807,7 +819,7 @@ async def get_gopay_midtrans_url(
         # pm-redirects URL" gây hiểu nhầm.
         if isinstance(confirm_result, dict) and confirm_result.get("error"):
             raise GopayLinkError(
-                f"confirm declined: {_summarize_stripe_error(resp.text)}"
+                f"confirm declined: {summarize_stripe_error(resp.text)}"
             )
 
         # Extract pm-redirects URL from response
@@ -835,7 +847,7 @@ async def get_gopay_midtrans_url(
 
         if resp.status_code in (301, 302, 303, 307, 308):
             midtrans_url = resp.headers.get("Location") or resp.headers.get("location")
-            if midtrans_url and _is_midtrans_url(midtrans_url):
+            if midtrans_url and is_midtrans_url(midtrans_url):
                 return midtrans_url
             raise GopayLinkError(
                 f"redirect Location not Midtrans: {midtrans_url}"
@@ -890,3 +902,25 @@ async def get_gopay_url_from_access_token(
             timeout=timeout,
         )
     return payment_url, gopay_url
+# >>> rust-anything: payment-link-rs is on. `rust-anything disable ./rust/payment-link-rs` removes this block.
+def _rust_anything_payment_link_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_PAYMENT_LINK") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/payment-link-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("payment_link_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["replace_stripe_host", "extract_cs_session_id", "is_midtrans_url", "summarize_stripe_error"]})
+
+
+_rust_anything_payment_link_rs()
+del _rust_anything_payment_link_rs
+# <<< rust-anything: payment-link-rs

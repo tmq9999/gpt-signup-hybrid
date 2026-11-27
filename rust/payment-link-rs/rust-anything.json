@@ -1,0 +1,145 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "payment_link.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "payment-link-rs",
+  "exports": [
+    {
+      "name": "replace_stripe_host",
+      "file": "payment_link.py",
+      "line": 118,
+      "params": [
+        {
+          "name": "url",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "extract_cs_session_id",
+      "file": "payment_link.py",
+      "line": 499,
+      "params": [
+        {
+          "name": "payment_url",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_midtrans_url",
+      "file": "payment_link.py",
+      "line": 514,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "summarize_stripe_error",
+      "file": "payment_link.py",
+      "line": 643,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "get_checkout_url",
+      "file": "payment_link.py",
+      "line": 435,
+      "reason": "async network function using curl_cffi AsyncSession"
+    },
+    {
+      "name": "get_gopay_midtrans_url",
+      "file": "payment_link.py",
+      "line": 692,
+      "reason": "async network function using curl_cffi AsyncSession"
+    },
+    {
+      "name": "get_gopay_url_from_access_token",
+      "file": "payment_link.py",
+      "line": 867,
+      "reason": "async network function using curl_cffi AsyncSession"
+    },
+    {
+      "name": "PaymentLinkError",
+      "file": "payment_link.py",
+      "line": 38,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "SessionExpiredError",
+      "file": "payment_link.py",
+      "line": 43,
+      "reason": "class: inherits from PaymentLinkError"
+    },
+    {
+      "name": "CloudflareBlockedError",
+      "file": "payment_link.py",
+      "line": 48,
+      "reason": "class: inherits from PaymentLinkError"
+    },
+    {
+      "name": "StripeInitError",
+      "file": "payment_link.py",
+      "line": 53,
+      "reason": "class: inherits from PaymentLinkError"
+    },
+    {
+      "name": "GopayLinkError",
+      "file": "payment_link.py",
+      "line": 58,
+      "reason": "class: inherits from PaymentLinkError"
+    },
+    {
+      "name": "CheckoutResponse",
+      "file": "payment_link.py",
+      "line": 69,
+      "reason": "class: decorated with `@dataclass`, public class attribute `checkout_session_id`, public class attribute `checkout_ui_mode`, public class attribute `client_secret`, public class attribute `publishable_key`, public class attribute `url`"
+    },
+    {
+      "name": "GopayCheckoutContext",
+      "file": "payment_link.py",
+      "line": 80,
+      "reason": "class: decorated with `@dataclass`, public class attribute `checkout_session_id`, public class attribute `config_id`, public class attribute `eid`, public class attribute `expected_amount`, public class attribute `init_checksum`, public class attribute `payment_url`, public class attribute `publishable_key`"
+    }
+  ]
+}

@@ -1,0 +1,447 @@
+{"fn": "extract_account_id", "args": ["﻿bom"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.path"], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded    padded  "], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing."], "ok": null}
+{"fn": "extract_account_id", "args": ["key_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["{name} has {count} itemsstraße"], "ok": null}
+{"fn": "extract_account_id", "args": ["a😀b😀c./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": [""], "ok": null}
+{"fn": "extract_account_id", "args": ["a😀b😀c"], "ok": null}
+{"fn": "extract_account_id", "args": ["İstanbul"], "ok": null}
+{"fn": "extract_account_id", "args": ["﻿bomhello"], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded  "], "ok": null}
+{"fn": "extract_account_id", "args": ["emoji 👍🏽 mix"], "ok": null}
+{"fn": "extract_account_id", "args": ["{name} has {count} items"], "ok": null}
+{"fn": "extract_account_id", "args": ["ΣΊΣΥΦΟΣstraße"], "ok": null}
+{"fn": "extract_account_id", "args": ["a:b:c"], "ok": null}
+{"fn": "extract_account_id", "args": ["hello worldHELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["a"], "ok": null}
+{"fn": "extract_account_id", "args": [":"], "ok": null}
+{"fn": "extract_account_id", "args": ["ΣΊΣΥΦΟΣ:"], "ok": null}
+{"fn": "extract_account_id", "args": ["hello world"], "ok": null}
+{"fn": "extract_account_id", "args": ["straße"], "ok": null}
+{"fn": "extract_account_id", "args": ["a:b:cline1\nline2"], "ok": null}
+{"fn": "extract_account_id", "args": ["./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": ["ΣΊΣΥΦΟΣ"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOab"], "ok": null}
+{"fn": "extract_account_id", "args": ["ab"], "ok": null}
+{"fn": "extract_account_id", "args": ["line1\nline2"], "ok": null}
+{"fn": "extract_account_id", "args": ["tab\tseparated"], "ok": null}
+{"fn": "extract_account_id", "args": ["abca.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["abcabc"], "ok": null}
+{"fn": "extract_account_id", "args": ["a.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["éabc"], "ok": null}
+{"fn": "extract_account_id", "args": ["ünïcödé"], "ok": null}
+{"fn": "extract_account_id", "args": ["😀emoji 👍🏽 mix"], "ok": null}
+{"fn": "extract_account_id", "args": ["aHello World"], "ok": null}
+{"fn": "extract_account_id", "args": ["a.b.cstraße"], "ok": null}
+{"fn": "extract_account_id", "args": [".leading"], "ok": null}
+{"fn": "extract_account_id", "args": ["Hello World"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..b./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.emoji 👍🏽 mix"], "ok": null}
+{"fn": "extract_account_id", "args": ["a.b.cemoji 👍🏽 mix"], "ok": null}
+{"fn": "extract_account_id", "args": ["a:"], "ok": null}
+{"fn": "extract_account_id", "args": ["😀hello"], "ok": null}
+{"fn": "extract_account_id", "args": ["hello"], "ok": null}
+{"fn": "extract_account_id", "args": ["日本語のテキスト"], "ok": null}
+{"fn": "extract_account_id", "args": ["abc"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.{name} has {count} items"], "ok": null}
+{"fn": "extract_account_id", "args": ["😀"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["é"], "ok": null}
+{"fn": "extract_account_id", "args": ["hello world  padded  "], "ok": null}
+{"fn": "extract_account_id", "args": ["😀ns:key.path"], "ok": null}
+{"fn": "extract_account_id", "args": ["Hello World./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": ["key_name-1😀"], "ok": null}
+{"fn": "extract_account_id", "args": ["ΣΊΣΥΦΟΣa.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["é{name} has {count} items"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..bΣΊΣΥΦΟΣ"], "ok": null}
+{"fn": "extract_account_id", "args": ["a:b:c:"], "ok": null}
+{"fn": "extract_account_id", "args": ["helloİstanbul"], "ok": null}
+{"fn": "extract_account_id", "args": ["hello worldsrc/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": [".leading  padded  "], "ok": null}
+{"fn": "extract_account_id", "args": ["src/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": ["abHello World"], "ok": null}
+{"fn": "extract_account_id", "args": ["src/a/b.ts﻿bom"], "ok": null}
+{"fn": "extract_account_id", "args": ["éa..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["./x/**/*.jsonhello"], "ok": null}
+{"fn": "extract_account_id", "args": ["line1\nline2é"], "ok": null}
+{"fn": "extract_account_id", "args": ["😀﻿bom"], "ok": null}
+{"fn": "extract_account_id", "args": ["straßeünïcödé"], "ok": null}
+{"fn": "extract_account_id", "args": ["hellokey_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOHELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["ΣΊΣΥΦΟΣa"], "ok": null}
+{"fn": "extract_account_id", "args": ["line1\nline2hello"], "ok": null}
+{"fn": "extract_account_id", "args": [".leadinga"], "ok": null}
+{"fn": "extract_account_id", "args": ["éstraße"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.src/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": ["ésrc/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": ["abctrailing."], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.key_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.HELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOtab\tseparated"], "ok": null}
+{"fn": "extract_account_id", "args": ["﻿bomstraße"], "ok": null}
+{"fn": "extract_account_id", "args": ["Hello Worldab"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.pathΣΊΣΥΦΟΣ"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..bHello World"], "ok": null}
+{"fn": "extract_account_id", "args": ["src/a/b.ts:"], "ok": null}
+{"fn": "extract_account_id", "args": ["Hello World日本語のテキスト"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOkey_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["a😀b😀ckey_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["tab\tseparateda😀b😀c"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..b  padded  "], "ok": null}
+{"fn": "extract_account_id", "args": ["Hello Worlda"], "ok": null}
+{"fn": "extract_account_id", "args": ["Hello Worldabc"], "ok": null}
+{"fn": "extract_account_id", "args": ["./x/**/*.jsonHELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.pathtrailing."], "ok": null}
+{"fn": "extract_account_id", "args": ["abcİstanbul"], "ok": null}
+{"fn": "extract_account_id", "args": ["straßeHello World"], "ok": null}
+{"fn": "extract_account_id", "args": ["abstraße"], "ok": null}
+{"fn": "extract_account_id", "args": ["key_name-1key_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["﻿boma"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing..leading"], "ok": null}
+{"fn": "extract_account_id", "args": [":a..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["a.b.csrc/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": ["{name} has {count} itemsa.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["./x/**/*.json./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.path  padded  "], "ok": null}
+{"fn": "extract_account_id", "args": [".leadinga.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["helloa"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..btrailing."], "ok": null}
+{"fn": "extract_account_id", "args": ["./x/**/*.jsoné"], "ok": null}
+{"fn": "extract_account_id", "args": ["abctab\tseparated"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.İstanbul"], "ok": null}
+{"fn": "extract_account_id", "args": ["straßens:key.path"], "ok": null}
+{"fn": "extract_account_id", "args": ["{name} has {count} itemsline1\nline2"], "ok": null}
+{"fn": "extract_account_id", "args": ["src/a/b.tstab\tseparated"], "ok": null}
+{"fn": "extract_account_id", "args": ["key_name-1emoji 👍🏽 mix"], "ok": null}
+{"fn": "extract_account_id", "args": ["straßeemoji 👍🏽 mix"], "ok": null}
+{"fn": "extract_account_id", "args": ["src/a/b.tshello world"], "ok": null}
+{"fn": "extract_account_id", "args": ["İstanbulab"], "ok": null}
+{"fn": "extract_account_id", "args": ["hello world.leading"], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded  {name} has {count} items"], "ok": null}
+{"fn": "extract_account_id", "args": ["aa"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..btab\tseparated"], "ok": null}
+{"fn": "extract_account_id", "args": [".leading.leading"], "ok": null}
+{"fn": "extract_account_id", "args": ["éhello world"], "ok": null}
+{"fn": "extract_account_id", "args": ["aba:b:c"], "ok": null}
+{"fn": "extract_account_id", "args": ["abünïcödé"], "ok": null}
+{"fn": "extract_account_id", "args": ["abcsrc/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": ["emoji 👍🏽 mixkey_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["﻿bomsrc/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": ["İstanbula..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["ab:"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..ba.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["ünïcödéHELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOa..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["日本語のテキストünïcödé"], "ok": null}
+{"fn": "extract_account_id", "args": ["line1\nline2ns:key.path"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOstraße"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..bns:key.path"], "ok": null}
+{"fn": "extract_account_id", "args": ["a😀b😀ca:b:c"], "ok": null}
+{"fn": "extract_account_id", "args": ["😀./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": ["hello world日本語のテキスト"], "ok": null}
+{"fn": "extract_account_id", "args": ["helloa:b:c"], "ok": null}
+{"fn": "extract_account_id", "args": ["ünïcödé日本語のテキスト"], "ok": null}
+{"fn": "extract_account_id", "args": ["é./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": ["line1\nline2HELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.pathemoji 👍🏽 mix"], "ok": null}
+{"fn": "extract_account_id", "args": ["a:b:c  padded  "], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded  İstanbul"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.pathtab\tseparated"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.pathHELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["::"], "ok": null}
+{"fn": "extract_account_id", "args": ["{name} has {count} itemskey_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["ünïcödéa..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.ns:key.path"], "ok": null}
+{"fn": "extract_account_id", "args": ["asrc/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": [".leadingstraße"], "ok": null}
+{"fn": "extract_account_id", "args": ["key_name-1a..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["ünïcödéa.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["a😀b😀cline1\nline2"], "ok": null}
+{"fn": "extract_account_id", "args": ["ab﻿bom"], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded  a"], "ok": null}
+{"fn": "extract_account_id", "args": ["😀straße"], "ok": null}
+{"fn": "extract_account_id", "args": ["aba😀b😀c"], "ok": null}
+{"fn": "extract_account_id", "args": ["./x/**/*.jsona😀b😀c"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.a.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOsrc/a/b.ts"], "ok": null}
+{"fn": "extract_account_id", "args": ["a.b.cé"], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded  hello"], "ok": null}
+{"fn": "extract_account_id", "args": ["﻿bomkey_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["straßea.b.c"], "ok": null}
+{"fn": "extract_account_id", "args": ["a.b.ca😀b😀c"], "ok": null}
+{"fn": "extract_account_id", "args": ["日本語のテキスト.leading"], "ok": null}
+{"fn": "extract_account_id", "args": ["ünïcödéHello World"], "ok": null}
+{"fn": "extract_account_id", "args": ["ns:key.path日本語のテキスト"], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded  key_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": [".leadingé"], "ok": null}
+{"fn": "extract_account_id", "args": ["tab\tseparatedns:key.path"], "ok": null}
+{"fn": "extract_account_id", "args": ["a:b:cabc"], "ok": null}
+{"fn": "extract_account_id", "args": ["😀trailing."], "ok": null}
+{"fn": "extract_account_id", "args": ["abc﻿bom"], "ok": null}
+{"fn": "extract_account_id", "args": ["Hello Worlda..b"], "ok": null}
+{"fn": "extract_account_id", "args": ["éab"], "ok": null}
+{"fn": "extract_account_id", "args": ["﻿boma😀b😀c"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..b.leading"], "ok": null}
+{"fn": "extract_account_id", "args": ["straßekey_name-1"], "ok": null}
+{"fn": "extract_account_id", "args": ["a:b:c😀"], "ok": null}
+{"fn": "extract_account_id", "args": ["tab\tseparated  padded  "], "ok": null}
+{"fn": "extract_account_id", "args": ["straße:"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLOİstanbul"], "ok": null}
+{"fn": "extract_account_id", "args": ["a..bünïcödé"], "ok": null}
+{"fn": "extract_account_id", "args": ["HELLO😀"], "ok": null}
+{"fn": "extract_account_id", "args": ["line1\nline2./x/**/*.json"], "ok": null}
+{"fn": "extract_account_id", "args": ["日本語のテキストtrailing."], "ok": null}
+{"fn": "extract_account_id", "args": ["İstanbulline1\nline2"], "ok": null}
+{"fn": "extract_account_id", "args": ["abcHELLO"], "ok": null}
+{"fn": "extract_account_id", "args": ["  padded  😀"], "ok": null}
+{"fn": "extract_account_id", "args": ["trailing.a"], "ok": null}
+{"fn": "extract_account_id", "args": ["héllo wörld"], "ok": null}
+{"fn": "extract_account_id", "args": ["👍🏽 thumbs"], "ok": null}
+{"fn": "extract_account_id", "args": ["日本語"], "ok": null}
+{"fn": "extract_account_id", "args": ["ılık ırmak"], "ok": null}
+{"fn": "extract_account_id", "args": ["👨‍👩‍👧 family"], "ok": null}
+{"fn": "extract_account_id", "args": ["a b"], "ok": null}
+{"fn": "extract_account_id", "args": ["a😀b"], "ok": null}
+{"fn": "extract_account_id", "args": ["a²b x½ y①"], "ok": null}
+{"fn": "extract_account_id", "args": ["aⅠb Ⅻ"], "ok": null}
+{"fn": "extract_account_id", "args": ["a𐐀b 𝐀bc"], "ok": null}
+{"fn": "extract_account_id", "args": ["कि ٣٤"], "ok": null}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "ΣΊΣΥΦΟΣab", "b": "a:b:c"}], "kwargs": {"api_key": "﻿bom"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "a😀b😀c", "2": "ünïcödé"}], "kwargs": {"api_key": "./x/**/*.jsona..b", "last_refresh": "*"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": ".leading", "title": "a..b", "ünï": "trailing."}], "kwargs": {"api_key": "tab\tseparated", "last_refresh": "HELLO"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "ΣΊΣΥΦΟΣ"}], "kwargs": {"api_key": "emoji 👍🏽 mix", "last_refresh": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "{name} has {count} items", "last_refresh": "ΣΊΣΥΦΟΣ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "src/a/b.ts﻿bom", "last_refresh": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "", "b": "emoji 👍🏽 mixa", "a.b": "é"}], "kwargs": {"api_key": "a", "last_refresh": "aa..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "日本語のテキスト", "b": "src/a/b.ts", "10": "  padded  "}], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": "ΣΊΣΥΦΟ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "﻿bom"}], "kwargs": {"api_key": "{name} has {count} items", "last_refresh": "﻿bom.leading"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "trailing.{name} has {count} items", "2": "日本語のテキストHello World"}], "kwargs": {"api_key": "hello"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "ünïcödé", "last_refresh": "  padded  "}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "a😀b😀c", "nav": ".leading"}], "kwargs": {"last_refresh": "hello world"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "./x/**/*.json", "10": ":日本語のテキスト", "home": "İstanbul"}], "kwargs": {"last_refresh": ":"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": {"b": "c"}}], "kwargs": {"last_refresh": "{name} has {count} items"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "  padded  ", "2": "HELLO"}], "kwargs": {"last_refresh": "line1\nline2"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "a.b.c", "10": "Hello World"}], "kwargs": {"api_key": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "emoji 👍🏽 mix"}], "kwargs": {"api_key": ":", "last_refresh": ":"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "ΣΊΣΥΦΟΣ"}], "kwargs": {"api_key": "abc", "last_refresh": "C"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "hello world.leading", "2": "trailing.emoji 👍🏽 mix", "10": "line1\nline2a:b:c"}], "kwargs": {"api_key": "a:b:c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "", "last_refresh": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "hello"}], "kwargs": {"api_key": "İstanbul", "last_refresh": ".leading"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "ünïcödé", "a": "日本語のテキスト", "😀": "ns:key.pathHELLO"}], "kwargs": {"api_key": "ab", "last_refresh": "b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "ns:key.path"}], "kwargs": {"api_key": "a..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "ab"}], "kwargs": {"api_key": "日本語", "last_refresh": "日本語のテキスト"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "line1\nline2"}], "kwargs": {"api_key": "😀"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "a", "title": "abc"}], "kwargs": {"api_key": "İstanbul", "last_refresh": "abc"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "a😀b😀c", "a.b": ":"}], "kwargs": {"api_key": "ünïcödé", "last_refresh": "line1\nline2.leading"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "hello world"}], "kwargs": {"api_key": "key_name-1", "last_refresh": ".leading"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "tab\tseparated", "ünï": "tab\tseparated"}], "kwargs": {"api_key": "a😀b😀c", "last_refresh": "😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": ".leading"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "hello world./x/**/*.json", "last_refresh": "a"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "é", "title": "a:b:c:"}], "kwargs": {"api_key": "hello", "last_refresh": "trailing."}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [true], "kwargs": {"last_refresh": ".leading"}, "error": "TypeError: 'bool' object is not subscriptable"}
+{"fn": "build_auth_dot_json", "args": [{"b": ".leadingabc", "home": "hello worldabc"}], "kwargs": {"api_key": "abca😀b😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "İstanbul"}], "kwargs": {"last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "Hello World", "😀": "trailing.", "a": "étrailing."}], "kwargs": {"api_key": "😀.leading", "last_refresh": "src/a/b.ts"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "{name} has {count} items", "home": "abc"}], "kwargs": {"api_key": "./x/**/*.json", "last_refresh": "é"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "a..b", "a": "a.b.c", "😀": "straße"}], "kwargs": {"api_key": "{name} has {count} items", "last_refresh": "a..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "", "2": "ab", "nav": "ababc"}], "kwargs": {"api_key": ":", "last_refresh": "a..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "a😀b😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "a:b:c", "nav": "a..b", "b": "ünïcödé"}], "kwargs": {"last_refresh": "😀"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "h", "last_refresh": "ns:key.path"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "straße", "2": "hello world"}], "kwargs": {"api_key": "  padded  "}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "line1\nline2"}], "kwargs": {"last_refresh": "😀é"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "src/a/b.ts", "last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "hello"}], "kwargs": {"api_key": ".leading", "last_refresh": "emoji 👍🏽 mix"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "Hello World", "last_refresh": " Wor"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "src/a/b.ts", "10": "{name} has {count} items"}], "kwargs": {"api_key": "abc"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "Hello World"}], "kwargs": {"api_key": "key_name-1", "last_refresh": "src/a/b.ts"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "", "home": "src/a/b.tsé"}], "kwargs": {"api_key": "items", "last_refresh": "{name} has {count} items"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": ["x"], "kwargs": {"api_key": "key_name-1a😀b😀c", "last_refresh": "😀"}, "error": "TypeError: string indices must be integers, not 'str'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "{name} has {count} itemsabc", "10": "ns:key.path"}], "kwargs": {"api_key": "﻿bom", "last_refresh": "a😀b😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "hello world", "10": "key_name-1", "😀": "Hello World"}], "kwargs": {"last_refresh": "src/a/b.ts"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [null], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": "a"}, "error": "TypeError: 'NoneType' object is not subscriptable"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "HELLO", "last_refresh": "line1\nline2"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "Hello Worldsrc/a/b.ts"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "abc", "a.b": "ünïcödé"}], "kwargs": {"api_key": "te", "last_refresh": "{name} has {count} items"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "  padded  ", "10": "a"}], "kwargs": {"api_key": " i", "last_refresh": "{name} has {count} items"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "a:b:c"}], "kwargs": {"api_key": "ello", "last_refresh": "hello"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "{name} has {count} items"}], "kwargs": {"api_key": "trailing.emoji 👍🏽 mix", "last_refresh": "a:b:cHELLO"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "emoji 👍🏽 mix", "last_refresh": ":"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "src/a/b.ts", "a": "./x/**/*.json"}], "kwargs": {"api_key": "hello worldns:key.path", "last_refresh": "ns:key.path日本語のテキスト"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "ns:key.pathline1\nline2", "a.b": ""}], "kwargs": {"last_refresh": "a.b.c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "tab\tseparated", "last_refresh": "trailing."}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "日本語のテキスト", "ünï": ""}], "kwargs": {"api_key": "é", "last_refresh": "é"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "a😀b😀c", "title": "  padded  ", "2": "ΣΊΣΥΦΟΣ"}], "kwargs": {"api_key": "{name} has {count} items", "last_refresh": "} has {count} i"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "a"}], "kwargs": {"api_key": "a", "last_refresh": "é"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "a.b.c", "a": "İstanbul"}], "kwargs": {"api_key": "abc", "last_refresh": "a😀b😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "b"}], "kwargs": {"last_refresh": "key_name-1"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "./x/**/*.json"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": ".leading"}], "kwargs": {"last_refresh": "éünïcödé"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "hello", "ünï": "a.b.cHello World"}], "kwargs": {"last_refresh": "日本語のテキスト日本語のテキスト"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "{name} has {count} items"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "src/a/b.ts", "title": ":"}], "kwargs": {"api_key": "Ο", "last_refresh": "ΣΊΣΥΦΟΣ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "😀", "last_refresh": "hello"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "hello world", "ünï": "hello world"}], "kwargs": {"api_key": "a..b.leading", "last_refresh": ":"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "a﻿bom", "b": "ns:key.path", "a.b": "HELLO"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "line1\nline2", "title": "straße"}], "kwargs": {"api_key": "ünïcödé", "last_refresh": "é"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "a..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "tab\tseparated"}], "kwargs": {"api_key": "", "last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "{name} has {count} itemstrailing."}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "ünïcödé", "😀": "line1\nline2", "a.b": "﻿bom"}], "kwargs": {"api_key": "{name} has {count} items", "last_refresh": "ΣΊΣΥΦΟΣ:"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "  padded  ", "10": "key_name-1"}], "kwargs": {"api_key": "日本語のテキスト"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "{name} has {count} itemsa😀b😀c", "title": "ΣΊΣΥΦΟΣ"}], "kwargs": {"api_key": "ns:key.path", "last_refresh": "at"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "é", "last_refresh": "trailing."}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "src/a/b.ts", "last_refresh": "trailing."}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "a..b"}], "kwargs": {"api_key": "ns:key.path", "last_refresh": "ns:key.pa"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "key_name-1", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "", "10": "  padded  a😀b😀c"}], "kwargs": {"last_refresh": "emoji 👍🏽 mix"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "hello", "nav": "a:b:c", "😀": "a:b:cemoji 👍🏽 mix"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "tab\tseparated", "a.b": "ΣΊΣΥΦΟΣ"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "a.b.c", "😀": "key_name-1", "a.b": "key_name-1"}], "kwargs": {"last_refresh": "ünïcödé"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "b"}], "kwargs": {"api_key": "Hello World", "last_refresh": "a"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "ünïcödé", "2": "{name} has {count} itemskey_name-1"}], "kwargs": {"api_key": "key_name-1ab", "last_refresh": "a..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "a:b:ca"}], "kwargs": {"api_key": "😀", "last_refresh": "a:b:ckey_name-1"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "src/a/b.ts", "a": "a.b.c"}], "kwargs": {"api_key": "line1\nline2", "last_refresh": "ΣΊΣΥΦΟΣ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "  padded  ", "last_refresh": ""}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "abé", "😀": "line1\nline2"}], "kwargs": {"last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "é", "a.b": "line1\nline2", "10": "emoji 👍🏽 mix"}], "kwargs": {"last_refresh": "a..b:"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "a😀b😀c", "a.b": "HELLO"}], "kwargs": {"api_key": "src/a/b.ts", "last_refresh": "Hello World"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "a😀b😀c"}], "kwargs": {"api_key": "İstanbul", "last_refresh": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "HELLO", "2": "İstanbul"}], "kwargs": {"api_key": ":", "last_refresh": "Hello World"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "é"}], "kwargs": {"api_key": ".leading", "last_refresh": "﻿bom"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "a..b"}], "kwargs": {"api_key": "line1\nline2", "last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "😀./x/**/*.json"}], "kwargs": {"api_key": "日本語のテキスト", "last_refresh": "abc"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "emoji 👍🏽 mixtab\tseparated", "a.b": "straßea.b.c", "b": "line1\nline2😀"}], "kwargs": {"api_key": "é", "last_refresh": "emoji 👍🏽 mixİstanbul"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": ["t"], "kwargs": {"api_key": "a.b.c", "last_refresh": "trailing."}, "error": "TypeError: string indices must be integers, not 'str'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "a.b.c"}], "kwargs": {"api_key": "a", "last_refresh": "İstanbulhello world"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [true], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": ".leading"}, "error": "TypeError: 'bool' object is not subscriptable"}
+{"fn": "build_auth_dot_json", "args": [{"b": "ab"}], "kwargs": {"api_key": "line1\nline2hello", "last_refresh": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [0], "kwargs": {"api_key": "é", "last_refresh": "tab\tseparated"}, "error": "TypeError: 'int' object is not subscriptable"}
+{"fn": "build_auth_dot_json", "args": [{"2": "", "a.b": "é"}], "kwargs": {"api_key": "a:b:c", "last_refresh": "A:B:C"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "a", "b": "HELLO"}], "kwargs": {"last_refresh": "日本語のテキスト"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "İstanbul", "last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"last_refresh": "Hello World"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "Hello World", "a": "a😀b😀c"}], "kwargs": {"api_key": "a.b.c", "last_refresh": "hello"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": ".leading"}], "kwargs": {"api_key": "straße", "last_refresh": "tr"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "line1\nline2", "title": ":"}], "kwargs": {"api_key": "﻿bom", "last_refresh": "﻿"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "tab\tseparated"}], "kwargs": {"api_key": "./x/**/*.json"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"last_refresh": "ünïcödéa😀b😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [true], "kwargs": {"last_refresh": "{name} has {count} items"}, "error": "TypeError: 'bool' object is not subscriptable"}
+{"fn": "build_auth_dot_json", "args": [{"b": "a😀b😀c"}], "kwargs": {"last_refresh": "a"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "hello world", "ünï": "{name} has {count} items"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "日本語のテキスト", "ünï": "key_name-1"}], "kwargs": {"api_key": "helloİstanbul"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "😀"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "ΣΊΣΥΦΟΣ", "home": "a.b.c", "a.b": "ünïcödé"}], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": "a..b日本語のテキスト"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "./x/**/*.json", "a": "tab\tseparated"}], "kwargs": {"api_key": "src/a/b.ts", "last_refresh": "a.b.c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "é", "last_refresh": "日本語のテキスト./x/**/*.json"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "abc", "b": "hello", "home": ""}], "kwargs": {"api_key": "﻿bom", "last_refresh": "hello world"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "😀", "last_refresh": "trailing."}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "HELLO", "nav": "a:b:c"}], "kwargs": {"last_refresh": "😀"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"title": "a", "a.b": "abchello", "home": "a😀b😀c"}], "kwargs": {"api_key": "abc", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "trailing.日本語のテキスト", "2": "a.b.c"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "abc", "a": "a.b.ca😀b😀c"}], "kwargs": {"api_key": "hello", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "hello world", "last_refresh": "l"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "emoji 👍🏽 mix", "😀": "ns:key.path", "b": "é"}], "kwargs": {"api_key": "  padded  ", "last_refresh": "İstanbula..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "ünïcödé"}], "kwargs": {"api_key": "ns:key.path  padded  ", "last_refresh": "a:b:c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "trailing.", "title": "😀"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": "İstanbula.b.c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "ünïcödé:", "title": ".leading"}], "kwargs": {"api_key": "a😀b😀c", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": {"b": "c"}}], "kwargs": {"api_key": "﻿bom"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "tab\tseparated"}], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "ns:key.patha.b.c", "last_refresh": "Hello World"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "😀"}], "kwargs": {"api_key": "a.b.c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "tab\tseparated", "nav": "a.b.c"}], "kwargs": {"api_key": "﻿bom", "last_refresh": "./x/**/*.json"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": "hello world"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "hello world", "2": "ΣΊΣΥΦΟΣ  padded  ", "😀": "hello world"}], "kwargs": {"api_key": "tab\tseparated", "last_refresh": "emoji 👍🏽 mix"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "emoji 👍🏽 mix"}], "kwargs": {"api_key": "﻿bom", "last_refresh": "abcline1\nline2"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "a.b.c"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"last_refresh": "İstanbul"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "﻿bom"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "ns:key.path{name} has {count} items"}], "kwargs": {"api_key": "HELLO", "last_refresh": "ns:key.path"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "{name} has {count} items", "b": "a.b.chello", "a.b": "a:b:c"}], "kwargs": {"last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "src/a/b.ts", "title": "hello worldstraße"}], "kwargs": {"api_key": "line1\nline2", "last_refresh": "line1\nline2ns:key.path"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [["a", 1]], "kwargs": {"api_key": "B", "last_refresh": "﻿bom"}, "error": "TypeError: list indices must be integers or slices, not str"}
+{"fn": "build_auth_dot_json", "args": [{"nav": "😀a:b:c"}], "kwargs": {"last_refresh": "abc"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "HELLO"}], "kwargs": {"api_key": "日本語のテキスト", "last_refresh": "İstanbula"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "hello world", "a.b": "./x/**/*.json"}], "kwargs": {"api_key": "é.leading", "last_refresh": "straße﻿bom"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "src/a/b.ts"}], "kwargs": {"api_key": ".leading", "last_refresh": "ΣΊΣΥΦΟΣ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "straße", "a": "😀"}], "kwargs": {"api_key": "İstanbul﻿bom", "last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "é", "last_refresh": "😀"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "key_name-1"}], "kwargs": {"last_refresh": "a.b.cabc"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "tab\tseparated", "last_refresh": "emoji 👍🏽 mix"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "src/a/b.ts", "last_refresh": "/"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"last_refresh": "é"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": "a.b.c", "2": "straße"}], "kwargs": {"api_key": "HELLOa.b.c", "last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [[]], "kwargs": {"last_refresh": ""}, "error": "TypeError: list indices must be integers or slices, not str"}
+{"fn": "build_auth_dot_json", "args": [{"home": "ab"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"2": "hello world"}], "kwargs": {"api_key": "ünïcödé", "last_refresh": "abc"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "  padded  ", "10": "ünïcödé", "a.b": "é"}], "kwargs": {"api_key": "  padded  ", "last_refresh": "  padded  "}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "src/a/b.ts", "ünï": "trailing."}], "kwargs": {"last_refresh": "emoji 👍🏽 mix"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"last_refresh": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "key_name-1", "title": "ünïcödé"}], "kwargs": {"api_key": "a..b", "last_refresh": "a:b:c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "a😀b😀c", "10": "a..b"}], "kwargs": {"last_refresh": "ns:key.path"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "./x/**/*.jsonHello World", "title": "emoji 👍🏽 mix"}], "kwargs": {"api_key": "tab\tseparated", "last_refresh": "b\tse"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"last_refresh": "a😀b😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": {"b": "c"}}], "kwargs": {"last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "a", "last_refresh": "hello world"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"a": "{name} has {count} items"}], "kwargs": {"api_key": "emoji 👍🏽 mix", "last_refresh": "a..b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "key_name-1", "title": "line1\nline2"}], "kwargs": {"api_key": "a..b", "last_refresh": "emoji 👍🏽 mix"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"api_key": "{name} has {count} items", "last_refresh": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "tab\tseparated", "home": "İstanbul", "nav": "emoji 👍🏽 mix"}], "kwargs": {"api_key": "a..ba😀b😀c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "ns:key.path", "a.b": "ab", "a": "key_name-1abc"}], "kwargs": {"api_key": "ab"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "😀", "a.b": "abc", "ünï": "ab"}], "kwargs": {}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "😀"}], "kwargs": {"api_key": "ünïcödé", "last_refresh": "emoji 👍🏽 mix日本語のテキスト"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "İstanbul"}], "kwargs": {"last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"ünï": "a:b:c.leading"}], "kwargs": {"api_key": "日本語のテキスト", "last_refresh": "hellohello world"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"10": "abc"}], "kwargs": {"api_key": "e", "last_refresh": "line1\nline2"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [0], "kwargs": {"api_key": "hello world", "last_refresh": "ΣΊΣΥΦΟΣ"}, "error": "TypeError: 'int' object is not subscriptable"}
+{"fn": "build_auth_dot_json", "args": [{"title": "﻿bom", "a.b": "日本語のテキスト", "b": "src/a/b.ts"}], "kwargs": {"api_key": "./x/**/*.json", "last_refresh": "*/*"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [[]], "kwargs": {"api_key": "/**/*", "last_refresh": "./x/**/*.json"}, "error": "TypeError: list indices must be integers or slices, not str"}
+{"fn": "build_auth_dot_json", "args": [{"a.b": ""}], "kwargs": {"api_key": "a.b.c", "last_refresh": "a.b."}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{}], "kwargs": {"last_refresh": "ΣΊΣΥΦΟΣ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"😀": "İstanbul"}], "kwargs": {"api_key": "ab", "last_refresh": ":line1\nline2"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"home": "line1\nline2", "b": "😀"}], "kwargs": {"last_refresh": "{name} has {count} items"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "hello world", "😀": "src/a/b.ts", "10": ""}], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": "  padded  "}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "héllo wörld", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "👍🏽 thumbs", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "日本語", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "é", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "İstanbul", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "straße", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "ılık ırmak", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "👨‍👩‍👧 family", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a b", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "ΣΊΣΥΦΟΣ", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "﻿bom", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a²b x½ y①", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "aⅠb Ⅻ", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a𐐀b 𝐀bc", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "कि ٣٤", "last_refresh": "tab\tseparated"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "héllo wörld"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "👍🏽 thumbs"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "日本語"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": ""}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "é"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "İstanbul"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "straße"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "ılık ırmak"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "👨‍👩‍👧 family"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "a b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "ΣΊΣΥΦΟΣ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "a😀b"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "﻿bom"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "a²b x½ y①"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "aⅠb Ⅻ"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "a𐐀b 𝐀bc"}, "error": "KeyError: 'id_token'"}
+{"fn": "build_auth_dot_json", "args": [{"b": "Hello World"}], "kwargs": {"api_key": "a😀b😀ca:b:c", "last_refresh": "कि ٣٤"}, "error": "KeyError: 'id_token'"}

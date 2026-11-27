@@ -201,3 +201,25 @@ def build_auth_dot_json(
         },
         "last_refresh": last_refresh,
     }
+# >>> rust-anything: oauth-rs is on. `rust-anything disable ../rust/codex-oauth-rs` removes this block.
+def _rust_anything_oauth_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_OAUTH") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../rust/codex-oauth-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("oauth_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["extract_account_id"]})
+
+
+_rust_anything_oauth_rs()
+del _rust_anything_oauth_rs
+# <<< rust-anything: oauth-rs

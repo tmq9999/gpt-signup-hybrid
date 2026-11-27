@@ -1,0 +1,83 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "D:\\GeminiWorkspaceNew\\GPT_Tool\\gpt_signup_hybrid-3.0.0\\gpt_signup_hybrid-3.0.0",
+  "unit": "codex_auth/oauth.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "oauth-rs",
+  "exports": [
+    {
+      "name": "extract_account_id",
+      "file": "codex_auth/oauth.py",
+      "line": 167,
+      "params": [
+        {
+          "name": "id_token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "build_auth_dot_json",
+      "file": "codex_auth/oauth.py",
+      "line": 178,
+      "params": [
+        {
+          "name": "tokens",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "api_key",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "last_refresh",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "build_authorize_url",
+      "file": "codex_auth/oauth.py",
+      "line": 36,
+      "reason": "accepts custom PkceCodes Python dataclass"
+    },
+    {
+      "name": "exchange_code_for_tokens",
+      "file": "codex_auth/oauth.py",
+      "line": 64,
+      "reason": "performs HTTP token exchange via httpx"
+    },
+    {
+      "name": "obtain_api_key",
+      "file": "codex_auth/oauth.py",
+      "line": 116,
+      "reason": "performs HTTP token exchange via httpx"
+    }
+  ]
+}

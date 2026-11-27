@@ -74,7 +74,7 @@ def _parse_dt(value: Any) -> datetime | None:
     return None
 
 
-def _extract_otp(subject: str, body: str) -> str | None:
+def extract_otp(subject: str, body: str) -> str | None:
     """Tìm code 6 chữ số trong subject + body."""
     cleaned = re.sub(r"<[^>]*>", " ", f"{subject}\n{body}")
     cleaned = re.sub(r"https?://\S+", " ", cleaned)
@@ -82,6 +82,9 @@ def _extract_otp(subject: str, body: str) -> str | None:
     if not match:
         return None
     return match.group(1) or match.group(2)
+
+
+_extract_otp = extract_otp
 
 
 def _sort_messages_newest_first(messages: list[dict[str, Any]]) -> None:
@@ -104,10 +107,13 @@ def _sort_messages_newest_first(messages: list[dict[str, Any]]) -> None:
         )
 
 
-def _is_openai_sender(sender: str) -> bool:
+def is_openai_sender(sender: str) -> bool:
     """Filter mail từ OpenAI để tránh nhặt nhầm OTP của dịch vụ khác."""
     s = (sender or "").lower()
     return any(d in s for d in ("openai.com", "auth.openai.com", "noreply@openai", "tm.openai.com"))
+
+
+_is_openai_sender = is_openai_sender
 
 
 class MailProvider(Protocol):
@@ -237,7 +243,7 @@ class WorkerMailProvider:
                                 msg.get("bodyText") or msg.get("text") or msg.get("body")
                                 or msg.get("htmlBody") or msg.get("content") or msg.get("html") or ""
                             )
-                            code = _extract_otp(subject, str(body))
+                            code = extract_otp(subject, str(body))
                             if code:
                                 log(f"[otp:worker] found {code} (attempt {attempt})")
                                 return code
@@ -311,7 +317,7 @@ class WorkerMailProvider:
                         msg.get("bodyText") or msg.get("text") or msg.get("body")
                         or msg.get("htmlBody") or msg.get("content") or msg.get("html") or ""
                     )
-                    code = _extract_otp(subject, str(body))
+                    code = extract_otp(subject, str(body))
                     if code and code not in seen:
                         seen.add(code)
                         codes.append(code)
@@ -661,8 +667,8 @@ class OutlookMailProvider:
                         subject = msg.get("subject") or ""
                         body_obj = msg.get("body") or {}
                         body = body_obj.get("content") or msg.get("bodyPreview") or ""
-                        code = _extract_otp(subject, body)
-                        if code and (_is_openai_sender(sender) or "openai" in subject.lower()):
+                        code = extract_otp(subject, body)
+                        if code and (is_openai_sender(sender) or "openai" in subject.lower()):
                             log(f"[otp:outlook] found {code} (sender={sender} attempt {attempt})")
                             return code
                         elif code:
@@ -852,10 +858,10 @@ class DongVanFBOutlookProvider:
                                     continue
                                 code = str(msg.get("code") or "").strip()
                                 if not (code and len(code) == 6 and code.isdigit()):
-                                    code = _extract_otp(subject, str(msg.get("message") or "")) or ""
+                                    code = extract_otp(subject, str(msg.get("message") or "")) or ""
                                 if not code:
                                     continue
-                                if not (_is_openai_sender(sender) or "openai" in subject.lower()):
+                                if not (is_openai_sender(sender) or "openai" in subject.lower()):
                                     log(
                                         f"[otp:dongvanfb] suspicious code {code} "
                                         f"from {sender!r} — skip (non-OpenAI sender)"
@@ -1285,3 +1291,25 @@ def build_provider_dongvanfb(
 ) -> DongVanFBOutlookProvider:
     parsed = OutlookCombo.parse(combo)
     return DongVanFBOutlookProvider(combo=parsed, proxy=proxy)
+# >>> rust-anything: mail-providers-rs is on. `rust-anything disable ./rust/mail-providers-rs` removes this block.
+def _rust_anything_mail_providers_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_MAIL_PROVIDERS") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/mail-providers-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("mail_providers_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["extract_otp", "is_openai_sender"]})
+
+
+_rust_anything_mail_providers_rs()
+del _rust_anything_mail_providers_rs
+# <<< rust-anything: mail-providers-rs
