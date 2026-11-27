@@ -3783,3 +3783,150 @@ body {
 .gmail94-count-wrap .input-group {
   width: min(320px, 100%);
 }
+
+/* ── Eligible Coupon & Payment Method Badges (Post-Reg Check) ─────── */
+.coupon-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-left: 2px;
+}
+
+.coupon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+  user-select: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.coupon-badge .cb-icon {
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.coupon-badge .cb-gpay-g {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-weight: 800;
+  font-size: 8.5px;
+}
+
+/* 🎁 TRIAL 0Đ — Bright emerald green pill */
+.coupon-badge.badge-trial-0d {
+  background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+  color: #ffffff;
+  border-color: #4ade80;
+}
+
+/* 🌸 MOMO TRIAL 0Đ — Pink-magenta to emerald gradient pill (row 18 style) */
+.coupon-badge.badge-momo-trial {
+  background: linear-gradient(90deg, #d946ef 0%, #ec4899 68%, #22c55e 100%);
+  color: #ffffff;
+  border-color: #f472b6;
+}
+
+/* 🍎 APPLE PAY — Slate pill with red accent */
+.coupon-badge.badge-apple-pay {
+  background: #334155;
+  color: #f1f5f9;
+  border-color: #475569;
+}
+
+/* G GPAY — Blue pill */
+.coupon-badge.badge-gpay {
+  background: #1d4ed8;
+  color: #eff6ff;
+  border-color: #3b82f6;
+}
+
+/* 💳 CARD — Purple pill */
+.coupon-badge.badge-card {
+  background: #5b21b6;
+  color: #ede9fe;
+  border-color: #7c3aed;
+}
+
+/* 🔗 LINK — Teal/cyan pill */
+.coupon-badge.badge-link {
+  background: #115e59;
+  color: #ccfbf1;
+  border-color: #14b8a6;
+}
+
+/* GOPAY / PAYPAL / UPI / TEAM 0Đ */
+.coupon-badge.badge-gopay {
+  background: #065f46;
+  color: #a7f3d0;
+  border-color: #10b981;
+}
+
+.coupon-badge.badge-paypal {
+  background: #1e3a8a;
+  color: #bfdbfe;
+  border-color: #3b82f6;
+}
+
+.coupon-badge.badge-upi {
+  background: #7c2d12;
+  color: #fed7aa;
+  border-color: #f97316;
+}
+
+.coupon-badge.badge-team-trial {
+  background: linear-gradient(135deg, #0284c7 0%, #22c55e 100%);
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+
+/* Success output header badge filter buttons (e.g. 💳 Card ( 10 )) */
+.success-badge-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-badge-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-h-sm);
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, transform 0.1s;
+}
+
+.btn-badge-filter:hover {
+  border-color: var(--border-strong);
+  background: var(--border);
+}
+
+.btn-badge-filter.is-active {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px rgba(123, 216, 143, 0.35);
+}

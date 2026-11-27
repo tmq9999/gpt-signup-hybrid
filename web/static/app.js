@@ -158,6 +158,7 @@
     logPane: $('log-pane'),
     logTarget: $('log-target'),
     successPane: $('success-pane'),
+    successBadgeFilters: $('success-badge-filters'),
     errorPane: $('error-pane'),
     btnCopySuccess: $('btn-copy-success'),
     btnCopyError: $('btn-copy-error'),
@@ -414,6 +415,35 @@
     return count;
   }
 
+  // ── Coupon & Payment Method Badges ────────────────────────────────
+  const COUPON_BADGE_SPECS = Object.freeze({
+    trial_0d:   { cls: 'badge-trial-0d',   iconHtml: '<span class="cb-icon">🎁</span>', label: 'TRIAL 0Đ',      filterLabel: '🎁 Trial 0Đ' },
+    momo_trial: { cls: 'badge-momo-trial', iconHtml: '<span class="cb-icon">🌸</span>', label: 'MOMO TRIAL 0Đ', filterLabel: '🌸 MoMo 0Đ' },
+    apple_pay:  { cls: 'badge-apple-pay',  iconHtml: '<span class="cb-icon">🍎</span>', label: 'APPLE PAY',     filterLabel: '🍎 Apple Pay' },
+    gpay:       { cls: 'badge-gpay',       iconHtml: '<span class="cb-gpay-g">G</span>', label: 'GPAY',         filterLabel: 'G GPay' },
+    card:       { cls: 'badge-card',       iconHtml: '<span class="cb-icon">💳</span>', label: 'CARD',          filterLabel: '💳 Card' },
+    link:       { cls: 'badge-link',       iconHtml: '<span class="cb-icon">🔗</span>', label: 'LINK',          filterLabel: '🔗 Link' },
+    gopay:      { cls: 'badge-gopay',      iconHtml: '',                                label: 'GOPAY',         filterLabel: 'GoPay' },
+    paypal:     { cls: 'badge-paypal',     iconHtml: '',                                label: 'PAYPAL',        filterLabel: 'PayPal' },
+    upi:        { cls: 'badge-upi',        iconHtml: '',                                label: 'UPI',           filterLabel: 'UPI' },
+    team_trial: { cls: 'badge-team-trial', iconHtml: '<span class="cb-icon">👥</span>', label: 'TEAM 0Đ',       filterLabel: '👥 Team 0Đ' },
+  });
+
+  let activeSuccessBadgeFilter = ''; // '' = all, or badge key
+
+  function renderCouponBadges(badges) {
+    if (!Array.isArray(badges) || badges.length === 0) return '';
+    const items = badges.map((key) => {
+      const spec = COUPON_BADGE_SPECS[key];
+      if (!spec) {
+        return `<span class="coupon-badge">${escHtml(String(key).toUpperCase())}</span>`;
+      }
+      return `<span class="coupon-badge ${spec.cls}" title="${escHtml(spec.label)}">${spec.iconHtml}<span class="cb-text">${escHtml(spec.label)}</span></span>`;
+    });
+    return `<span class="coupon-badges">${items.join('')}</span>`;
+  }
+  window.GptUi = Object.assign(window.GptUi || {}, { renderCouponBadges });
+
   // ── Render job list ──────────────────────────────────────────────
   function renderJobs() {
     if (state.order.length === 0) {
@@ -434,12 +464,13 @@
       const displayEmail = (j.mail_mode === 'gmail94' && !j.mail_order_id)
         ? `Gmail94 slot ${idx + 1}`
         : j.email;
+      const couponBadgesHtml = renderCouponBadges(j.coupon_badges);
       return `
         <div class="${cls}" data-id="${escHtml(id)}">
           <div class="job-index">${idx + 1}</div>
           <div class="job-status status-${escHtml(j.status)}">${escHtml(j.status)}</div>
           <div class="job-main">
-            <div class="job-email" title="${escHtml(displayEmail)}">${escHtml(displayEmail)}<span class="badge-mode badge-mode-${escHtml(j.mail_mode || 'outlook')}">${escHtml(j.mail_mode || 'outlook')}</span></div>
+            <div class="job-email" title="${escHtml(displayEmail)}"><span class="job-email-text">${escHtml(displayEmail)}</span><span class="badge-mode badge-mode-${escHtml(j.mail_mode || 'outlook')}">${escHtml(j.mail_mode || 'outlook')}</span>${couponBadgesHtml}</div>
           </div>
           <div class="job-duration">${escHtml(fmtDuration(j.duration))}</div>
           <div class="job-actions">
@@ -514,28 +545,65 @@
   function renderOutputs() {
     const successLines = [];
     const errorLines = [];
+    const badgeCounts = {};
+
     for (const id of state.order) {
       const j = state.jobs.get(id);
       if (!j) continue;
       const sec = secretsCache.get(id) || {};
       const password = sec.password || '';
       const secret = sec.secret || '';
+      const badges = Array.isArray(j.coupon_badges) ? j.coupon_badges : [];
+
       if (j.status === 'success' && secret) {
-        successLines.push(`${j.email}|${password}|${secret}`);
+        for (const b of badges) {
+          badgeCounts[b] = (badgeCounts[b] || 0) + 1;
+        }
+        if (!activeSuccessBadgeFilter || badges.includes(activeSuccessBadgeFilter)) {
+          successLines.push(`${j.email}|${password}|${secret}`);
+        }
       } else if (j.status === 'error') {
         // Signup OK nhưng 2FA fail (job.has_password=true, has_secret=false) → vẫn xuất
-        if (password) {
+        if (password && !activeSuccessBadgeFilter) {
           successLines.push(`${j.email}|${password}|no_2fa`);
         }
         errorLines.push(`${j.email}  →  ${j.error || 'unknown'}`);
       }
     }
+
+    if (activeSuccessBadgeFilter && !badgeCounts[activeSuccessBadgeFilter]) {
+      activeSuccessBadgeFilter = '';
+    }
+
+    if (dom.successBadgeFilters) {
+      const filterKeys = ['trial_0d', 'momo_trial', 'card', 'apple_pay', 'gpay', 'link', 'team_trial']
+        .filter((k) => badgeCounts[k] > 0);
+      dom.successBadgeFilters.innerHTML = filterKeys.map((k) => {
+        const spec = COUPON_BADGE_SPECS[k] || { filterLabel: k };
+        const isActive = activeSuccessBadgeFilter === k ? ' is-active' : '';
+        return `<button type="button" class="btn-badge-filter ${spec.cls || ''}${isActive}" data-badge-filter="${escHtml(k)}" title="Lọc & copy tài khoản có ${escHtml(spec.label || k)}">${escHtml(spec.filterLabel)} ( ${badgeCounts[k]} )</button>`;
+      }).join('');
+    }
+
     dom.successPane.textContent = successLines.length
       ? successLines.join('\n')
       : 'Format: email|password|secret_2fa';
     dom.errorPane.textContent = errorLines.length
       ? errorLines.join('\n')
       : 'No errors yet.';
+  }
+
+  if (dom.successBadgeFilters) {
+    dom.successBadgeFilters.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-badge-filter]');
+      if (!btn) return;
+      const key = btn.dataset.badgeFilter || '';
+      activeSuccessBadgeFilter = (activeSuccessBadgeFilter === key) ? '' : key;
+      renderOutputs();
+      if (activeSuccessBadgeFilter && dom.successPane.textContent && !dom.successPane.textContent.startsWith('Format:')) {
+        copyWithToast(dom.successPane.textContent, `Đã lọc & copy (${COUPON_BADGE_SPECS[key]?.label || key})`);
+      }
+    });
   }
 
   // ── Render log của 1 job ─────────────────────────────────────────

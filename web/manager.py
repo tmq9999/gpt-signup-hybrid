@@ -399,10 +399,30 @@ class Job:
     session_data: dict[str, Any] | None = None  # post-reg session JSON
     payment_link: str | None = None  # post-reg payment URL
     region: str | None = None  # region để fetch payment link (snapshot tại lúc add_jobs)
+    coupon_badges: list[str] = field(default_factory=list)
+    coupon_info: dict[str, Any] | None = None
     retry_count: int = 0
     created_at: float = field(default_factory=time.time)
     started_at: float | None = None
     finished_at: float | None = None
+
+    def _resolved_coupon_badges(self) -> list[str]:
+        if self.coupon_badges:
+            return list(self.coupon_badges)
+        if isinstance(self.coupon_info, dict) and isinstance(self.coupon_info.get("badges"), list):
+            return [str(b) for b in self.coupon_info["badges"] if str(b).strip()]
+        if isinstance(self.session_data, dict):
+            ci = self.session_data.get("coupon_info")
+            if isinstance(ci, dict) and isinstance(ci.get("badges"), list):
+                return [str(b) for b in ci["badges"] if str(b).strip()]
+        return []
+
+    def _resolved_coupon_info(self) -> dict[str, Any] | None:
+        if isinstance(self.coupon_info, dict):
+            return self.coupon_info
+        if isinstance(self.session_data, dict) and isinstance(self.session_data.get("coupon_info"), dict):
+            return self.session_data["coupon_info"]
+        return None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -422,6 +442,8 @@ class Job:
             "has_session": self.session_data is not None,
             "payment_link": self.payment_link,
             "region": self.region,
+            "coupon_badges": self._resolved_coupon_badges(),
+            "coupon_info": self._resolved_coupon_info(),
             "created_at": self.created_at,
             "started_at": self.started_at,
             "finished_at": self.finished_at,
@@ -1767,7 +1789,20 @@ class JobManager:
                 except Exception as exc_log:
                     _log.warning("append accounts.txt failed for %s: %s", job.email, exc_log)
 
-            if await self._persist_status(job, "success", secret=job.secret, first_code=job.first_code):
+            # Check eligible coupons & payment methods (TRIAL 0Đ, MOMO TRIAL 0Đ, APPLE PAY, GPAY, CARD, LINK)
+            await self._check_job_coupons(
+                job,
+                access_token=access_token,
+                cookies=sdata.get("cookies"),
+            )
+
+            if await self._persist_status(
+                job,
+                "success",
+                secret=job.secret,
+                first_code=job.first_code,
+                session_data=json.dumps(job.session_data, ensure_ascii=False) if job.session_data else None,
+            ):
                 job.status = "success"
                 job.finished_at = time.time()
                 self._broadcast_job(job)
@@ -2225,6 +2260,13 @@ class JobManager:
             if self._post_reg_get_session or self._post_reg_get_link:
                 await self._post_reg_steps(job, result)
 
+            # Check eligible coupons & payment methods (TRIAL 0Đ, MOMO TRIAL 0Đ, APPLE PAY, GPAY, CARD, LINK)
+            await self._check_job_coupons(
+                job,
+                access_token=result.access_token,
+                cookies=result.cookies,
+            )
+
             if await self._persist_status(
                 job, "success",
                 password=job.password, secret=job.secret,
@@ -2253,6 +2295,49 @@ class JobManager:
                 job.finished_at = time.time()
                 self._job_log(job, fatal_line, persisted=True)
                 self._broadcast_job(job)
+
+    async def _check_job_coupons(
+        self,
+        job: Job,
+        *,
+        access_token: str | None,
+        cookies: list | None,
+    ) -> None:
+        """Kiểm tra eligible coupon (TRIAL 0Đ / MOMO TRIAL 0Đ) và phương thức thanh toán sau khi xong flow."""
+        if not access_token:
+            return
+        try:
+            self._job_log(job, "[coupon] checking eligible coupons & payment methods...")
+            from coupon_check import check_account_coupons
+
+            c_info = await check_account_coupons(
+                access_token,
+                cookies=cookies,
+                proxy=getattr(job, "_active_proxy", None),
+                region=job.region or self._post_reg_link_region or "VN",
+                timeout=20.0,
+                log=lambda m: self._job_log(job, m),
+            )
+            if isinstance(c_info, dict):
+                job.coupon_info = c_info
+                job.coupon_badges = [str(b) for b in (c_info.get("badges") or []) if str(b).strip()]
+                if not isinstance(job.session_data, dict):
+                    job.session_data = {}
+                job.session_data["coupon_info"] = c_info
+                if job.session_path and Path(job.session_path).exists():
+                    try:
+                        p = Path(job.session_path)
+                        existing = json.loads(p.read_text(encoding="utf-8"))
+                        if isinstance(existing, dict):
+                            existing["coupon_info"] = c_info
+                            p.write_text(
+                                json.dumps(existing, indent=2, ensure_ascii=False),
+                                encoding="utf-8",
+                            )
+                    except Exception:
+                        pass
+        except Exception as exc:
+            self._job_log(job, f"[coupon] check skipped: {exc}")
 
     async def _post_reg_steps(self, job: Job, result: SignupResult) -> None:
         """Execute enabled post-reg toggles — song song khi cả 2 bật.
@@ -2508,6 +2593,14 @@ class SessionJob:
         pt = pt.strip()
         return pt or None
 
+    def _extract_coupon_badges(self) -> list[str]:
+        if not isinstance(self.session_data, dict):
+            return []
+        ci = self.session_data.get("coupon_info")
+        if isinstance(ci, dict) and isinstance(ci.get("badges"), list):
+            return [str(b) for b in ci["badges"] if str(b).strip()]
+        return []
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -2516,6 +2609,7 @@ class SessionJob:
             "error": self.error,
             "has_session": self.session_data is not None,
             "plan_type": self._extract_plan_type(),
+            "coupon_badges": self._extract_coupon_badges(),
             "retry_count": self.retry_count,
             "created_at": self.created_at,
             "started_at": self.started_at,
@@ -3120,7 +3214,26 @@ class SessionJobManager:
             )
 
             # strip __cookies trước khi persist DB jobs / broadcast SSE (R4.5).
+            raw_cookies = session_data.get("__cookies") if isinstance(session_data, dict) else None
             job.session_data = _strip_session_cookies(session_data)
+
+            # Check eligible coupons & payment methods cho session vừa lấy
+            access_tok = (job.session_data or {}).get("accessToken") if isinstance(job.session_data, dict) else None
+            if access_tok:
+                try:
+                    from coupon_check import check_account_coupons
+                    c_info = await check_account_coupons(
+                        str(access_tok),
+                        cookies=raw_cookies if isinstance(raw_cookies, list) else None,
+                        proxy=getattr(job, "_active_proxy", None),
+                        timeout=20.0,
+                        log=log,
+                    )
+                    if isinstance(c_info, dict) and isinstance(job.session_data, dict):
+                        job.session_data["coupon_info"] = c_info
+                except Exception as exc_cp:
+                    log(f"[coupon] check skipped: {exc_cp}")
+
             if await self._persist_status(
                 job, "success",
                 session_data=json.dumps(job.session_data, ensure_ascii=False) if job.session_data else None,

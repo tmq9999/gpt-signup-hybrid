@@ -106,6 +106,9 @@
       const planBadge = j.plan_type
         ? `<span class="plan-badge plan-${escHtml(j.plan_type.toLowerCase())}">${escHtml(j.plan_type)}</span>`
         : '';
+      const couponBadgesHtml = window.GptUi && window.GptUi.renderCouponBadges
+        ? window.GptUi.renderCouponBadges(j.coupon_badges)
+        : '';
 
       return `
         <div class="${cls}" data-id="${escHtml(id)}">
@@ -114,7 +117,7 @@
           <div class="job-main">
             <div class="job-email" title="${escHtml(j.email)}">
               <span class="job-email-text">${escHtml(j.email)}</span>
-              ${planBadge}
+              ${planBadge}${couponBadgesHtml}
             </div>
           </div>
           <div class="job-duration">${escHtml(fmtDuration(j.duration))}</div>
