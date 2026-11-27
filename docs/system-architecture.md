@@ -104,9 +104,18 @@
 │      ├─ run_signup per email                                    │
 │      └─ Save chatgpt_accounts on success                        │
 │                                                                  │
-│  Sentinel Anti-Bot:                                             │
-│  ├─ sentinel_quickjs.py (primary: QuickJS VM, ~0.2s)            │
-│  └─ sentinel_pow.py (fallback: Python FNV-1a solver)            │
+│  Sentinel Anti-Bot (3-Tier Hybrid):                             │
+│  ├─ sentinel_native.py (Tier 1: sentinel_vm.dll FFI, ~1–3ms)    │
+│  ├─ sentinel_quickjs.py (Tier 2: Node QuickJS + sdk.js)         │
+│  └─ sentinel_pow.py + sentinel-pow-rs (Tier 3: Rust PoW, 5.2x)  │
+│                                                                  │
+│  Post-Signup Coupon & Payment Eligibility:                      │
+│  ├─ coupon_check.py (read-only Plus/Team + Stripe init probe)   │
+│  └─ rust/coupon-check-rs (badge priority bitmask engine)        │
+│                                                                  │
+│  Safe Rust PyO3 Core (rust/*-rs — 10 crates, 31 functions):     │
+│  └─ totp, ua-profile, proxy-format, stripe-token, mail-otp,     │
+│     payment-link, codex-oauth, safe-email-slug, coupon, pow     │
 └────────┬──────────────────────────────────────────┬─────────────┘
          │                                          │
          ▼                                          ▼

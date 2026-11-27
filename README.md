@@ -1,357 +1,308 @@
-# gpt_signup_hybrid
+# gpt_signup_hybrid (GSH v3.0.0)
 
-Tự động hoá vòng đời tài khoản ChatGPT: **đăng ký hàng loạt → bật 2FA → lấy session → lấy QR/link thanh toán**, điều khiển qua Web UI cục bộ hoặc CLI.
+Hệ thống tự động hoá toàn diện vòng đời tài khoản ChatGPT theo kiến trúc **Hybrid Python + Safe Rust Core**:
+**đăng ký hàng loạt → giải Sentinel in-process (`sentinel_vm.dll`) → bật 2FA (TOTP) → tự động kiểm tra Coupon & phương thức thanh toán 0đ (Badge UI) → lấy Session / QR thanh toán**, điều khiển qua Web UI cục bộ hoặc CLI.
 
-> **Version:** 2.0.0 · **Runtime:** Python 3.13 · **UI:** FastAPI + static JS · **DB:** SQLite
+> **Version:** 3.0.0 · **Runtime:** Python 3.13 + Safe Rust (`rustc 1.97+`, PyO3 `abi3-py39` + `sentinel_vm.dll`) · **UI:** FastAPI + Vanilla JS (SSE realtime) · **DB:** SQLite WAL
 
 ---
 
 ## Mục lục
 
-- [Tính năng](#tính-năng)
-- [Kiến trúc](#kiến-trúc)
-- [Stack](#stack)
-- [Cài đặt nhanh](#cài-đặt-nhanh)
-- [Web UI](#web-ui)
-- [CLI](#cli)
+- [Tính năng nổi bật](#tính-năng-nổi-bật)
+- [Kiến trúc Hybrid Python + Rust](#kiến-trúc-hybrid-python--rust)
+- [Luồng đăng ký & kiểm tra Coupon 0đ](#luồng-đăng-ký--kiểm-tra-coupon-0đ)
+- [Danh sách 10 Crate Rust PyO3 (`rust-anything`)](#danh-sách-10-crate-rust-pyo3-rust-anything)
+- [Stack công nghệ](#stack-công-nghệ)
+- [Cài đặt & khởi chạy](#cài-đặt--khởi-chạy)
+- [Web UI & CLI](#web-ui--cli)
 - [Cấu hình runtime (Settings Store)](#cấu-hình-runtime-settings-store)
+- [Đóng gói Windows EXE (`GSH.exe`)](#đóng-gói-windows-exe-gshexe)
 - [Cấu trúc mã nguồn](#cấu-trúc-mã-nguồn)
-- [Mô hình dữ liệu](#mô-hình-dữ-liệu)
-- [Tích hợp ngoài](#tích-hợp-ngoài)
-- [Kiểm thử](#kiểm-thử)
+- [Kiểm thử & Gate chất lượng](#kiểm-thử--gate-chất-lượng)
+- [Tài liệu chi tiết (`docs/`)](#tài-liệu-chiến-lược--chi-tiết-docs)
 - [Bảo mật](#bảo-mật)
 
 ---
 
-## Tính năng
+## Tính năng nổi bật
 
-| Tab | Mô tả |
-|-----|-------|
-| **Reg** | Đăng ký ChatGPT hàng loạt: Camoufox (anti-detect), Multilogin (anti-detect) hoặc pure HTTP → điền form → nhận OTP từ mail provider → bật 2FA (TOTP). |
-| **Get Session** | Đăng nhập lại account → trích xuất session JSON + `accessToken`, hiển thị `planType` (free/plus/team). |
-| **UPI QR** | Lấy QR thanh toán UPI cho ChatGPT Plus India: login → tạo checkout Stripe → confirm UPI → approve loop → render QR. Tải ảnh về local (Blob), xem qua modal. |
-| **Settings** | Quản lý proxy pool (round-robin/random), test proxy, các cấu hình runtime. |
-| **iCloud HME** *(ẩn mặc định)* | Quản lý pool Apple Hide My Email, sinh email tự động cho auto-reg. |
-| **Get Link** *(ẩn mặc định)* | Lấy payment URL `pay.openai.com` cho GoPay/Stripe theo region. |
+| Phân hệ | Mô tả |
+|---|---|
+| **Reg (Batch Signup)** | Đăng ký ChatGPT song song (1 → 200 luồng): hỗ trợ **Camoufox (anti-detect)**, **Multilogin Quick Profile (CDP)** và **Pure Request (`curl_cffi` `chrome146`)**. Chuẩn hoá flow `email → create password → otp email → about you → callback → get session → enable 2FA → check coupon → Done`. |
+| **Sentinel 3-Tier Engine** | **Tầng 1 (Mặc định):** `sentinel_vm.dll` (Rust FFI in-process, ~1–3ms/challenge, giải trọn bộ 25-tuple PoW `p` + Turnstile VM `t` + Session Observer `_so` trong 1 lần gọi `/sentinel/req`). **Tầng 2:** Node QuickJS (`sdk.js` `20260810913b`). **Tầng 3:** `sentinel-pow-rs` (Rust PyO3 FNV-1a 25-tuple, nhanh hơn Python 5.2x). |
+| **Coupon & Payment Badges** | Ngay sau khi lấy `accessToken` (cả tab **Reg** và **Get Session**), tự động probe read-only `accounts/check`, `promo_campaign/check_coupon` (`plus-1-month-free`, `team-1-month-free`) và Stripe `payment_pages/{cs}/init` để gắn nhãn: `TRIAL 0Đ`, `MOMO TRIAL 0Đ`, `APPLE PAY`, `GPAY`, `CARD`, `LINK`, `GOPAY`, `PAYPAL`, `UPI`, `TEAM TRIAL`, kèm bộ lọc copy nhanh theo nhóm. |
+| **Get Session** | Đăng nhập lại tài khoản (browser hoặc pure HTTP, tích hợp cache `SessionStore` theo instance) → trích xuất session JSON, `accessToken`, `planType` (`free`/`plus`/`team`) và cập nhật badge coupon mới nhất. |
+| **UPI QR** | Lấy QR thanh toán UPI cho ChatGPT Plus India thuần HTTP: login → tạo checkout Stripe → sinh `js_checksum`/`rv_timestamp` (tăng tốc bởi `stripe-token-rs` 4.2x) → confirm UPI → render ảnh QR PNG tại local. |
+| **Settings Store** | Quản lý proxy pool (`{SID}` sticky rotation + health probe), cấu hình Multilogin, Gmail94, mail providers; lưu trữ tập trung 100% trong bảng SQLite `settings`. |
+| **iCloud HME & Get Link** | Quản lý pool Apple Hide My Email + AutoReg tự động, và trích xuất link thanh toán `pay.openai.com` / Midtrans GoPay (`payment-link-rs` nhanh hơn 4.1x). |
 
-**Cơ chế chung:**
-- **Multi-job song song** — chế độ Single / Multi 2 · 3 · 5 · 10 · 20 · 30 · 50 workers.
-- **Realtime** — toàn bộ trạng thái job + log đẩy qua SSE (`/api/sse`) tới frontend.
-- **Proxy pool** — xoay vòng, tự loại proxy chết khi gặp lỗi network.
-- **Recovery** — job đang chạy lúc restart được khôi phục từ SQLite.
+### Mail providers hỗ trợ
 
-### Mail providers
-
-| Mode | Input format |
-|------|-------------|
-| Outlook (Microsoft Graph) | `email\|password\|refresh_token\|client_id` |
-| DongVanFB Outlook | `email\|password\|refresh_token\|client_id` |
-| Cloudflare Worker | `email` (worker tự nhận OTP) |
-| Gmail Advanced | `email\|api_key` (checkgmail.live) |
+| Mode | Input format | Ghi chú |
+|---|---|---|
+| **Outlook Cascade** *(khuyến nghị)* | `email\|password\|refresh_token\|client_id` | Ưu tiên DongVanFB, tự động fallback sang Microsoft Graph khi lỗi mạng/timeout. |
+| **DongVanFB Outlook** | `email\|password\|refresh_token\|client_id` | Poll trực tiếp qua API `tools.dongvanfb.net` (đã chuẩn hoá múi giờ UTC+7). |
+| **Gmail94** | Chọn số lượng email (1–200) | Tự động kiểm tra số dư (`preflight`), mua order `chatgpt` và poll OTP qua `gmail94_integration.py`. |
+| **Cloudflare Worker** | `email` | Nhận OTP qua Worker relay logs API (dùng cho domain riêng / iCloud HME). |
+| **Gmail Advanced** | `email\|api_url` hoặc `api_url` | Poll qua API `checkgmail.live` kèm bước `pre_check` trạng thái `mail_status=live`. |
 
 ---
 
-## Kiến trúc
+## Kiến trúc Hybrid Python + Rust
 
-Monolith Python theo package, gồm 1 web runtime (FastAPI) + nhiều job manager async + repository SQLite + frontend static.
+Dự án áp dụng **Hướng A (Hybrid PyO3 Core)**: giữ tầng điều phối I/O bất đồng bộ (FastAPI, Playwright/Camoufox, Multilogin CDP, `curl_cffi`, SQLite WAL) trên Python và chuyển toàn bộ lõi tính toán CPU, mã hoá, băm, phân tích chuỗi/URL/OTP sang **Safe Rust** (`#![forbid(unsafe_code)]`).
 
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│  Frontend tĩnh (web/static/*.js + style.css) — không bundler              │
+│  Reg · Get Session · UPI QR · Settings · Coupon Badge Filters & Copy      │
+│          │ REST /api/* (X-API-Token)        │ EventSource /api/sse        │
+└──────────┼──────────────────────────────────┼────────────────────────────┘
+           ▼                                  ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│  web/server.py (FastAPI) + Job Managers (web/manager.py)                  │
+│  JobManager · SessionJobManager · UpiJobManager · LinkJobManager · HME    │
+└──────────┬──────────────────────────────────┬────────────────────────────┘
+           ▼                                  ▼
+┌────────────────────────────────────┐  ┌──────────────────────────────────┐
+│  Python Async Orchestration        │  │  Native Rust Acceleration Layer  │
+│  • signup.py / request_phase.py    │◄─┤  • sentinel_vm.dll (ctypes FFI)  │
+│  • browser_phase.py (Camoufox/MLX) │  │    PoW + Turnstile VM + _so      │
+│  • session_phase.py / mfa_phase.py │  │  • 10 PyO3 Crates (rust/*-rs)    │
+│  • coupon_check.py / payment_link  │  │    31 hàm · #![forbid(unsafe)]   │
+│  • mail_providers.py / upi_runner  │  │    6.442/6.442 cases · 10/10 gate│
+└──────────┬─────────────────────────┘  └──────────────────────────────────┘
+           ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│  SQLite WAL (runtime/data.db) — Single Source of Truth                    │
+│  settings · jobs · job_logs · outlook_combos · session_results · icloud_* │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
-┌────────────────────────────────────────────────────────────────┐
-│  Frontend tĩnh (web/static/*.js) — không bundler                 │
-│  index.html · app.js · session.js · upi.js · settings_panel.js   │
-│        │ fetch /api/*          │ EventSource /api/sse            │
-└────────┼───────────────────────┼────────────────────────────────┘
-         ▼                       ▼
-┌────────────────────────────────────────────────────────────────┐
-│  web/server.py — FastAPI app                                     │
-│  • Auth middleware (token)   • REST /api/*    • SSE mux           │
-│  • startup: hydrate Settings → apply_settings() cho managers     │
-└───┬──────────────┬───────────────┬───────────────┬──────────────┘
-    ▼              ▼               ▼               ▼
-┌────────┐  ┌────────────┐  ┌────────────┐  ┌──────────────┐
-│JobMgr  │  │SessionMgr  │  │UpiJobMgr   │  │LinkMgr/HME    │
-│(Reg)   │  │(Get Sess)  │  │(UPI QR)    │  │AutoReg        │
-└───┬────┘  └─────┬──────┘  └─────┬──────┘  └──────┬───────┘
-    ▼            ▼               ▼                ▼
-┌────────────────────────────────────────────────────────────────┐
-│  Domain layer                                                    │
-│  signup.py · session_phase.py · pay_upi_http.py · upi_runner.py  │
-│  payment_link.py · stripe_token.py · mfa_phase.py                │
-└───┬──────────────────────────────────────────────────┬─────────┘
-    ▼                                                    ▼
-┌──────────────────────┐                  ┌──────────────────────┐
-│ db/ (SQLite)         │                  │ External APIs        │
-│ engine · schema      │                  │ ChatGPT/OpenAI       │
-│ repositories         │                  │ Stripe · iCloud      │
-│ SettingsRepository   │                  │ Outlook · Worker mail│
-└──────────────────────┘                  └──────────────────────┘
-```
-
-**Luồng dữ liệu chính (ví dụ UPI QR):**
-1. `web/static/upi.js` → `POST /api/upi/jobs` (danh sách `email|password|secret`).
-2. `UpiJobManager` (`web/manager.py`) tạo job in-memory, enqueue, broadcast SSE.
-3. Worker gọi `web/upi_runner.run_upi_qr_probe()`:
-   - `session_phase.get_session_pure_request()` → login lấy `accessToken` (direct, không proxy).
-   - Tạo ChatGPT checkout → `pay_upi_http._stripe_init` → elements session.
-   - `stripe_token.extract_config_live()` sinh `js_checksum`/`rv_timestamp`.
-   - Confirm UPI theo nhiều variant → approve retry loop (rotate proxy).
-   - Trích QR image URL / `upi://` URI → render PNG bằng `qrcode`.
-4. Job lưu `qr_path` → frontend tải ảnh về Blob, hiển thị qua modal.
 
 ---
 
-## Stack
+## Luồng đăng ký & kiểm tra Coupon 0đ
+
+```text
+Email Input / Gmail94 Order
+  └─► [1] Authorize Bootstrap + Sentinel Challenge (/sentinel/req — 1 lần duy nhất/bước)
+  └─► [2] Create Account + Password (/api/accounts/user/register hoặc form password)
+  └─► [3] Send & Validate Email OTP (mail_providers + mail-providers-rs extract_otp)
+  └─► [4] About You Profile (/api/accounts/create_account: name + birthdate)
+  └─► [5] OAuth Callback & Workspace/Account Interstitial (/choose-an-account → callback)
+  └─► [6] Poll Session Readiness (/api/auth/session → session_token + accessToken)
+  └─► [7] Enroll & Activate TOTP 2FA (mfa_phase + totp-helper-rs, fail-safe persist)
+  └─► [8] Probe Coupon & Stripe Payment Methods (coupon_check + coupon-check-rs)
+  └─► [9] Lưu SQLite + runtime/sessions/accounts.txt + đẩy Badge trực tiếp lên Web UI
+```
+
+---
+
+## Danh sách 10 Crate Rust PyO3 (`rust-anything`)
+
+Toàn bộ 10 crate nằm trong `rust/`, biên dịch qua `abi3-py39`, cấm hoàn toàn `unsafe` (`#![forbid(unsafe_code)]`), tự động fallback về hàm Python gốc nếu chạy ở môi trường chưa biên dịch `.pyd` (hoặc đặt `RUST_ANYTHING_MODE=old`). Bản đồ chi tiết được duy trì tự động tại [`rust/PORT_MAP.md`](rust/PORT_MAP.md).
+
+| Crate | Module gốc | Các hàm chạy trên Rust | Cases khớp | Tăng tốc (kèm PyO3 call) |
+|---|---|---|---:|---|
+| `rust/sentinel-pow-rs` | `sentinel_pow.py` | `fnv1a_32`, `solve_pow` (**7.6x**), `generate_requirements_token` | 749 / 749 | **5.2x faster** |
+| `rust/stripe-token-rs` | `stripe_token.py` | `caesar_shift`, `stripe_encode`, `compute_js_checksum` (**6.6x**) | 690 / 690 | **4.2x faster** |
+| `rust/payment-link-rs` | `payment_link.py` | `replace_stripe_host` (**5.1x**), `extract_cs_session_id`, `is_midtrans_url` (**5.9x**), `summarize_stripe_error` (**4.9x**) | 844 / 844 | **4.1x faster** |
+| `rust/user-agent-profile-rs` | `user_agent_profile.py` | `sec_ch_ua_for_impersonate`, `user_agent_for_impersonate`, `high_entropy_client_hints`, `common_chrome_headers`, `sentinel_navigator_payload` | 908 / 908 | **3.5x faster** |
+| `rust/proxy-format-rs` | `web/proxy_format.py` | `sanitize_proxy_text`, `gen_sid`, `has_template`, `materialize_proxy`, `mask_proxy` | 905 / 905 | **3.0x faster** |
+| `rust/totp-helper-rs` | `totp_helper.py` | `normalize_secret`, `generate_code`, `time_remaining`, `provisioning_uri`, `verify_code` | 991 / 991 | **2.7x faster** |
+| `rust/mail-providers-rs` | `mail_providers.py` | `extract_otp` (**3.6x**), `is_openai_sender` | 479 / 479 | **2.6x faster** |
+| `rust/codex-oauth-rs` | `codex_auth/oauth.py` | `extract_account_id` (`--only`, **1.9x**); `build_auth_dot_json` giữ ở Python | 447 / 447 | **1.9x faster** |
+| `rust/safe-email-slug-rs` | `session_store.py` | `safe_email_slug` | 218 / 218 | **1.5x faster** |
+| `rust/coupon-check-rs` | `coupon_check.py` | `build_coupon_badges` (zero-alloc bitmask) | 211 / 211 | **1.0x** (parity) |
+
+**Tổng cộng:** **10/10 crate PASS `rust-anything gate`** · **31 hàm Rust** · **6.442 / 6.442 recorded cases khớp 100%**.
+
+---
+
+## Stack công nghệ
 
 | Thành phần | Công nghệ |
-|-----------|-----------|
-| Ngôn ngữ | Python 3.13 (backend), JS/HTML/CSS (frontend, không framework) |
-| Web | FastAPI 0.136 · Starlette · Uvicorn |
-| CLI | Typer · Rich |
-| HTTP client | curl_cffi (TLS impersonate) · httpx · requests |
-| Browser automation | Camoufox 0.4.11 (Firefox stealth) · Playwright 1.49 |
-| Validation | Pydantic 2.13 |
-| Database | SQLite (stdlib `sqlite3`, WAL) — `runtime/data.db` |
-| 2FA / QR | pyotp · qrcode[pil] |
+|---|---|
+| Backend & Orchestration | Python 3.13 · FastAPI 0.136 · Starlette · Uvicorn · Pydantic 2.13 |
+| Native Core & VM | Rust 2024 (`rustc 1.97+`) · PyO3 `0.30` (`abi3-py39`) · `sentinel_vm.dll` (`cdylib` FFI) |
+| HTTP & TLS Fingerprint | `curl_cffi` (impersonate `chrome146` đồng bộ Client Hints + UA) · `httpx` |
+| Browser Anti-Detect | Camoufox 0.4.11 · Playwright 1.49 · Multilogin X Local Launcher (CDP) |
+| Database | SQLite WAL (`runtime/data.db`, auto-migration khi khởi động) |
+| Frontend | Vanilla JS (ES6+) + CSS thuần + Server-Sent Events (`/api/sse`) |
+| 2FA & QR | `totp-helper-rs` / `pyotp` · `qrcode[pil]` |
 
 ---
 
-## Cài đặt nhanh
+## Cài đặt & khởi chạy
 
-**Yêu cầu:** Python 3.13, internet (tải deps + browser binary).
+**Yêu cầu:** Python 3.13, kết nối mạng (lần đầu tải dependencies + trình duyệt). Nếu muốn tự biên dịch lại các crate Rust từ mã nguồn: cài `rustup` (`rustc >= 1.97`) và `rust-anything`.
 
 ```bash
-# macOS / Linux
-bash setup.sh
-
 # Windows
 setup.bat
+
+# macOS / Linux
+bash setup.sh
 ```
 
-Script tự động: cài `MultiloginSDK` (editable) → tạo `.venv/` → cài `requirements.txt` → cài Playwright Firefox + Camoufox → tạo runtime dirs → khởi động Web UI tại `http://127.0.0.1:8083/`.
+**Khởi chạy Web UI (mặc định tại `http://127.0.0.1:8083/`):**
 
-**Chạy lại sau khi đã cài:**
+```powershell
+# Windows
+.\.venv\Scripts\python.exe cli.py web --host 127.0.0.1 --port 8083
 
-```bash
 # macOS / Linux
 .venv/bin/python -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
-
-# Windows
-.venv\Scripts\python -m gpt_signup_hybrid web
 ```
 
 ---
 
-## Web UI
+## Web UI & CLI
 
-Mặc định bind **loopback** `127.0.0.1:8083`. Token auth tự sinh và được inject vào trang khi truy cập qua loopback.
+### Web UI
+- Mặc định chỉ bind **loopback (`127.0.0.1:8083`)** và tự động gắn auth token vào trang.
+- Khi cần mở ra mạng nội bộ (LAN), bắt buộc truyền cờ xác nhận rõ ràng:
+  ```bash
+  .venv/bin/python -m gpt_signup_hybrid web --host 0.0.0.0 --port 8083 --unsafe-expose-network
+  ```
 
-Bind ra LAN/public phải opt-in rõ ràng (UI lộ credential + điều khiển job):
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid web --host 0.0.0.0 --unsafe-expose-network
-# → in ra AUTH TOKEN, truyền qua ?token=... trên URL
-```
-
----
-
-## CLI
+### CLI Commands
 
 ```bash
 python -m gpt_signup_hybrid <command>
 ```
 
 | Lệnh | Mô tả |
-|------|-------|
-| `web` | Khởi động Web UI (`--host`, `--port`, `--reload`, `--unsafe-expose-network`). |
-| `signup` | Đăng ký 1 account từ CLI. |
-| `enable-2fa` | Bật TOTP 2FA cho account (`--session-file`). |
-| `totp` | Sinh mã TOTP hiện tại từ base32 secret. |
-| `record` | Chạy hybrid browser recorder (debug payment flow). |
-| `pool-status` | Xem trạng thái Outlook combo pool. |
-| `import-pool` | Import combo pool vào SQLite. |
-| `migrate` | Chạy migration schema DB. |
-
-Các entry point khác:
-
-```bash
-python -m gpt_signup_hybrid.pay_upi_http   --combo 'EMAIL|PASS|SECRET'   # test UPI thuần HTTP
-python -m gpt_signup_hybrid.icloud_hme      ...                          # CLI quản lý iCloud HME
-```
+|---|---|
+| `web` | Khởi chạy Web UI (`--host`, `--port`, `--reload`, `--unsafe-expose-network`). |
+| `signup` | Đăng ký 1 tài khoản từ dòng lệnh. |
+| `enable-2fa` | Bật TOTP 2FA cho tài khoản từ file session JSON (`--session-file`). |
+| `totp` | Sinh mã TOTP 6 số hiện tại từ chuỗi Base32 secret. |
+| `pool-status` | Kiểm tra thống kê Outlook combo pool (available / used / terminal). |
+| `import-pool` | Import danh sách combo từ file text vào SQLite. |
+| `migrate` | Chạy nâng cấp schema SQLite thủ công. |
+| `record` | Mở trình ghi log/HAR phục vụ nghiên cứu luồng thanh toán. |
 
 ---
 
 ## Cấu hình runtime (Settings Store)
 
-> **Quy tắc cốt lõi:** Mọi cấu hình runtime là **single source of truth** trong bảng SQLite `settings`, truy cập qua `SettingsRepository` (`db/repositories.py`). **Không** dùng file JSON/YAML riêng, **không** dùng `localStorage` cho config.
+> **Quy tắc kiến trúc bắt buộc:** Bảng `settings` trong SQLite (`SettingsRepository` tại `db/repositories.py`) là **single source of truth** duy nhất cho mọi cấu hình runtime. Không dùng file JSON/YAML rời, không lưu cấu hình vào `localStorage`.
 
-- **Backend** đọc settings tại startup (`apply_settings()`), ghi write-through khi user đổi.
-- **Frontend** dùng `Settings.get(key)` / `Settings.save(key, value, token)` (`web/static/settings.js`).
-- **Key mới** phải thêm vào `_EXACT_KEYS` + `_validate_type_constraint()` trước khi dùng.
-- Namespace `namespace.field` (dot-separated, lowercase): `reg.headless`, `proxy.pool`, `upi.approve_retries`...
+- **Backend:** Đọc toàn bộ cấu hình lúc khởi động qua `apply_settings()`, ghi xuyên suốt (write-through) ngay khi thay đổi trên giao diện.
+- **Frontend:** Đọc/ghi qua `Settings.get(key)` và `Settings.save(key, value, token)` (`web/static/settings.js`).
+- **Thêm cấu hình mới:** Khai báo khóa dạng `namespace.field` vào `_EXACT_KEYS` và `_validate_type_constraint()` trong `db/repositories.py`.
+- File `.env` chỉ cung cấp giá trị khởi tạo ban đầu (xem [`.env.example`](.env.example)).
 
-`.env` chỉ dùng cho **bootstrap/default** (không phải runtime config):
+---
 
-```env
-BROWSER_ENGINE=camoufox
-RUNTIME_DIR=runtime
-HYBRID_MAX_CONCURRENT=2        # [1-10]
-HYBRID_JOB_TIMEOUT=240         # giây [30-600], phải > OTP timeout 180s
-HYBRID_OUTLOOK_PROXY=          # seed proxy pool (khuyến nghị cấu hình trong UI)
-ICLOUD_API_AUTH_TOKEN=         # token cho iCloud API
-GPT_SIGNUP_WEB_TOKEN=          # override web auth token (mặc định tự sinh)
+## Đóng gói Windows EXE (`GSH.exe`)
+
+Script `scripts/build_exe.py` phối hợp với `scripts/gsh.spec` tự động đóng gói:
+- Toàn bộ mã nguồn Python + giao diện tĩnh `web/static/*`
+- Native `sentinel_vm.dll` + `openai_sentinel_quickjs.js`
+- Toàn bộ 10 gói PyO3 đã biên dịch trong `rust/*/python/*`
+- Trình duyệt Chromium (tuỳ chọn) và bộ kiểm tra hạn dùng chống tua giờ (`_expire_check.py`)
+
+```powershell
+# Build bản nội bộ không giới hạn thời gian
+.\.venv\Scripts\python.exe scripts/build_exe.py --never-expire
+
+# Build bản giới hạn 48 giờ, bỏ kèm Chromium để giảm dung lượng
+.\.venv\Scripts\python.exe scripts/build_exe.py --hours 48 --no-bundle-chromium
 ```
 
-Xem đầy đủ trong [`.env.example`](.env.example).
+Ngoài ra có thể build tự động trên GitHub Actions qua workflow thủ công `.github/workflows/build-exe.yml` (xuất ra cả `GSH.exe` và bộ cài Inno Setup `GSH-Setup.exe`).
 
 ---
 
 ## Cấu trúc mã nguồn
 
-```
+```text
 gpt_signup_hybrid/
-├── __main__.py / gpt_signup_hybrid.py   # Entry: python -m gpt_signup_hybrid
-├── cli.py                  # Typer CLI (web, signup, totp, enable-2fa, migrate, ...)
-├── config.py               # Settings dataclass + .env parsing + runtime paths
-├── models.py               # Pydantic: SignupRequest, SignupResult, BrowserHandoff
+├── cli.py / __main__.py        # CLI & Web server entrypoint
+├── config.py / models.py       # Cấu hình bootstrap & Pydantic schemas
+├── user_agent_profile.py       # Đồng bộ Chrome 146 UA, GREASE Client Hints & Navigator profile
 │
-│  ── Domain: signup ──
-├── signup.py               # Orchestrator: browser/request phase → http → MFA
-├── browser_phase.py        # Phase browser (Camoufox state machine)
-├── request_phase.py        # Phase pure HTTP (curl_cffi)
-├── http_phase.py           # Trích session/access token sau browser phase
-├── session_phase.py        # Login lại + lấy session JSON
-├── mfa_phase.py            # Bật TOTP 2FA
-├── mail_providers.py       # Outlook/DongVanFB/Worker/Gmail providers
-├── outlook_pool.py         # Quản lý Outlook combo pool
-├── sentinel_*.py           # Xử lý OpenAI Sentinel challenge (PoW + QuickJS VM)
+├── signup.py                   # Điều phối luồng đăng ký + kiểm tra coupon hậu đăng ký
+├── browser_phase.py            # State machine trình duyệt (Camoufox / Multilogin CDP)
+├── request_phase.py            # State machine đăng ký thuần HTTP (curl_cffi)
+├── http_phase.py               # Trao đổi OAuth callback & lấy session/access token
+├── session_phase.py            # Đăng nhập lại + đọc thông tin gói cước tài khoản
+├── session_store.py            # Lưu trữ & tái sử dụng cookie session theo instance
+├── mfa_phase.py / totp_helper.py # Đăng ký & kích hoạt TOTP 2FA fail-safe
+├── coupon_check.py             # Kiểm tra coupon Plus/Team 0đ & phương thức thanh toán Stripe
 │
-│  ── Domain: payment ──
-├── payment_link.py         # ChatGPT checkout → Stripe → payment/GoPay URL
-├── pay_upi_http.py         # Flow UPI thuần HTTP (constants + Stripe helpers)
-├── stripe_token.py         # Trích js_checksum / rv_timestamp từ bundle Stripe
-├── record_pay_upi.py       # Hybrid recorder (debug)
+├── sentinel_native.py          # Cầu nối ctypes tới sentinel_vm.dll (in-process Rust VM)
+├── sentinel_quickjs.py         # Điều phối Sentinel 3 tầng + Node QuickJS fallback
+├── sentinel_pow.py             # Giải FNV-1a PoW 25-tuple (tăng tốc bởi sentinel-pow-rs)
 │
-├── web/
-│   ├── server.py           # FastAPI app: routes, auth middleware, startup/shutdown
-│   ├── manager.py          # JobManager · SessionJobManager · LinkJobManager · UpiJobManager
-│   ├── upi_runner.py       # Async probe lấy QR UPI cho từng account
-│   ├── sse_mux.py          # SSE fan-out đa kênh + snapshot
-│   ├── auth.py             # Token auth (header/query/cookie)
-│   ├── proxy_pool.py       # Proxy pool (round-robin/random, mark-dead)
-│   ├── mail_modes.py       # Registry mail mode cho UI/backend
-│   ├── icloud_routes.py    # Router /api/icloud/* + AutoReg
-│   └── static/             # Frontend: index.html, app.js, session.js, upi.js, ...
+├── mail_providers.py           # 5 backend lấy OTP (Worker, Outlook, DongVanFB, GmailAdv, Cascade)
+├── gmail94_integration.py      # Tích hợp cổng mua mail & nhận OTP Gmail94
+├── multilogin_integration.py   # Tích hợp Multilogin Quick Profile + Residential/ISP Proxy
+├── payment_link.py             # Lấy checkout URL pay.openai.com & GoPay Midtrans
+├── pay_upi_http.py             # Luồng thanh toán UPI QR thuần HTTP
+├── stripe_token.py             # Giải mã & tính toán js_checksum / rv_timestamp của Stripe
 │
-├── db/
-│   ├── engine.py           # DatabaseEngine: WAL, transaction, migration
-│   ├── schema.py           # DDL + migrations (CURRENT_VERSION)
-│   ├── repositories.py     # Combo/Job/Session/Settings/iCloud/ChatGptAccount repos
-│   └── __init__.py         # get_engine() · get_repos() · get_settings_repo()
-│
-├── icloud_hme/             # Apple Hide My Email: pool, generator, runner, client
-├── autoreg/                # AutoReg runner (poll HME emails → signup)
-├── codex_auth/             # Codex OAuth helper (PKCE)
-├── test/                   # Verification scripts (check_*, smoke_*, test_*)
-└── docs/                   # Tài liệu (pay_upi_runbook, upi_qr_api)
+├── rust/                       # 10 crate PyO3 Safe Rust + PORT_MAP.md + báo cáo benchmark
+├── web/                        # FastAPI server, 4 job managers, proxy pool/health, static UI
+├── db/                         # SQLite WAL engine, schema, migrations, repositories
+├── icloud_hme/ & autoreg/      # Quản lý Apple Hide My Email & tự động đăng ký
+├── codex_auth/                 # Công cụ lấy auth.json OAuth PKCE cho Codex CLI
+├── scripts/                    # Đóng gói GSH.exe (build_exe.py, gsh.spec, installer.iss)
+├── test/                       # Toàn bộ script kiểm thử (syntax, parity, flow, smoke)
+└── docs/                       # Bộ tài liệu kiến trúc, vận hành và quy chuẩn mã nguồn
 ```
 
 ---
 
-## Mô hình dữ liệu
+## Kiểm thử & Gate chất lượng
 
-SQLite single-file `runtime/data.db`, schema versioned trong `db/schema.py`:
+Theo quy chuẩn dự án (`AGENTS.md`), mọi bước kiểm tra đều thực thi qua file kiểm thử trong `test/` (không chạy lệnh `python -c` ad-hoc):
 
-| Bảng | Vai trò |
-|------|---------|
-| `settings` | Single source of truth cho runtime config (KV, JSON value). |
-| `jobs` + `job_logs` | Job lifecycle (signup/session/link) + log dòng. |
-| `outlook_combos` | Outlook combo pool + trạng thái sử dụng. |
-| `session_results` | Session JSON + MFA pending state. |
-| `chatgpt_accounts` | Account tạo bởi AutoReg. |
-| `icloud_accounts` · `icloud_emails` · `icloud_audit_log` · `pool_state` | iCloud HME pool. |
+```powershell
+# Kiểm tra cú pháp AST toàn bộ dự án (366+ file Python)
+.\.venv\Scripts\python.exe test/syntax_check.py
 
-> **Lưu ý:** UPI QR job là **in-memory** (`UpiJobManager`), không persist DB — vòng đời ngắn, chạy lại được. QR PNG lưu tạm tại `runtime/upi_qr/`.
+# Kiểm tra luồng đăng ký mới, wire headers & sentinel_vm.dll FFI
+.\.venv\Scripts\python.exe test/check_register_flow_upgrade.py
 
----
+# Kiểm tra logic dò coupon & gắn badge thanh toán trên UI/Manager
+.\.venv\Scripts\python.exe test/check_coupon_badges.py
 
-## Tích hợp ngoài
+# Kiểm tra hoạt động end-to-end của các crate Rust PyO3 (Wave 1 & Wave 2)
+.\.venv\Scripts\python.exe test/check_wave1_rust_ports.py
+.\.venv\Scripts\python.exe test/check_wave2_rust_ports.py
 
-| Dịch vụ | Module | Mục đích |
-|---------|--------|----------|
-| ChatGPT / OpenAI | `browser_phase`, `request_phase`, `session_phase` | Signup, login, session, sentinel. |
-| Stripe | `pay_upi_http`, `payment_link`, `stripe_token` | Checkout, elements, confirm UPI, token. |
-| Apple iCloud HME | `icloud_hme/client`, `icloud_hme/session` | Sinh/quản lý Hide My Email. |
-| Microsoft Graph / DongVanFB | `mail_providers` | Poll OTP Outlook. |
-| Cloudflare Worker / Gmail | `mail_providers` | Poll OTP qua worker/API. |
-| Multilogin Local Launcher + Cloud API | `multilogin_integration` | Mở Quick Profile Mimic cho mỗi signup và điều khiển qua CDP; sinh proxy residential. |
+# Kiểm tra tính tương thích console Windows cp1252 của trình đóng gói EXE
+.\.venv\Scripts\python.exe test/check_build_exe_ascii_safe.py
 
-
-### Multilogin signup mode
-
-**Điều kiện:** Multilogin desktop/agent đang chạy, Python 3.11+, đã chạy `setup.bat` (hoặc `setup.sh`) để cài `MultiloginSDK` (`MULTILOGIN_SDK_PATH` hoặc thư mục `./MultiloginSDK`).
-
-**Các bước:**
-1. Vào **Settings → Multilogin**: nhập automation token của workspace, chọn chế độ proxy, bấm **Test / Refresh**, rồi **Lưu**.
-   Chưa có automation token (token trong Multilogin → Info → API token chỉ sống ~1 giờ): ở khối **Tạo automation token**, dán API token tạm, chọn thời hạn rồi bấm **Tạo automation token**.
-   Server đổi nó thành automation token và lưu vào Settings, không hiển thị lại.
-2. Ở tab **Reg**, chọn **Multilogin (anti-detect)** và chạy job như thường.
-
-**Docker:** image cài `MultiloginSDK` từ build context. Trước `docker compose build`, clone SDK cạnh `Dockerfile`:
-`git clone https://github.com/tmq9999/MultiloginSDK.git MultiloginSDK` (repo private, cần quyền truy cập).
-Thiếu thư mục này build sẽ fail.
-
-Token được lưu trong Settings Store (SQLite, key `multilogin.token`), không đọc từ biến môi trường và không hiển thị lại sau khi lưu (chỉ hiện 4 ký tự cuối).
-
-**Chế độ proxy:**
-
-| Chế độ | Hành vi |
-|--------|---------|
-| Proxy tự dùng | Dùng proxy pool của tab Reg. |
-| Multilogin Residential | Sinh proxy `gate.multilogin.com` mới cho mỗi job, tính vào traffic của gói; country/protocol/session cấu hình được. |
-| Multilogin ISP | Chọn từ danh sách ISP proxy của workspace; mỗi ISP chỉ chạy một job tại một thời điểm. Chưa kiểm thử thật. |
-
-Proxy tự dùng với Multilogin nên có dạng `socks5://user:pass@host:port` khi nhà cung cấp hỗ trợ, vì HTTP proxy có xác thực có thể bị trình duyệt Multilogin từ chối với `ERR_INVALID_AUTH_CREDENTIALS`.
-
-**Vòng đời:** mỗi job mở một Quick Profile tạm thời (không tạo/xóa profile) và luôn stop khi job kết thúc, lỗi hoặc bị hủy. Quick Profile luôn chạy ẩn (`is_headless=True`), không phụ thuộc cấu hình headless của job.
-
-**Lỗi preflight** (kiểm tra trước khi queue job và trước khi Gmail94 mua mail):
-
-| Mã | Ý nghĩa |
-|----|---------|
-| `token_missing` | Chưa lưu token trong Settings. |
-| `launcher_unavailable` | Không kết nối được Launcher; hãy mở Multilogin desktop. |
-| `unauthorized` | Token sai hoặc hết hạn. |
-| `invalid_proxy` | Proxy tự dùng sai định dạng. |
-| `proxy_not_found` | ISP proxy đã chọn không còn trong workspace. |
-| `proxy_expired` | ISP proxy đã hết hạn. |
-| `proxy_in_use` | ISP proxy đang chạy job khác. |
-| `proxy_traffic_exhausted` | Hết traffic residential của gói. |
-| `proxy_generate_failed` | Generate Proxy thất bại. |
-| `profile_start_failed` | Launcher không khởi động được Quick Profile. |
-| `cdp_connect_failed` | Không kết nối CDP vào browser đã mở. |
-
----
-
-## Kiểm thử
-
-Toàn bộ verification script nằm trong `test/`, chạy trực tiếp bằng file (không inline `python -c`):
-
-```bash
-.venv/bin/python test/check_upi_module_imports.py    # 12 unit check module UPI
-.venv/bin/python test/smoke_upi_server_boot.py       # 12 integration check FastAPI TestClient
+# Chạy cổng kiểm định Rust (fmt, clippy, forbid(unsafe), cargo test, diff 100% cases)
+rust-anything gate rust/<ten-crate>
 ```
 
-Quy ước đặt tên: `check_<scope>.py` (check chức năng), `smoke_<scope>.py` (smoke integration), `test_<scope>.py` (unit/pytest), `probe_<scope>.py` (research).
+---
+
+## Tài liệu chiến lược & chi tiết (`docs/`)
+
+- [`docs/README.md`](docs/README.md) — Chỉ mục tài liệu toàn dự án.
+- [`docs/rust-hybrid-core.md`](docs/rust-hybrid-core.md) — Kiến trúc chi tiết lõi Rust (`sentinel_vm.dll` + 10 crate PyO3, hướng dẫn build/enable/disable).
+- [`docs/system-architecture.md`](docs/system-architecture.md) — Sơ đồ kiến trúc hệ thống, luồng dữ liệu, cơ chế Sentinel & Coupon Badge.
+- [`docs/codebase-summary.md`](docs/codebase-summary.md) — Bản đồ module và phân tách trách nhiệm.
+- [`docs/project-overview-pdr.md`](docs/project-overview-pdr.md) — Tổng quan sản phẩm & yêu cầu kỹ thuật (PDR v3.0.0).
+- [`docs/deployment-guide.md`](docs/deployment-guide.md) — Hướng dẫn triển khai Local, LAN, Docker và đóng gói EXE.
+- [`docs/code-standards.md`](docs/code-standards.md) — Quy chuẩn mã nguồn Python, Rust PyO3, Settings Store & GitNexus.
+- [`docs/project-roadmap.md`](docs/project-roadmap.md) — Lộ trình phát triển và lịch sử phiên bản tới v3.0.0.
 
 ---
 
 ## Bảo mật
 
-- **Auth token** gate toàn bộ `/api/*` (header `X-API-Token`, query `?token=`, hoặc cookie `gsh_token`).
-- **Loopback-first** — bind ra ngoài phải `--unsafe-expose-network`.
-- **Redact** — proxy pool, API key, worker config, auth token được che trong audit log.
-- **Proxy** — credential nhúng trong URL được mask khi log.
-- Đây là tool **nội bộ / cục bộ**; không có hardening cho deploy public.
+- **Xác thực bắt buộc:** Mọi route `/api/*` đều kiểm tra token (`X-API-Token`, `?token=`, hoặc cookie `gsh_token`).
+- **Loopback-first:** Mặc định chỉ lắng nghe trên `127.0.0.1`; mở ra mạng ngoài bắt buộc bật `--unsafe-expose-network`.
+- **Che giấu thông tin nhạy cảm:** Mật khẩu proxy, API key, refresh token và session JWT tự động được che (`mask_proxy` / redact) trước khi ghi log.
+- **Read-only Coupon Probe:** Bước kiểm tra coupon chỉ đọc trạng thái khuyến mãi và danh sách phương thức thanh toán từ phiên khởi tạo, tuyệt đối không tạo hoặc xác nhận giao dịch.
 
 ---
 

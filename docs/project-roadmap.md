@@ -1,8 +1,12 @@
 # Project Roadmap
 
-**Current Version:** 3.0.0 (cập nhật 2026-10-25) | **Target:** v2.5.0 (Q4 2026)
+**Current Version:** 3.0.0 (cập nhật 2026-11-27) | **Status:** Production-ready Hybrid Python + Safe Rust Core
 
-> **Cập nhật 2026-10-25:** thêm Multilogin (Quick Profile, 3 chế độ proxy) thay GPMLogin; script deploy Ubuntu 24.04 (systemd, nginx basic auth); fix `reg_mode=multilogin` không tạo profile Camoufox cục bộ (commit `204b461`); bộ test hiện có 271 test pass (theo session Kiro trước). Đối chiếu code với reverse traffic: xem [traffic-audit-2026-10-25.md](./traffic-audit-2026-10-25.md).
+> **Cập nhật 2026-11-27 (Final v3.0.0):**
+> - Chuẩn hoá toàn diện luồng đăng ký (`email → create password → otp email → about you → callback → get session → bật 2FA → check coupon → Done`), đồng bộ TLS `chrome146` + Client Hints, chỉ gọi `/sentinel/req` đúng 1 lần/bước.
+> - Tích hợp **Sentinel 3-Tier Engine** với `sentinel_vm.dll` (Rust FFI in-process ~1–3ms) làm engine chính, kèm fallback Node QuickJS và `sentinel-pow-rs`.
+> - Bổ sung bộ kiểm tra **Coupon & Phương thức thanh toán 0đ (`coupon_check.py`)** tự động gắn nhãn UI (`TRIAL 0Đ`, `MOMO TRIAL 0Đ`, `APPLE PAY`, `GPAY`, `CARD`, `LINK`, `GOPAY`, `PAYPAL`, `UPI`, `TEAM TRIAL`) và bộ lọc copy.
+> - Hoàn tất chuyển đổi **Hướng A — Hybrid Safe Rust PyO3 Core (`rust-anything`)**: **10 crate PyO3** (`#![forbid(unsafe_code)]`, **31 hàm Rust**, **6.442/6.442 recorded cases khớp 100%**, **10/10 `gate` PASS**), tự động đóng gói vào `GSH.exe` qua `scripts/gsh.spec`.
 
 ---
 

@@ -634,15 +634,26 @@ export LOGLEVEL=DEBUG
 .venv/bin/python -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
 ```
 
-### Check Dependencies
+### Check Dependencies & Verification Suite
 
-```bash
-# Verify all imports work
-.venv/bin/python -c "import gpt_signup_hybrid; print('OK')"
+> **Lưu ý:** Theo quy chuẩn dự án (`AGENTS.md`), luôn chạy các file kiểm thử trong `test/`, không chạy lệnh `python -c` inline.
 
-# Run smoke tests
-.venv/bin/python test/check_upi_module_imports.py
-.venv/bin/python test/smoke_upi_server_boot.py
+```powershell
+# Kiểm tra cú pháp AST toàn bộ dự án (366+ file Python)
+.\.venv\Scripts\python.exe test/syntax_check.py
+
+# Kiểm tra luồng đăng ký mới, wire headers & sentinel_vm.dll FFI
+.\.venv\Scripts\python.exe test/check_register_flow_upgrade.py
+
+# Kiểm tra dò coupon & badge thanh toán
+.\.venv\Scripts\python.exe test/check_coupon_badges.py
+
+# Kiểm tra 10 crate Rust PyO3 (Wave 1 & Wave 2)
+.\.venv\Scripts\python.exe test/check_wave1_rust_ports.py
+.\.venv\Scripts\python.exe test/check_wave2_rust_ports.py
+
+# Kiểm tra đóng gói EXE an toàn cp1252 trên Windows
+.\.venv\Scripts\python.exe test/check_build_exe_ascii_safe.py
 ```
 
 ---
@@ -664,13 +675,26 @@ export LOGLEVEL=DEBUG
 
 ### API Token Rotation
 
-1. Generate new token:
-   ```bash
-   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-   ```
-2. Update `.env`: `GPT_SIGNUP_WEB_TOKEN=<new-token>`
-3. Restart web server
-4. Notify users of new token
+1. Sinh chuỗi token ngẫu nhiên (32+ bytes hex/urlsafe, ví dụ bằng `openssl rand -hex 32`)
+2. Cập nhật `.env`: `GPT_SIGNUP_WEB_TOKEN=<new-token>`
+3. Khởi động lại web server
+4. Gửi token mới qua kênh bảo mật cho người vận hành
+
+---
+
+## Building Windows Standalone EXE (`GSH.exe`)
+
+Trên máy Windows (hoặc GitHub Actions workflow `.github/workflows/build-exe.yml`):
+
+```powershell
+# Đóng gói GSH.exe không giới hạn thời gian (tự gom sentinel_vm.dll + 10 crate PyO3 rust/*/python/*)
+.\.venv\Scripts\python.exe scripts/build_exe.py --never-expire
+
+# Đóng gói bản có thời hạn 24 giờ, không kèm Chromium để giảm kích thước
+.\.venv\Scripts\python.exe scripts/build_exe.py --hours 24 --no-bundle-chromium
+```
+
+Kết quả xuất ra tại `dist/GSH.exe` (và `dist/GSH-Setup.exe` nếu biên dịch tiếp `scripts/installer.iss` bằng Inno Setup 6).
 
 ---
 
@@ -758,10 +782,11 @@ sqlite3 runtime/data.db "SELECT COUNT(*) FROM jobs WHERE status = 'failed';"
 
 ### Documentation
 
-- **README.md** — Project overview
-- **CLAUDE.md** — Architecture deep-dive
-- **docs/system-architecture.md** — Technical diagrams
-- **docs/code-standards.md** — Development guidelines
+- **README.md** — Tổng quan dự án (v3.0.0)
+- **AGENTS.md** — Quy tắc kiến trúc, Settings Store, kiểm thử và GitNexus
+- **docs/rust-hybrid-core.md** — Kiến trúc lõi Rust (`sentinel_vm.dll` + 10 crate PyO3)
+- **docs/system-architecture.md** — Sơ đồ kiến trúc kỹ thuật
+- **docs/code-standards.md** — Quy chuẩn phát triển mã nguồn
 
 ### Debug Logs
 

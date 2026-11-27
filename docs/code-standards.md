@@ -526,12 +526,22 @@ Closes #42"
 
 ---
 
-## Testing Principles
+## Testing Principles & Strict Verification Rules (`AGENTS.md`)
 
-### Current State
-- Limited automated test suite (under `test/`)
-- Verification scripts (`check_*.py`, `smoke_*.py`) for sanity
-- Manual CLI/UI testing for signup flows
+### Quy tắc bắt buộc
+- **Cấm tuyệt đối** chạy lệnh inline `python -c "..."`, `python3 -c "..."`, `node -e "..."`, `bash -c "..."`, hoặc `eval` để kiểm thử hay gỡ lỗi.
+- Mọi kịch bản kiểm tra phải được lưu thành file rõ ràng trong thư mục `test/`:
+  - `test/syntax_check.py` — phân tích cú pháp AST toàn bộ file Python.
+  - `test/check_<scope>.py` — kiểm tra chức năng / parity cụ thể (ví dụ `check_register_flow_upgrade.py`, `check_coupon_badges.py`, `check_wave1_rust_ports.py`, `check_wave2_rust_ports.py`).
+  - `test/smoke_<scope>.py` — kiểm tra tích hợp khởi động server / route.
+  - `test/test_<scope>.py` — unit test chạy với `pytest`.
+
+### Quy chuẩn phát triển Crate Rust PyO3 (`rust/*`)
+- Mọi crate trong `rust/` phải giữ `#![forbid(unsafe_code)]` trong `src/port.rs`, không cảnh báo `clippy`, định dạng chuẩn `cargo fmt`.
+- Chỉ truyền các kiểu dữ liệu nguyên thuỷ / JSON / chuỗi qua ranh giới PyO3; giữ các hàm bất đồng bộ mạng (`curl_cffi`, `httpx`, `playwright`) và custom Python class ở tầng Python (`--keep`).
+- Bất kỳ thay đổi nào trên hàm đã port sang Rust phải chạy lại đầy đủ:
+  `rust-anything build` → `rust-anything diff` → `rust-anything bench` → `rust-anything gate` → `rust-anything map . --write` để cập nhật `rust/PORT_MAP.md`.
+- Trước khi sửa hàm/lớp có sẵn hoặc trước khi commit, phải chạy phân tích đồ thị `GitNexus` (`impact` và `detect-changes --scope all --repo gpt-signup-hybrid`) theo đúng hướng dẫn trong `AGENTS.md`.
 
 ### Adding Tests
 
