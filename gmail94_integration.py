@@ -35,15 +35,40 @@ try:
     )
 except ModuleNotFoundError:
     _load_sdk()
-    from gmail94 import (  # type: ignore[import-not-found,no-redef]
-        Gmail94APIError,
-        Gmail94Client,
-        Gmail94ConnectionError,
-        Gmail94Error,
-        Gmail94OTPTimeoutError,
-        Gmail94ResponseError,
-        OTPResult,
-    )
+    try:
+        from gmail94 import (  # type: ignore[import-not-found,no-redef]
+            Gmail94APIError,
+            Gmail94Client,
+            Gmail94ConnectionError,
+            Gmail94Error,
+            Gmail94OTPTimeoutError,
+            Gmail94ResponseError,
+            OTPResult,
+        )
+    except ModuleNotFoundError:
+        class Gmail94Error(Exception):  # type: ignore[no-redef]
+            pass
+
+        class Gmail94APIError(Gmail94Error):  # type: ignore[no-redef]
+            status_code: int = 0
+
+        class Gmail94ConnectionError(Gmail94Error):  # type: ignore[no-redef]
+            pass
+
+        class Gmail94OTPTimeoutError(Gmail94Error):  # type: ignore[no-redef]
+            pass
+
+        class Gmail94ResponseError(Gmail94Error):  # type: ignore[no-redef]
+            pass
+
+        class OTPResult:  # type: ignore[no-redef]
+            otp: str = ""
+
+        def Gmail94Client(_api_key: str) -> Any:  # type: ignore[misc,no-redef]
+            raise Gmail94IntegrationError(
+                "sdk_unavailable",
+                "Gmail94 SDK chưa được cài đặt trong môi trường hiện tại.",
+            )
 
 
 GMAIL94_SERVICE: Final[str] = "chatgpt"

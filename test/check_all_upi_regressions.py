@@ -57,6 +57,9 @@ def main() -> int:
         "check_upi_clear_all.py",
         "check_upi_log_format.py",
         "check_telegram_upi_feature.py",
+        "check_upi_plan_check.py",
+        "smoke_upi_plus_cache.py",
+        "smoke_upi_retry_expired_free.py",
     ]
     failed: list[str] = []
     for name in scripts:

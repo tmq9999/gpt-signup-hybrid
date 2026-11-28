@@ -30,8 +30,22 @@ __pycache__/
 .ruff_cache/
 *.log
 
-# --- Project meta / docs (không cần trong image runtime) -------------------
+# --- Project meta / docs / heavy subprojects (không cần trong image runtime) ---
 .claude/
+.gitnexus/
+.hypothesis/
+.kiro/
+.superpowers/
+JailB-AI/
+output/
+rust/
+rust_upi_bot/
+chatgpt-student-link-extractor/
+GPT_Sheerid_Auto/
+IamTest/
+sentinel_vm.dll
+*.bk
+*.bak
 plans/
 docs/
 tasks/

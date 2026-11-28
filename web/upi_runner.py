@@ -789,6 +789,13 @@ def _silent(_: str) -> None:
     """Nuốt log — dùng để tắt log nội bộ của pay_upi_http khi runner tự log."""
 
 
+def _is_sticky_proxy_url(proxy_url: str | None) -> bool:
+    if not proxy_url:
+        return True
+    low = proxy_url.lower()
+    return "-sid-" in low or "-session-" in low or "session_" in low
+
+
 class _RotatingSession:
     """AsyncSession wrapper tự hồi phục khi curl_cffi/BoringSSL raise lỗi TLS
     state (`OPENSSL_internal:invalid library`, `(35) TLS connect error`, ...).
@@ -816,13 +823,19 @@ class _RotatingSession:
     headers) qua ``__getattr__``. Wrap ``post``/``get``/``request`` bằng retry.
     """
 
-    def __init__(self, impersonate_chain: tuple[str, ...], *, log: LogFn):
+    def __init__(self, impersonate_chain: tuple[str, ...], *, log: LogFn, keep_alive: bool = False):
         if not impersonate_chain:
             raise ValueError("impersonate_chain không được rỗng")
         self._chain = list(impersonate_chain)
         self._idx = 0
         self._log = log
         self._inner: Any = None
+        self._keep_alive = keep_alive
+        self._bound_proxy: str | None = None
+
+    @staticmethod
+    def _is_sticky_proxy(proxy_url: str | None) -> bool:
+        return _is_sticky_proxy_url(proxy_url)
 
     @staticmethod
     def _AsyncSessionClass():
@@ -844,10 +857,23 @@ class _RotatingSession:
 
     async def _open_inner(self, impersonate: str) -> None:
         AsyncSessionCls = self._AsyncSessionClass()
+        opts = {} if self._keep_alive else self._no_reuse_curl_options()
         self._inner = await AsyncSessionCls(
             impersonate=impersonate,
-            curl_options=self._no_reuse_curl_options(),
+            curl_options=opts,
         ).__aenter__()
+
+    async def bind_sticky_proxy(self, proxy_url: str | None) -> None:
+        """Bật HTTP/2 keep-alive khi proxy có sticky session (-sid-), và tự động
+        đóng/mở lại kết nối sạch mỗi khi xoay sang sticky SID mới."""
+        want_keep_alive = self._is_sticky_proxy(proxy_url)
+        if self._inner is not None and proxy_url == self._bound_proxy and want_keep_alive == self._keep_alive:
+            return
+        self._bound_proxy = proxy_url
+        self._keep_alive = want_keep_alive
+        if self._inner is not None:
+            await self._close_inner()
+            await self._open_inner(self.current_impersonate)
 
     async def _close_inner(self, exc_type=None, exc=None, tb=None) -> None:
         if self._inner is not None:
@@ -885,6 +911,7 @@ class _RotatingSession:
         hiếm gặp 1 fingerprint cụ thể bị MITM/proxy chặn). KHÔNG degrade vĩnh
         viễn: ``_call_with_retry`` reset về primary ở đầu call kế tiếp."""
         await self._close_inner(type(exc), exc, exc.__traceback__)
+        self._keep_alive = False
         advanced = self._idx + 1 < len(self._chain)
         if advanced:
             self._idx += 1
@@ -2012,6 +2039,8 @@ async def run_upi_qr_probe(
             pass
 
     async with _RotatingSession(_IMPERSONATE_CHAIN, log=_safe_log) as sess:
+        if hasattr(sess, "bind_sticky_proxy"):
+            await sess.bind_sticky_proxy(first_proxy)
         while True:
             phase_idx = restart_count + 1  # 1-based
             phase_tag = f" [p{phase_idx}]" if restart_enabled else ""
@@ -2027,9 +2056,18 @@ async def run_upi_qr_probe(
             stripe_js_id = identity.stripe_js_id
 
             if restart_count > 0:
+                if proxy_pool:
+                    raw_phase_proxy = proxy_pool[restart_count % len(proxy_pool)]
+                    first_proxy = _safe_materialize(raw_phase_proxy) or first_proxy
+                    masked_first_proxy = _mask_proxy(first_proxy)
+                profile = random_india_profile()
+                if hasattr(sess, "bind_sticky_proxy"):
+                    await sess.bind_sticky_proxy(first_proxy)
                 _safe_log(_fmt_step(
                     "upi", "restart", "info",
                     f"phase {phase_idx}/{max_restarts + 1}  → new checkout session  "
+                    f"city={profile['city']}/{profile['postal_code']}  "
+                    f"proxy={masked_first_proxy}  "
                     f"approve_idx kept at {approve_index_total}/{approve_retries}",
                 ))
 
@@ -2372,19 +2410,25 @@ async def run_upi_qr_probe(
                 )
                 break
 
-            # Optional Passive Stripe Verification (only fires when Stripe sends site_key)
+            # Step 3b + Step 4 + Step 5a — Run independent tasks concurrently:
+            #   (A) Passive Stripe Verification (warm browser context, only if site_key present)
+            #   (B) Stripe elements/sessions -> tax_region sync -> ChatGPT billing snapshot
+            #   (C) Stripe bundle token-config (process-cached after 1st job)
+            step4_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=4)
+            step5_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=5)
             passive_tokens: dict[str, str] = {}
-            if passive_captcha_enabled:
-                passive_tokens = await resolve_stripe_passive_verification(
+
+            async def _task_passive_verify() -> dict[str, str]:
+                if not passive_captcha_enabled:
+                    return {}
+                return await resolve_stripe_passive_verification(
                     init_data,
                     proxy=first_proxy if proxy_from_step <= 5 else None,
                     log=_safe_log,
                 )
 
-            # Step 4 — elements/sessions + Indian tax_region sync.
-            step4_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=4)
-            try:
-                elements_data = await _stripe_elements_session(
+            async def _task_elements_and_tax() -> dict[str, Any]:
+                el_data = await _stripe_elements_session(
                     sess,
                     session_id=session_id,
                     publishable_key=publishable_key,
@@ -2393,58 +2437,47 @@ async def run_upi_qr_probe(
                     log=_silent,
                     proxies=step4_proxies,
                 )
-            except Exception as exc:  # noqa: BLE001
-                if restart_count == 0:
-                    raise
-                fatal_approve_error = (
-                    f"phase {phase_idx} elements fail: "
-                    f"{type(exc).__name__}: {str(exc)[:200]}"
+                extract_intent_secrets(el_data, intent_secrets)
+                offered_methods = extract_payment_method_types(el_data) or extract_payment_method_types(init_data)
+                _safe_log(_fmt_step(
+                    f"4/6{phase_tag}", "elements", "ok",
+                    f"session={_short(el_data.get('session_id') or '', 14)}  "
+                    + (f"methods={','.join(offered_methods[:4])}  " if offered_methods else "")
+                    + f"{_step_proxy_tag(4)}",
+                ))
+                t_data = await update_stripe_tax_region(
+                    sess,
+                    cs_id=session_id,
+                    publishable_key=publishable_key,
+                    identity=identity,
+                    elements_session_id=str(el_data.get("session_id") or ""),
+                    elements_config_id=str(el_data.get("config_id") or ""),
+                    checkout_config_id=str(init_data.get("config_id") or ""),
+                    profile=profile,
+                    proxies=step4_proxies,
                 )
-                _safe_log(_fmt_step(f"4/6{phase_tag}", "elements", "fail",
-                                    fatal_approve_error[:160]))
-                break
-            extract_intent_secrets(elements_data, intent_secrets)
-            offered_methods = extract_payment_method_types(elements_data) or extract_payment_method_types(init_data)
-            _safe_log(_fmt_step(
-                f"4/6{phase_tag}", "elements", "ok",
-                f"session={_short(elements_data.get('session_id') or '', 14)}  "
-                + (f"methods={','.join(offered_methods[:4])}  " if offered_methods else "")
-                + f"{_step_proxy_tag(4)}",
-            ))
+                if isinstance(t_data, dict):
+                    extract_intent_secrets(t_data, intent_secrets)
+                    if t_data.get("init_checksum"):
+                        init_data["init_checksum"] = t_data["init_checksum"]
+                    if t_data.get("config_id"):
+                        init_data["config_id"] = t_data["config_id"]
+                await submit_checkout_billing_snapshot(
+                    sess,
+                    access_token=access_token,
+                    identity=identity,
+                    processor_entity=processor_entity,
+                    cs_id=session_id,
+                    profile=profile,
+                    proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=2),
+                )
+                return el_data
 
-            # Sync Indian billing address & INR tax region before confirming payment page
-            tax_data = await update_stripe_tax_region(
-                sess,
-                cs_id=session_id,
-                publishable_key=publishable_key,
-                identity=identity,
-                elements_session_id=str(elements_data.get("session_id") or ""),
-                elements_config_id=str(elements_data.get("config_id") or ""),
-                checkout_config_id=str(init_data.get("config_id") or ""),
-                profile=profile,
-                proxies=step4_proxies,
-            )
-            if isinstance(tax_data, dict):
-                extract_intent_secrets(tax_data, intent_secrets)
-                if tax_data.get("init_checksum"):
-                    init_data["init_checksum"] = tax_data["init_checksum"]
-                if tax_data.get("config_id"):
-                    init_data["config_id"] = tax_data["config_id"]
-            await submit_checkout_billing_snapshot(
-                sess,
-                access_token=access_token,
-                identity=identity,
-                processor_entity=processor_entity,
-                cs_id=session_id,
-                profile=profile,
-                proxies=_proxy_for_step(first_proxy, from_step=proxy_from_step, step=2),
-            )
-
-            # Step 5a — extract Stripe token config (best-effort, chỉ phase 1).
-            step5_proxies = _proxy_for_step(first_proxy, from_step=proxy_from_step, step=5)
-            if restart_count == 0:
+            async def _task_token_config() -> Any:
+                if restart_count > 0 or token_config is not None:
+                    return token_config
                 try:
-                    token_config = await _st.extract_config_live(
+                    cfg = await _st.extract_config_live(
                         sess, log=_silent, use_cache=True,
                         fallback_dir=Path(__file__).resolve().parents[1]
                         / "runtime" / "cache" / "stripe_bundles_default",
@@ -2452,13 +2485,37 @@ async def run_upi_qr_probe(
                     )
                     _safe_log(_fmt_step(
                         "5a", "token-config", "ok",
-                        f"shift={token_config.shift}  rv={_short(token_config.rv, 8)}",
+                        f"shift={cfg.shift}  rv={_short(cfg.rv, 8)}",
                     ))
+                    return cfg
                 except _st.StripeTokenExtractError as exc:
                     _safe_log(_fmt_step(
                         "5a", "token-config", "warn",
                         f"extract fail: {str(exc)[:120]}",
                     ))
+                    return None
+
+            res_passive, res_elements, res_tok_cfg = await asyncio.gather(
+                _task_passive_verify(),
+                _task_elements_and_tax(),
+                _task_token_config(),
+                return_exceptions=True,
+            )
+            if isinstance(res_elements, BaseException):
+                if restart_count == 0:
+                    raise res_elements
+                fatal_approve_error = (
+                    f"phase {phase_idx} elements fail: "
+                    f"{type(res_elements).__name__}: {str(res_elements)[:200]}"
+                )
+                _safe_log(_fmt_step(f"4/6{phase_tag}", "elements", "fail",
+                                    fatal_approve_error[:160]))
+                break
+            elements_data = res_elements
+            if isinstance(res_passive, dict):
+                passive_tokens = res_passive
+            if not isinstance(res_tok_cfg, BaseException) and res_tok_cfg is not None:
+                token_config = res_tok_cfg
 
             # Step 5b — explicit pm_id confirm (preferred) → inline → legacy variants fallback.
             phase_confirmed = False
@@ -3027,7 +3084,7 @@ async def run_upi_qr_probe(
                 qr_source = qr_dl.get("source") or "stripe_image"
             elif upi_uri:
                 try:
-                    _render_qr_png(upi_uri, qr_out_path)
+                    await asyncio.to_thread(_render_qr_png, upi_uri, qr_out_path)
                     qr_path = str(qr_out_path)
                     qr_source = "upi_uri"
                 except Exception as exc:  # noqa: BLE001
@@ -3036,7 +3093,7 @@ async def run_upi_qr_probe(
                 qr_reason = qr_dl.get("reason") or qr_dl.get("error") or "stripe image download fail"
         elif upi_uri:
             try:
-                _render_qr_png(upi_uri, qr_out_path)
+                await asyncio.to_thread(_render_qr_png, upi_uri, qr_out_path)
                 qr_path = str(qr_out_path)
                 qr_source = "upi_uri"
             except Exception as exc:  # noqa: BLE001
@@ -3061,7 +3118,7 @@ async def run_upi_qr_probe(
         # clipboard tự động dùng ảnh đã có watermark.
         if qr_path:
             try:
-                _overlay_email_on_qr(Path(qr_path), email)
+                await asyncio.to_thread(_overlay_email_on_qr, Path(qr_path), email)
             except Exception as exc:  # noqa: BLE001
                 _safe_log(_fmt_step(
                     "qr", "overlay", "fail",

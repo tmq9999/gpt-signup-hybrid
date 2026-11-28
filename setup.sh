@@ -32,6 +32,7 @@ HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-8083}"
 GSH_DB_PATH="${GSH_DB_PATH:-runtime/data.db}"
 RUNTIME_DIR="${RUNTIME_DIR:-runtime}"
+SETUP_ONLY=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -43,8 +44,9 @@ while [ $# -gt 0 ]; do
     --db=*)     GSH_DB_PATH="${1#*=}"; shift ;;
     --runtime)  RUNTIME_DIR="$2"; shift 2 ;;
     --runtime=*) RUNTIME_DIR="${1#*=}"; shift ;;
+    --setup-only) SETUP_ONLY=1; shift ;;
     -h|--help)
-      echo "Usage: bash setup.sh [--port N] [--db PATH|name] [--host H] [--runtime DIR]"
+      echo "Usage: bash setup.sh [--port N] [--db PATH|name] [--host H] [--runtime DIR] [--setup-only]"
       echo "  --db nhận đường dẫn (vd runtime/data2.db) hoặc tên ngắn (vd db4444 → \$RUNTIME_DIR/db4444.db)"
       exit 0 ;;
     *) echo "ERROR: unknown arg: $1 (xem: bash setup.sh --help)" >&2; exit 1 ;;
@@ -112,15 +114,14 @@ echo "[2/6] Installing dependencies (pinned)..."
 .venv/bin/python -m pip install -q --upgrade pip
 .venv/bin/python -m pip install -q -r "$REQ_FILE"
 
-# Gmail94 SDK: env override first, otherwise sibling repository.
+# Gmail94 SDK (optional): env override first, otherwise sibling repository.
 GMAIL94_SRC="${GMAIL94_SDK_PATH:-$ROOT_DIR/../../Gmail94}"
-if [ ! -f "$GMAIL94_SRC/pyproject.toml" ]; then
-  echo "ERROR: Gmail94 SDK not found at $GMAIL94_SRC" >&2
-  echo "Set GMAIL94_SDK_PATH to the Gmail94 repository." >&2
-  exit 1
+if [ -f "$GMAIL94_SRC/pyproject.toml" ]; then
+  .venv/bin/python -m pip install -q -e "$GMAIL94_SRC"
+  .venv/bin/python scripts/check_gmail94_sdk.py
+else
+  echo "  [optional] Gmail94 SDK not found — skipping (gmail94 mail mode disabled)"
 fi
-.venv/bin/python -m pip install -q -e "$GMAIL94_SRC"
-.venv/bin/python scripts/check_gmail94_sdk.py
 
 # Multilogin SDK (Python >= 3.11): env override first, otherwise local MultiloginSDK folder.
 MULTILOGIN_SRC="${MULTILOGIN_SDK_PATH:-$ROOT_DIR/MultiloginSDK}"
@@ -150,40 +151,13 @@ echo "$SHIM_DIR" > "$SITE_PKG/_gpt_signup_hybrid_root.pth"
 echo "  ✓ symlink $SHIM_LINK → $ROOT_DIR"
 echo "  ✓ pth     $SITE_PKG/_gpt_signup_hybrid_root.pth → $SHIM_DIR"
 
-# 4. Playwright Firefox (driver browser) — chỉ install nếu chưa có.
-echo "[4/6] Installing Playwright Firefox (driver)..."
-.venv/bin/playwright install firefox
+# 4. Playwright Chromium + Firefox (driver browser) — chỉ install nếu chưa có.
+echo "[4/6] Installing Playwright Chromium + Firefox..."
+.venv/bin/playwright install chromium firefox
 
 # 5. Camoufox binary + GeoIP database.
-#    Binary: idempotent (skips if up-to-date).
-#    GeoIP (~66MB): cached locally, only re-download if >24h old.
 echo "[5/6] Fetching Camoufox binary + GeoIP..."
-.venv/bin/python -c "
-from camoufox.pkgman import camoufox_path
-camoufox_path(download_if_missing=True)
-print('  Camoufox binary OK')
-
-import time, shutil
-from pathlib import Path
-from camoufox.locale import MMDB_FILE, ALLOW_GEOIP
-if not ALLOW_GEOIP:
-    print('  GeoIP extra not installed, skipping')
-else:
-    cache = Path('runtime/geoip/GeoLite2-City.mmdb')
-    need_download = True
-    if cache.exists() and (time.time() - cache.stat().st_mtime) < 86400:
-        MMDB_FILE.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(cache, MMDB_FILE)
-        age_h = (time.time() - cache.stat().st_mtime) / 3600
-        print(f'  GeoIP restored from cache (age: {age_h:.1f}h)')
-        need_download = False
-    if need_download:
-        from camoufox.locale import download_mmdb
-        download_mmdb()
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(MMDB_FILE, cache)
-        print(f'  GeoIP cached to {cache}')
-"
+.venv/bin/python -m camoufox fetch
 
 # 6. .env trong chính package
 if [ ! -f ".env" ]; then
@@ -216,7 +190,15 @@ mkdir -p \
   "$RUNTIME_DIR/sessions" \
   "$RUNTIME_DIR/outlook_state" \
   "$RUNTIME_DIR/outlook_pool" \
-  "$RUNTIME_DIR/har_hybrid"
+  "$RUNTIME_DIR/har_hybrid" \
+  "$RUNTIME_DIR/upi_qr"
+
+.venv/bin/python -m gpt_signup_hybrid migrate
+
+if [ "$SETUP_ONLY" = "1" ]; then
+  echo "  ✓ Setup completed (--setup-only)."
+  exit 0
+fi
 
 echo ""
 echo "═══════════════════════════════════════════════════════════"

@@ -18,7 +18,7 @@
 
 set -u
 
-IMAGE="${IMAGE:-gsh:latest}"
+IMAGE="${IMAGE:-gpt-signup-hybrid:latest}"
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"
 
 pass=0
@@ -115,18 +115,21 @@ fi
 rm -rf "$td"
 
 # ---------------------------------------------------------------------------
-section "6. Thiếu token → compose fail-fast (Phase 2)"
-# Temp project + .env rỗng + unset shell var → \${VAR:?} phải fire.
+section "6. Token mặc định Docker Desktop & Node.js runtime"
 td2="$(mktemp -d)"
 cp "$COMPOSE_FILE" "$td2/docker-compose.yml"
 : > "$td2/.env"
-if env -u GPT_SIGNUP_WEB_TOKEN -u ICLOUD_API_AUTH_TOKEN \
-     docker compose -f "$td2/docker-compose.yml" --env-file "$td2/.env" config -q >/dev/null 2>&1; then
-  ko "thiếu GPT_SIGNUP_WEB_TOKEN nhưng config KHÔNG fail (mong đợi fail-fast)"
+if docker compose -f "$td2/docker-compose.yml" --env-file "$td2/.env" config 2>/dev/null | grep -q 'GPT_SIGNUP_WEB_TOKEN'; then
+  ok "GPT_SIGNUP_WEB_TOKEN được cấu hình sẵn cho Docker Desktop"
 else
-  ok "thiếu token → config fail-fast"
+  ko "thiếu cấu hình GPT_SIGNUP_WEB_TOKEN trong docker-compose.yml"
 fi
 rm -rf "$td2"
+if docker run --rm --entrypoint node "$IMAGE" --version >/dev/null 2>&1; then
+  ok "Node.js runtime baked sẵn cho Sentinel VM trên Linux"
+else
+  ko "Node.js runtime thiếu trong image"
+fi
 
 # ---------------------------------------------------------------------------
 section "7. xvfb-run khởi tạo display headless (Phase 1/2)"

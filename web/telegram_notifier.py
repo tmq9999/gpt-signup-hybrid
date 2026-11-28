@@ -190,6 +190,8 @@ class TelegramNotifier:
         checkout_session: str | None = None,
         return_url: str | None = None,
         payment_link: str | None = None,
+        force: bool = False,
+        out_meta: dict[str, Any] | None = None,
         log: LogFn | None = None,
     ) -> bool:
         """Gửi QR (caption gồm email masked + thời điểm hết hạn). Combo reply
@@ -205,7 +207,7 @@ class TelegramNotifier:
             if log:
                 log(msg)
 
-        if not self._enabled:
+        if not self._enabled and not force:
             return False
         if not self.configured:
             _log(_tg_line("skip", "—", "chưa cấu hình bot_token/chat_id"))
@@ -248,6 +250,8 @@ class TelegramNotifier:
         from curl_cffi.requests import AsyncSession
 
         content = path.read_bytes()
+        is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
+        is_svg = (not is_png) and (path.suffix.lower() == ".svg" or b"<svg" in content[:512].lower())
         media_field = "document" if is_svg else "photo"
         method = "sendDocument" if is_svg else "sendPhoto"
         mime_type = "image/svg+xml" if is_svg else "image/png"
@@ -270,24 +274,61 @@ class TelegramNotifier:
                 media_payload = await self._call(sess, method, data={}, multipart=mp)
             finally:
                 mp.close()
-            # ─── DISABLED: combo reply (uncomment để bật lại) ──────────────
-            # message_id = (
-            #     media_payload.get("result", {}).get("message_id")
-            #     if isinstance(media_payload.get("result"), dict) else None
-            # )
-            # reply_data: dict[str, Any] = {
-            #     "chat_id": self._chat_id,
-            #     "text": reply_text,
-            #     "parse_mode": "HTML",
-            # }
-            # if message_id is not None:
-            #     reply_data["reply_to_message_id"] = message_id
-            # await self._call(sess, "sendMessage", data=reply_data)
-            # ──────────────────────────────────────────────────────────────
-            del media_payload  # currently unused — giữ block fetch để keep
-            # parity nếu uncomment reply ở trên.
+            message_id = (
+                media_payload.get("result", {}).get("message_id")
+                if isinstance(media_payload.get("result"), dict) else None
+            )
+            if out_meta is not None and isinstance(message_id, int):
+                out_meta["message_id"] = message_id
 
         _log(_tg_line("sent", "✓", "QR only (combo reply disabled)"))
+        return True
+
+    async def notify_upi_plus_upgraded(
+        self,
+        *,
+        email: str,
+        password: str,
+        secret: str | None,
+        plan: str | None = "plus",
+        reply_to_message_id: int | None = None,
+        log: LogFn | None = None,
+    ) -> bool:
+        """Gửi thông báo xác nhận lên Plus trên Telegram (reply vào tin ảnh QR nếu có)."""
+        def _log(msg: str) -> None:
+            if log:
+                log(msg)
+
+        if not self._enabled or not self.configured:
+            return False
+
+        from curl_cffi.requests import AsyncSession
+
+        combo = f"{email}|{password}|{secret}" if secret else f"{email}|{password}"
+        text = (
+            f"✅ <b>Đã nâng cấp ChatGPT {(plan or 'plus').upper()} thành công!</b>\n"
+            f"Email: {html.escape(_mask_email(email))}\n"
+            f"<tg-spoiler><pre>{html.escape(combo)}</pre></tg-spoiler>"
+        )
+        msg_data: dict[str, Any] = {
+            "chat_id": self._chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+        }
+        if isinstance(reply_to_message_id, int) and reply_to_message_id > 0:
+            msg_data["reply_to_message_id"] = reply_to_message_id
+
+        async with AsyncSession() as sess:
+            try:
+                await self._call(sess, "sendMessage", data=msg_data)
+            except TelegramNotifyError:
+                if "reply_to_message_id" not in msg_data:
+                    raise
+                # Tin ảnh QR gốc có thể đã bị xoá trên Telegram → gửi không reply
+                msg_data.pop("reply_to_message_id", None)
+                await self._call(sess, "sendMessage", data=msg_data)
+
+        _log(_tg_line("plus-upgraded", "✓", f"notified Plus ({_mask_email(email)})"))
         return True
 
 

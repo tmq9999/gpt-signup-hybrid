@@ -363,6 +363,14 @@ from user_agent_profile import (
     WINDOWS_USER_AGENT as _USER_AGENT,
 )
 _CACHE_ROOT = Path("runtime/cache/stripe_bundles")
+_MEM_CONFIG_CACHE: tuple[float, StripeTokenConfig] | None = None
+_MEM_CONFIG_TTL_S: float = 1800.0
+
+
+def clear_config_cache() -> None:
+    """Clear in-memory StripeTokenConfig cache."""
+    global _MEM_CONFIG_CACHE
+    _MEM_CONFIG_CACHE = None
 
 
 def _cache_path(key: str) -> Path:
@@ -507,11 +515,20 @@ async def extract_config_live(
     """Combo: fetch bundles live + extract config. Idempotent qua cache.
 
     Fallback chain:
-        1. Cache live (entry_hash hit) → instant
-        2. Fetch live qua sess (đòi proxy stable)
+        0. Process-level in-memory TTL cache (30m) → 0ms, zero network/CPU
+        1. Cache live (entry_hash hit) → disk read
+        2. Fetch live qua sess
         3. Nếu live fail + `fallback_dir` cấp → đọc bundle từ disk
-           (vd HAR dump cũ) → vẫn extract được, log cảnh báo bundle có thể lỗi thời.
     """
+    global _MEM_CONFIG_CACHE
+    import time as _time
+
+    if use_cache and _MEM_CONFIG_CACHE is not None:
+        cached_ts, cached_cfg = _MEM_CONFIG_CACHE
+        if (_time.monotonic() - cached_ts) < _MEM_CONFIG_TTL_S:
+            log(f"        │ mem-cache hit: {cached_cfg}")
+            return cached_cfg
+
     try:
         cc_src, entry_src = await fetch_bundles_live(
             sess, log=log, use_cache=use_cache, proxies=proxies,
@@ -528,9 +545,6 @@ async def extract_config_live(
                 f"fallback dir {fallback_dir} không có custom_checkout bundle"
             ) from exc
         cc_src = cc_path.read_text(encoding="utf-8")
-        # Module 114 (constants) thường nằm trong ENTRY stripe.js hoặc shared
-        # bundle. Glob có thể trả nhiều file — chọn file lớn nhất (entry/shared
-        # đều >900KB; stripe-cookies-* nhỏ ~66KB cần tránh).
         entry_candidates: list[Path] = []
         for pat in ("stripe.js", "stripe-*.js", "shared-*.js", "entry.js"):
             entry_candidates.extend(fallback_dir.glob(pat))
@@ -550,6 +564,8 @@ async def extract_config_live(
 
     fallback_sources = [entry_src] if entry_src else []
     cfg = extract_config(cc_src, fallback_sources=fallback_sources)
+    if use_cache:
+        _MEM_CONFIG_CACHE = (_time.monotonic(), cfg)
     log(f"        │ config ready: {cfg}")
     return cfg
 

@@ -20,12 +20,9 @@ if not exist "%PY_EXE%" (
     exit /b 1
 )
 
-"%PY_EXE%" scripts\check_gmail94_sdk.py
+"%PY_EXE%" scripts\check_gmail94_sdk.py >nul 2>nul
 if errorlevel 1 (
-    echo [ERROR] Gmail94 SDK chua san sang.
-    echo Hay chay setup.bat hoac set GMAIL94_SDK_PATH.
-    pause
-    exit /b 1
+    echo [INFO] Gmail94 SDK khong duoc cai dat ^(che do gmail94 se tat^).
 )
 
 "%PY_EXE%" scripts\check_multilogin_sdk.py

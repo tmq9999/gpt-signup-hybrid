@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import atexit
+import concurrent.futures
+import functools
 import http.server
 import json
 import os
@@ -17,6 +20,53 @@ from _camoufox_compat import ensure_camoufox_compat
 from user_agent_profile import WINDOWS_USER_AGENT
 
 _STRIPE_ASSET_VERSION = "v37.5"
+_PW_TLS = threading.local()
+_PW_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
+    max_workers=2, thread_name_prefix="upi-pw-warm"
+)
+
+
+def _shutdown_pw_executor() -> None:
+    try:
+        _PW_EXECUTOR.shutdown(wait=False, cancel_futures=True)
+    except Exception:
+        pass
+
+
+atexit.register(_shutdown_pw_executor)
+
+
+def _acquire_warm_browser(*, use_proxy: bool) -> Any:
+    """Acquire a thread-local warm Chromium browser (proxied per-context or direct)."""
+    from playwright.sync_api import sync_playwright
+
+    pw = getattr(_PW_TLS, "pw", None)
+    if pw is None:
+        pw = sync_playwright().start()
+        _PW_TLS.pw = pw
+
+    attr_name = "browser_proxied" if use_proxy else "browser_direct"
+    browser = getattr(_PW_TLS, attr_name, None)
+    if browser is not None:
+        try:
+            if browser.is_connected():
+                return browser
+        except Exception:
+            pass
+        try:
+            browser.close()
+        except Exception:
+            pass
+
+    launch_opts: dict[str, Any] = {
+        "headless": True,
+        "args": ["--no-sandbox", "--disable-dev-shm-usage"],
+    }
+    if use_proxy:
+        launch_opts["proxy"] = {"server": "http://per-context"}
+    browser = _launch_chromium_with_fallback(pw, launch_opts)
+    setattr(_PW_TLS, attr_name, browser)
+    return browser
 
 
 def _launch_chromium_with_fallback(pw: Any, launch_opts: dict[str, Any]) -> Any:
@@ -234,31 +284,25 @@ def _run_passive_verification_sync(
         srv_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         srv_thread.start()
 
-        pw = None
-        browser = None
         context = None
         try:
-            pw = sync_playwright().start()
-            launch_opts: dict[str, Any] = {
-                "headless": True,
-                "args": ["--no-sandbox", "--disable-dev-shm-usage"],
-            }
             pw_proxy = _to_playwright_proxy(proxy)
+            browser = _acquire_warm_browser(use_proxy=bool(pw_proxy))
+            ctx_opts: dict[str, Any] = {
+                "viewport": {"width": 1280, "height": 960},
+                "user_agent": WINDOWS_USER_AGENT,
+                "locale": locale or "en-IN",
+                "timezone_id": "Asia/Kolkata",
+                "extra_http_headers": {"Accept-Language": "en-IN,en;q=0.9"},
+            }
             if pw_proxy:
-                launch_opts["proxy"] = pw_proxy
-            browser = _launch_chromium_with_fallback(pw, launch_opts)
-            context = browser.new_context(
-                viewport={"width": 1280, "height": 960},
-                user_agent=WINDOWS_USER_AGENT,
-                locale=locale or "en-IN",
-                timezone_id="Asia/Kolkata",
-                extra_http_headers={"Accept-Language": "en-IN,en;q=0.9"},
-            )
+                ctx_opts["proxy"] = pw_proxy
+            context = browser.new_context(**ctx_opts)
             page = context.new_page()
             page.goto(f"{origin}/index.html", wait_until="domcontentloaded", timeout=45000)
             deadline = time.monotonic() + max(10.0, timeout_ms / 1000.0)
             while time.monotonic() < deadline and not done_evt.is_set():
-                page.wait_for_timeout(250)
+                page.wait_for_timeout(200)
             res = state.get("result") or {}
             token = str(res.get("token") or "").strip()
             ekey = str(res.get("ekey") or "").strip()
@@ -269,15 +313,9 @@ def _run_passive_verification_sync(
         except Exception:
             return {}
         finally:
-            for obj in (context, browser):
-                if obj is not None:
-                    try:
-                        obj.close()
-                    except Exception:
-                        pass
-            if pw is not None:
+            if context is not None:
                 try:
-                    pw.stop()
+                    context.close()
                 except Exception:
                     pass
             try:
@@ -308,22 +346,29 @@ async def resolve_stripe_passive_verification(
         return {}
     if log:
         log(f"[upi] stripe passive verification requested (site_key={site_key[:12]}...)")
-    res = await asyncio.to_thread(
-        _run_passive_verification_sync,
-        site_key=site_key,
-        rqdata=rqdata,
-        proxy=proxy,
-        locale=locale,
-        timeout_ms=timeout_ms,
-    )
-    if not res and proxy:
-        res = await asyncio.to_thread(
+    loop = asyncio.get_running_loop()
+    res = await loop.run_in_executor(
+        _PW_EXECUTOR,
+        functools.partial(
             _run_passive_verification_sync,
             site_key=site_key,
             rqdata=rqdata,
-            proxy=None,
+            proxy=proxy,
             locale=locale,
             timeout_ms=timeout_ms,
+        ),
+    )
+    if not res and proxy:
+        res = await loop.run_in_executor(
+            _PW_EXECUTOR,
+            functools.partial(
+                _run_passive_verification_sync,
+                site_key=site_key,
+                rqdata=rqdata,
+                proxy=None,
+                locale=locale,
+                timeout_ms=timeout_ms,
+            ),
         )
     return res
 
@@ -346,25 +391,19 @@ def _run_browser_approve_sync(
 
     page_url = f"https://chatgpt.com/checkout/{processor_entity}/{cs_id}"
     observed: dict[str, str] = {"observation": "", "attestation": ""}
-    pw = None
-    browser = None
     context = None
     try:
-        pw = sync_playwright().start()
-        launch_opts: dict[str, Any] = {
-            "headless": True,
-            "args": ["--no-sandbox", "--disable-dev-shm-usage"],
-        }
         pw_proxy = _to_playwright_proxy(proxy)
+        browser = _acquire_warm_browser(use_proxy=bool(pw_proxy))
+        ctx_opts: dict[str, Any] = {
+            "user_agent": WINDOWS_USER_AGENT,
+            "locale": "en-IN",
+            "timezone_id": "Asia/Kolkata",
+            "ignore_https_errors": True,
+        }
         if pw_proxy:
-            launch_opts["proxy"] = pw_proxy
-        browser = _launch_chromium_with_fallback(pw, launch_opts)
-        context = browser.new_context(
-            user_agent=WINDOWS_USER_AGENT,
-            locale="en-IN",
-            timezone_id="Asia/Kolkata",
-            ignore_https_errors=True,
-        )
+            ctx_opts["proxy"] = pw_proxy
+        context = browser.new_context(**ctx_opts)
         cookies_to_set: list[dict[str, Any]] = [
             {"name": "oai-did", "value": device_id, "url": "https://chatgpt.com"},
         ]
@@ -458,15 +497,9 @@ def _run_browser_approve_sync(
     except Exception as exc:
         return {"ok": False, "http_status": None, "result": None, "error": f"{type(exc).__name__}: {str(exc)[:180]}"}
     finally:
-        for obj in (context, browser):
-            if obj is not None:
-                try:
-                    obj.close()
-                except Exception:
-                    pass
-        if pw is not None:
+        if context is not None:
             try:
-                pw.stop()
+                context.close()
             except Exception:
                 pass
 
@@ -482,13 +515,17 @@ async def browser_approve_checkout_fallback(
     timeout_ms: int = 45000,
 ) -> dict[str, Any]:
     """Run same-session browser approval fallback when HTTP approval returns blocked."""
-    return await asyncio.to_thread(
-        _run_browser_approve_sync,
-        access_token=access_token,
-        session_cookies=session_cookies,
-        device_id=device_id,
-        proxy=proxy,
-        processor_entity=processor_entity,
-        cs_id=cs_id,
-        timeout_ms=timeout_ms,
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        _PW_EXECUTOR,
+        functools.partial(
+            _run_browser_approve_sync,
+            access_token=access_token,
+            session_cookies=session_cookies,
+            device_id=device_id,
+            proxy=proxy,
+            processor_entity=processor_entity,
+            cs_id=cs_id,
+            timeout_ms=timeout_ms,
+        ),
     )

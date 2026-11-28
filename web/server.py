@@ -102,11 +102,10 @@ async def on_startup():
         session_repo=session_repo,
         settings_repo=settings_repo,
     )
-    # Initialize session + link managers with job_repo (triggers recovery)
+    # Initialize session + link + upi managers with job_repo (triggers recovery)
     get_session_manager(job_repo=job_repo)
     get_link_manager(job_repo=job_repo)
-    # UPI manager — in-memory only, không cần job_repo.
-    get_upi_manager()
+    get_upi_manager(job_repo=job_repo)
 
     # Hydrate managers với settings từ DB (R9.1, R9.2, R9.3)
     # Workers đã được schedule bởi _ensure_workers() nhưng chưa execute
@@ -2458,8 +2457,6 @@ async def notify_upi_job(job_id: str) -> JSONResponse:
     n = get_telegram_notifier()
     if not n.configured:
         raise HTTPException(400, "telegram chưa cấu hình bot_token/chat_id")
-    # Bỏ qua flag enabled — đây là endpoint manual.
-    n.set_enabled(True)
     try:
         await n.notify_upi_qr(
             email=job.email,
@@ -2470,6 +2467,8 @@ async def notify_upi_job(job_id: str) -> JSONResponse:
             qr_expires_at=job.qr_expires_at,
             checkout_session=job.checkout_session,
             return_url=job.return_url,
+            payment_link=job.payment_link,
+            force=True,
         )
     except TelegramNotifyError as exc:
         raise HTTPException(400, f"telegram fail: {exc}")

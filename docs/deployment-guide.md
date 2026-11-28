@@ -1,805 +1,227 @@
-# Deployment Guide
+# Deployment Guide (`v3.1.0`)
+
+Hướng dẫn triển khai đầy đủ cho **gpt_signup_hybrid (GSH v3.1.0)** trên máy cá nhân (Windows / Linux / macOS), mạng LAN nội bộ, **Docker Desktop** và đóng gói file thực thi `GSH.exe`.
 
 ---
 
-## Local Setup (Recommended)
+## 1. Cài đặt nhanh từ GitHub Release
 
-### Prerequisites
+Tải bản phát hành mới nhất tại **[GitHub Releases (`tmq9999/gpt-signup-hybrid`)](https://github.com/tmq9999/gpt-signup-hybrid/releases)**:
 
-- **Python:** 3.11+ (3.13 preferred)
-- **OS:** macOS, Linux, Windows (via WSL2)
-- **Internet:** For initial deps + Camoufox Firefox download (~100MB)
-- **Disk:** ~2GB free (Python venv + Camoufox binary + SQLite DB)
+- **Windows (1 lệnh):** Giải nén gói `gpt-signup-hybrid-v3.1.0-quickstart.zip` → chạy `.\setup.bat` (các lần sau chạy `.\run.bat`).
+- **Linux / macOS (1 lệnh):** Giải nén gói → chạy `bash setup.sh`.
+- **Docker Desktop (1 lệnh):** Mở terminal tại thư mục dự án → chạy `docker compose up -d --build` → mở `http://127.0.0.1:8083/?token=gsh-docker-desktop`.
 
-### Step 1: Clone Repository
+---
 
-```bash
-git clone <repo-url> gpt_signup_hybrid
-cd gpt_signup_hybrid
-```
+## 2. Cài đặt thủ công từng bước (Manual Setup)
 
-### Step 2: Run Setup Script
+### 2.1 Yêu cầu hệ thống
 
-**macOS / Linux:**
-```bash
-bash setup.sh
-```
+| Hạng mục | Yêu cầu | Ghi chú |
+|---|---|---|
+| **Python** | **Python `3.13.x`** | Bắt buộc đúng nhánh `3.13` để tương thích `camoufox==0.4.11` và các gói wheel nhị phân. |
+| **OS** | Windows 10/11 x64, Ubuntu/Debian 22.04+, macOS 13+ | Trên Windows cần sẵn **Microsoft VC++ 2015–2022 Redistributable (x64)** cho `sentinel_vm.dll`. |
+| **Node.js** | **Node.js `18+`** *(Linux / macOS)* | Dùng để thực thi `openai_sentinel_quickjs.js` khi không có `sentinel_vm.dll` của Windows. |
+| **Ổ cứng trống** | **`>= 3.5 GB`** | Dành cho `.venv`, Playwright Chromium + Firefox, Camoufox + GeoIP và SQLite WAL. |
 
-**Windows (PowerShell):**
+### 2.2 Các lệnh cài đặt trên Windows (PowerShell)
+
 ```powershell
-.\setup.bat
+git clone https://github.com/tmq9999/gpt-signup-hybrid.git
+cd gpt-signup-hybrid
+
+# 1. Tạo môi trường ảo Python 3.13 & cài thư viện
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# 2. Cài đặt MultiloginSDK nội bộ (đi kèm sẵn trong repo)
+.\.venv\Scripts\python.exe -m pip install -e .\MultiloginSDK
+.\.venv\Scripts\python.exe scripts\check_multilogin_sdk.py
+
+# 3. Nối junction package `gpt_signup_hybrid` vào site-packages
+New-Item -ItemType Directory -Force -Path ".\.venv\Lib\site-packages\_gpt_signup_hybrid_shim" | Out-Null
+cmd /c mklink /J ".\.venv\Lib\site-packages\_gpt_signup_hybrid_shim\gpt_signup_hybrid" "$PWD"
+Set-Content -Path ".\.venv\Lib\site-packages\_gpt_signup_hybrid_root.pth" -Value "$PWD\.venv\Lib\site-packages\_gpt_signup_hybrid_shim" -Encoding ASCII
+
+# 4. Cài đặt trình duyệt Playwright Chromium + Firefox và Camoufox
+.\.venv\Scripts\python.exe -m playwright install chromium firefox
+.\.venv\Scripts\python.exe -m camoufox fetch
+
+# 5. Tạo file .env, cây thư mục runtime và chạy migrate SQLite
+Copy-Item .env.example .env
+New-Item -ItemType Directory -Force -Path runtime\profiles\template, runtime\profiles\camoufox_template, runtime\sessions, runtime\outlook_state, runtime\outlook_pool, runtime\har_hybrid, runtime\upi_qr | Out-Null
+.\.venv\Scripts\python.exe -m gpt_signup_hybrid migrate
+
+# 6. Khởi chạy Web UI
+.\.venv\Scripts\python.exe -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
 ```
 
-The script will:
-1. Create Python virtual environment (`.venv/`)
-2. Install dependencies from `requirements.txt`
-3. Download Camoufox Firefox binary (auto)
-4. Create `.env` from `.env.example` (interactive prompts)
-5. Initialize SQLite database (`runtime/data.db`)
-6. Print connection URL
-
-### Step 3: Start Web UI
+### 2.3 Các lệnh cài đặt trên Linux / macOS
 
 ```bash
-# macOS / Linux
+git clone https://github.com/tmq9999/gpt-signup-hybrid.git
+cd gpt-signup-hybrid
+
+# Có thể dùng trực tiếp `bash setup.sh` hoặc chạy từng bước:
+python3.13 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+grep -ivE '^(#|[[:space:]]*$|pyobjc-core|pyobjc-framework-Cocoa)' requirements.txt > /tmp/requirements.linux.txt
+.venv/bin/python -m pip install -r /tmp/requirements.linux.txt
+.venv/bin/python -m pip install -e ./MultiloginSDK
+.venv/bin/python scripts/check_multilogin_sdk.py
+
+SITE_PKG="$(ls -d .venv/lib/python3.13/site-packages)"
+mkdir -p "$SITE_PKG/_gpt_signup_hybrid_shim"
+ln -sfn "$PWD" "$SITE_PKG/_gpt_signup_hybrid_shim/gpt_signup_hybrid"
+echo "$PWD/$SITE_PKG/_gpt_signup_hybrid_shim" > "$SITE_PKG/_gpt_signup_hybrid_root.pth"
+
+.venv/bin/playwright install chromium firefox
+.venv/bin/python -m camoufox fetch
+
+cp .env.example .env
+mkdir -p runtime/{profiles/template,profiles/camoufox_template,sessions,outlook_state,outlook_pool,har_hybrid,upi_qr}
+.venv/bin/python -m gpt_signup_hybrid migrate
 .venv/bin/python -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
-
-# Windows
-.venv\Scripts\python -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
-```
-
-**Output:**
-```
-INFO:     Uvicorn running on http://127.0.0.1:8083/
-INFO:     Press CTRL+C to quit
-```
-
-Open browser: `http://127.0.0.1:8083/`
-
-### Step 4: Use Web UI
-
-1. **Settings tab:** Configure proxy pool (optional), mail provider, browser options
-2. **Registration tab:** Add combo(s), start jobs, monitor progress
-3. **Get Session tab:** Extract session tokens for existing accounts
-4. **UPI QR tab:** Generate payment QRs
-5. **iCloud HME tab:** Manage Hide-My-Email pool (if enabled)
-
----
-
-## Docker Deployment
-
-Production deploy trong container (Camoufox headless qua Xvfb). Artifacts: `Dockerfile`, `docker-compose.yml`, `docker-entrypoint.sh`, `.dockerignore`, `.env.docker.example`.
-
-### Prerequisites
-
-- Docker Engine + Docker Compose v2
-- **Arch:** image phải khớp host. Build trên Apple Silicon ra **arm64** — KHÔNG chạy trên VPS amd64. Deploy amd64: build trực tiếp trên VPS, hoặc `docker buildx build --platform linux/amd64 -t gsh:latest .`
-
-### Quick Start
-
-```bash
-cp .env.docker.example .env          # set GPT_SIGNUP_WEB_TOKEN (openssl rand -hex 32)
-docker compose up -d                 # build (lần đầu) + start web
-docker compose ps                    # đợi STATUS = healthy (~40s)
-# Mở UI (token KHÔNG auto-embed khi bind container):
-#   http://127.0.0.1:8083/?token=<GPT_SIGNUP_WEB_TOKEN>
-```
-
-Thiếu `GPT_SIGNUP_WEB_TOKEN` → `compose up` fail-fast với message rõ. `.env` KHÔNG bake vào image (loại trong `.dockerignore`); compose inject qua `env_file`.
-
-### iCloud HME Runner (opt-in)
-
-```bash
-docker compose --profile hme up -d   # thêm icloud-hme (chỉ start SAU web healthy)
-docker compose logs -f icloud-hme    # xem HmeRunner loop (cycle → wait retry_interval)
-```
-
-Mặc định hme TẮT (1 DB writer). `ICLOUD_API_AUTH_TOKEN` chỉ cần nếu dùng iCloud controls trên web UI (không bắt buộc cho CLI runner).
-
-### Persistence & Operations
-
-- `runtime/` (data.db + sessions) ở named volume `gsh-runtime` → survive `docker compose down`.
-- `docker compose down` giữ volume; `docker compose down -v` XÓA volume (mất data).
-- Migrate chạy tự động lúc start (entrypoint, idempotent).
-- Backup: `docker run --rm -v gpt_signup_hybrid_gsh-runtime:/d -v "$PWD":/b alpine tar czf /b/runtime-backup.tgz -C /d .`
-
-### Lưu ý vận hành
-
-- Bind `127.0.0.1:8083` (loopback host) → deploy **sau reverse-proxy + TLS** (nginx/caddy). KHÔNG expose `0.0.0.0` ra internet (`--unsafe-expose-network` chỉ để bind trong container; bảo vệ bằng token + loopback publish).
-- Plain compose **KHÔNG auto-restart** container `unhealthy` (chỉ restart khi exit) — dựa reverse-proxy/orchestrator giám sát health.
-- `shm_size: 2gb` cho Firefox; `mem_limit: 4g`/service (tinh chỉnh theo VPS qua `docker stats`).
-- Headless tăng nguy cơ Sentinel/Cloudflare detect → toggle headed trong UI (Xvfb sẵn sàng).
-
-### Verify image (không cần combo)
-
-```bash
-bash scripts/docker-smoke-test.sh    # 10 check: CLI, Camoufox/GeoIP baked offline, non-root, migrate, compose, xvfb-run
-```
-
-Exit 0 = pass, 1 = lỗi image, 2 = skip (docker vắng). AC signup thật: chạy 1 job qua UI/CLI với combo.
-
----
-
-## Configuration
-
-### Environment Variables (.env)
-
-**Generated by setup.sh, customize as needed:**
-
-```env
-# Browser automation
-BROWSER_ENGINE=camoufox              # or 'playwright'
-BROWSER_RANDOM_SCREEN=true           # false = fixed viewport (faster, less stealth)
-
-# Runtime paths
-RUNTIME_DIR=runtime                  # all profiles, sessions, DB stored here
-
-# Signup job settings
-HYBRID_MAX_CONCURRENT=2              # workers (1-10); increase if proxy available
-HYBRID_JOB_TIMEOUT=240               # seconds; must be > 180 (OTP timeout)
-HYBRID_OUTLOOK_PROXY=                # seed proxy list (comma-separated URLs)
-
-# iCloud HME runner
-ICLOUD_RETRY_INTERVAL=900            # seconds between cycles (min 10)
-ICLOUD_MAX_ERRORS_PER_CYCLE=0        # error cap per cycle (0 = unlimited)
-ICLOUD_API_AUTH_TOKEN=               # Bearer token for /api/icloud/* (if non-loopback)
-
-# Web server
-GPT_SIGNUP_WEB_TOKEN=                # override auto-generated token (optional)
-```
-
-### Runtime Settings (Web UI)
-
-Access via **Settings** tab after starting web server:
-
-| Setting | Default | Range | Purpose |
-|---------|---------|-------|---------|
-| `reg.headless` | false | bool | Browser display mode |
-| `reg.browser_engine` | camoufox | camoufox, playwright | Browser type |
-| `proxy.pool_strategy` | round_robin | round_robin, random | Proxy selection |
-| `proxy.max_retries` | 3 | 1-10 | Retries on proxy fail |
-| `mail.provider` | outlook | outlook, worker, dongvanfb, gmail | OTP backend |
-| `job.timeout` | 240 | 30-600 | Job max duration (sec) |
-| `upi.approve_retries` | 10 | 1-50 | UPI confirm retry limit |
-
-**Persist to SQLite:** Settings saved immediately, survive restart.
-
----
-
-## Combo Pool Setup
-
-### Outlook Combo Format
-
-```
-email@outlook.com|password|refresh_token|client_id
-```
-
-**Get Outlook Tokens:**
-1. Use Microsoft OAuth flow (`codex_auth/` tool for reference)
-2. Store `refresh_token` + `client_id` securely
-3. Import via UI or CLI
-
-### Import via Web UI
-
-1. Go to **Settings** tab
-2. **Proxy & Combos** section
-3. Paste combo lines (1 per line)
-4. Click **Add to Pool**
-
-### Import via CLI
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid import-pool combos.txt
-```
-
-**File format (combos.txt):**
-```
-user1@outlook.com|pass1|token1|client1
-user2@outlook.com|pass2|token2|client2
-...
-```
-
-### Validate Combo Pool
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid pool-status
-```
-
-**Output:**
-```
-Combo Pool Status:
-  Total: 10
-  Available: 8
-  Running: 1
-  Failed: 1
-  Success rate: 95%
 ```
 
 ---
 
-## Mail Provider Setup
+## 3. Triển khai bằng Docker Desktop / Docker Compose
 
-### Option 1: Outlook (Microsoft Graph)
+Bộ tệp triển khai container gồm: `Dockerfile`, `docker-compose.yml`, `docker-entrypoint.sh`, `.dockerignore` và `.env.docker.example`.
 
-**Requirements:**
-- Outlook.com account with app password
-- Microsoft Azure app registration (client_id)
-- OAuth refresh token (1 per combo)
+```mermaid
+flowchart LR
+    Compose["docker compose up -d --build"]
+    Stage1["Stage 1 builder: /opt/venv + Chromium + Firefox + Camoufox"]
+    Stage2["Stage 2 runtime: Python 3.13 + Node.js v18 + Xvfb + Tini (uid 10001)"]
+    Vol[("Named Volume: gsh-runtime (/app/gpt_signup_hybrid/runtime)")]
+    HostPort["Loopback Host: 127.0.0.1:8083"]
 
-**How to get:**
-1. Create Azure app (portal.azure.com)
-2. Add Mail.Read scope
-3. Perform OAuth flow manually or use `codex_auth/`
-4. Extract refresh_token from response
-5. Format: `email|pass|refresh_token|client_id`
-
-### Option 2: Cloudflare Worker (iCloud Relay)
-
-**Requirements:**
-- Worker deployed at `https://your-worker.workers.dev/logs`
-- Worker logs requests containing OTP codes
-- API key for auth
-
-**How to use:**
-```bash
-.venv/bin/python -m gpt_signup_hybrid signup \
-  --email user@icloud.com \
-  --mail-provider worker \
-  --logs-url https://your-worker.workers.dev/logs \
-  --api-key YOUR_API_KEY
+    Compose --> Stage1 --> Stage2
+    Stage2 <--> Vol
+    Stage2 --> HostPort
 ```
 
-### Option 3: DongVanFB
+### 3.1 Khởi chạy chuẩn trên Docker Desktop
 
-**Requirements:**
-- tools.dongvanfb.net account credentials
-- Same format as Outlook (email|pass|refresh_token|client_id)
+```powershell
+# (Tuỳ chọn) Copy cấu hình mẫu nếu muốn đổi token riêng
+Copy-Item .env.docker.example .env
 
-**How to use:**
-```bash
-.venv/bin/python -m gpt_signup_hybrid signup \
-  --outlook-combo "email|pass|token|client" \
-  --mail-provider dongvanfb
+# Build & chạy nền service `web` (image: gpt-signup-hybrid:latest)
+docker compose up -d --build
+
+# Kiểm tra container chuyển sang trạng thái `healthy` (~35 giây)
+docker compose ps
 ```
 
-### Option 4: Gmail (Advanced API)
+Mở giao diện Web tại:
+- Mặc định: `http://127.0.0.1:8083/?token=gsh-docker-desktop`
+- Nếu cấu hình `GPT_SIGNUP_WEB_TOKEN` riêng trong `.env`: `http://127.0.0.1:8083/?token=<GPT_SIGNUP_WEB_TOKEN>`
 
-**Requirements:**
-- checkotpgmail.live API endpoint
-- API key
+### 3.2 Vận hành, Backup & Smoke Test Container
 
-**How to use:**
 ```bash
-.venv/bin/python -m gpt_signup_hybrid signup \
-  --email user@gmail.com \
-  --mail-provider gmail \
-  --gmail-api-url https://checkotpgmail.live/api
+# Chạy kèm worker Apple iCloud HME (opt-in qua profile `hme`)
+docker compose --profile hme up -d
+
+# Chạy smoke test kiểm định toàn diện image `gpt-signup-hybrid:latest`
+bash scripts/docker-smoke-test.sh
+
+# Sao lưu toàn bộ dữ liệu SQLite + QR + Sessions trong named volume `gsh-runtime`
+docker run --rm -v gpt_signup_hybrid_gsh-runtime:/data -v "$PWD":/backup alpine tar czf /backup/runtime-backup.tgz -C /data .
+
+# Dừng container (dữ liệu trong volume `gsh-runtime` được giữ nguyên)
+docker compose down
 ```
+
+- **Kiến trúc phần cứng:** Image build trên Apple Silicon (`arm64`) hoặc x86_64 (`amd64`) khớp trực tiếp với máy chủ. Khi build chéo lên VPS Linux x64 từ máy Mac ARM, dùng `docker buildx build --platform linux/amd64 -t gpt-signup-hybrid:latest .`.
+- **Bộ nhớ chia sẻ:** `docker-compose.yml` cấu hình sẵn `shm_size: "2gb"` và `mem_limit: "4g"` cho cả Warm Chromium Pool và Camoufox chạy dưới `xvfb-run -a`.
 
 ---
 
-## Proxy Pool Setup
+## 4. Đặc tả & Cấu hình Proxy Pool
 
-### Add Proxies via Web UI
+### 4.1 Định dạng dòng Proxy hỗ trợ (`Settings → Proxies`)
 
-1. Go to **Settings** → **Proxy & Combos**
-2. Paste proxy lines (1 per line):
-   ```
-   http://user:pass@proxy1.com:8080
-   https://user:pass@proxy2.com:8080
-   host:port:user:pass
-   host:port:user-{SID}:pass
-   ```
-3. Click **Add Proxies**
-4. Test: Click **Test Proxies** button
-
-### Proxy Format
-
-**Standard URLs (backward-compatible):**
-```
-[http|https|socks5]://[user:pass@]host:port
-```
-
-**Simple line format (NEW):**
-```
+```text
+http://user:pass@proxy.example.com:8080
+socks5h://user:pass@proxy.example.com:1080
 host:port
 host:port:user:pass
+http://host:port@user:pass
 host:port:user-{SID}:pass
+http://user-{sid}:pass@proxy.example.com:1000
 ```
 
-The `{SID}` placeholder (case-insensitive: `{SID}` or `{sid}`) gets replaced with a random 8-character session ID on each use, enabling unlimited sticky sessions from a single proxy template.
+- Biến mẫu `{SID}` / `{sid}` được thay thế tự động bằng mã phiên ngẫu nhiên độ dài `proxy.sid_len` (mặc định `8` ký tự).
+- Trên phân hệ **UPI QR** khi dùng **NovProxy** (`*.novproxy.io`), hệ thống tự động:
+  1. Đổi `socks5://...:443` sang `http://...:1000`.
+  2. Gắn hậu tố phiên cố định `-sid-<8hex>-t-5` (TTL 5 phút) nếu chưa có, đồng thời giữ kết nối **HTTP/2 Keep-Alive** xuyên suốt các bước thanh toán trong cùng phiên đó.
+  3. Xoay sang `-sid-` mới + hồ sơ thanh toán Ấn Độ mới nếu phải Phase Restart.
 
-**Examples:**
-```
-10.0.0.1:8080
-proxy.example.com:3128:user:pass
-proxy.example.com:3128:user-{SID}:mypass
-http://user:pass@proxy.example.com:3128
-https://user-{sid}:pass@proxy.example.com:8080
-```
+### 4.2 Bảng tham số cấu hình Proxy & UPI trong Settings Store
 
-### Proxy Configuration (7 Knobs)
-
-All proxy settings accessible via **Settings** tab (persist to SQLite, survives restart):
-
-| Setting | Default | Range | Notes |
-|---------|---------|-------|-------|
-| `proxy.probe_endpoint` | `https://api64.ipify.org` | HTTP(S) URL | L4 connectivity test endpoint |
-| `proxy.probe_timeout` | 6 sec | 3-15 | Timeout per probe attempt |
-| `proxy.max_tries` | 5 | 1-20 | Max SID rotations before direct fallback |
-| `proxy.sid_len` | 8 | 4-32 | Length of generated session ID |
-| `proxy.sid_retry_per_line` | 2 | 0-10 | Retries per proxy line (IP-level fail) |
-| `proxy.probe_concurrency` | 4 | 1-10 | Async semaphore bound (requires restart) |
-
-**Environment variables (.env):**
-```env
-PROXY_PROBE_ENDPOINT=https://api64.ipify.org
-PROXY_PROBE_TIMEOUT=6
-PROXY_MAX_TRIES=5
-PROXY_SID_LEN=8
-PROXY_SID_RETRY_PER_LINE=2
-PROXY_PROBE_CONCURRENCY=4
-```
-
-Priority: Settings store (UI) > `.env` > defaults.
-
-### Proxy Pool Behavior
-
-- **Health-check:** all 4 login flows (UPI, Session, Link, Reg) probe each proxy before use
-- **SID rotation:** if IP-level fail (timeout/conn-reset), rotate {SID} placeholder, retry same line
-- **Mark dead:** auth fail (407) or host-unresolved → skip entire raw line for session
-- **Fallback:** when pool empty or exhausted `max_tries` → DIRECT (no proxy)
-- **Concurrency:** up to `probe_concurrency` jobs probe in parallel (prevents thundering-herd)
+| Khóa cấu hình (`settings`) | Mặc định | Ý nghĩa |
+|---|---|---|
+| `proxy.probe_endpoint` | `https://api64.ipify.org` | Endpoint kiểm tra kết nối L4 trước khi đưa proxy vào job. |
+| `proxy.probe_timeout` | `6` (giây) | Thời gian chờ tối đa mỗi lần kiểm tra proxy. |
+| `proxy.max_tries` | `5` | Số lần xoay proxy/SID tối đa trước khi dừng hoặc chuyển direct. |
+| `proxy.sid_len` | `8` | Độ dài mã phiên ngẫu nhiên thay cho `{SID}`. |
+| `upi.promo` | `true` | Bắt buộc kiểm tra ưu đãi ₹0 (`amount == 0` paise). |
+| `upi.confirm_mode` | `"pm_id"` | Tạo `PaymentMethod` tường minh + AutoPay Mandate `fam=1.00`. |
+| `upi.proxy_from_step` | `2` | `1=login` đi trực tiếp, từ `2=checkout` trở đi đi qua sticky proxy. |
+| `upi.approve_retries` | `8` | Số lần thử gọi `checkout/approve` mỗi vòng. |
+| `upi.verify_instructions` | `true` | Kiểm định `<meta id="payload">` của trang QR Stripe trước khi hoàn tất. |
+| `upi.browser_approve_fallback` | `true` | Dùng Warm Chromium Context fallback khi cần xác nhận trình duyệt. |
+| `upi.passive_captcha_enabled` | `true` | Sinh token xác minh thụ động Stripe qua Warm Chromium Pool. |
 
 ---
 
-## Run CLI Commands
+## 5. Cấu hình Mail Provider & Telegram
 
-### Signup (Single Account)
+### Mail Providers
+- **Outlook Cascade *(khuyến nghị)*:** Combo `email|password|refresh_token|client_id` — ưu tiên DongVanFB, tự fallback sang Microsoft Graph khi lỗi kết nối.
+- **DongVanFB / Outlook Graph:** Chạy riêng lẻ từng cổng theo combo 4 trường.
+- **Cloudflare Worker:** Nhập `email` + cấu hình Worker Logs URL và API Key cho tên miền riêng hoặc Apple iCloud HME.
+- **Gmail Advanced:** Kiểm tra `pre_check` trạng thái `live` và nhận OTP qua endpoint API.
+- **Gmail94 *(tuỳ chọn)*:** Hoạt động khi cài đặt thêm gói `gmail94` (qua biến `GMAIL94_SDK_PATH`).
 
-```bash
-# Outlook combo (cascade: DongVanFB → Microsoft)
-.venv/bin/python -m gpt_signup_hybrid signup \
-  --outlook-combo "email@outlook.com|pass|refresh_token|client_id"
-
-# Direct DongVanFB
-.venv/bin/python -m gpt_signup_hybrid signup \
-  --outlook-combo "email|pass|token|client" \
-  --mail-provider dongvanfb
-
-# Worker (iCloud relay)
-.venv/bin/python -m gpt_signup_hybrid signup \
-  --email user@icloud.com \
-  --mail-provider worker \
-  --logs-url https://your-worker.workers.dev/logs \
-  --api-key TOKEN
-```
-
-### Enable 2FA
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid enable-2fa \
-  --session-file runtime/sessions/signup-2024-01-15-user@example.com.json
-```
-
-### Get TOTP Code
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid totp BASE32_SECRET
-# Output: 123456
-```
-
-### Pool Status
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid pool-status
-```
-
-### Database Migration
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid migrate
-```
-
-### iCloud HME Commands
-
-```bash
-# Generate HME (infinite loop)
-.venv/bin/python -m gpt_signup_hybrid.icloud_hme generate
-
-# Generate with custom settings
-.venv/bin/python -m gpt_signup_hybrid.icloud_hme generate \
-  --count-per-cycle 50 \
-  --retry-interval 600 \
-  --label "batch-1" \
-  --note "auto"
-
-# Check all profiles
-.venv/bin/python -m gpt_signup_hybrid.icloud_hme check --all
-
-# Deactivate HMEs
-.venv/bin/python -m gpt_signup_hybrid.icloud_hme deactivate \
-  --emails email1@icloud.com,email2@icloud.com
-```
+### Telegram Bot (Thông báo QR & Nâng cấp Plus)
+1. Mở **Settings → Telegram** (hoặc khung cấu hình trên tab **UPI QR**).
+2. Điền `Bot Token`, `Chat ID` (và `Topic ID` nếu gửi vào nhóm chia chủ đề), bật **Enabled** rồi nhấn **Test**.
+3. Khi job UPI hoàn tất:
+   - **Giai đoạn 1:** Bot gửi ảnh QR PNG kèm hạn sử dụng và link thanh toán.
+   - **Giai đoạn 2:** Ngay khi người dùng quét mã và tài khoản nâng cấp lên **ChatGPT Plus**, Bot tự động **reply vào đúng tin nhắn ảnh QR đó** kèm chuỗi `<tg-spoiler>email|password|secret</tg-spoiler>`.
 
 ---
 
-## LAN Exposure (Non-Loopback)
+## 6. Mở truy cập mạng LAN & Đóng gói Windows `GSH.exe`
 
-### Enable Public Access
-
-```bash
-.venv/bin/python -m gpt_signup_hybrid web \
-  --host 0.0.0.0 \
-  --port 8083 \
-  --unsafe-expose-network
-```
-
-**Output:**
-```
-WARNING: Binding to 0.0.0.0 (public interface)
-AUTH TOKEN: gsh_abc123def456...
-
-Access from remote machine:
-  http://192.168.1.100:8083/?token=gsh_abc123def456...
-```
-
-### Share Token Securely
-
-1. Copy token from startup output
-2. Share via secure channel (Telegram, Signal, encrypted email)
-3. User pastes in URL: `http://<your-ip>:8083/?token=<token>`
-4. Frontend reads from URL query → localStorage
-
-### Security Considerations
-
-- **Loopback only** (127.0.0.1): recommended for personal use
-- **LAN only** (192.168.x.x): acceptable within trusted network
-- **Public:** NOT recommended (no HTTPS, no rate limiting)
-- **Rotate token:** periodically change `GPT_SIGNUP_WEB_TOKEN` in .env
-
----
-
-## Output Files
-
-All generated files stored in `runtime/sessions/`:
-
-### signup-<timestamp>-<email>.json
-
-**Full signup result (one file per successful account):**
-
-```json
-{
-  "email": "user@example.com",
-  "user_id": "user-123",
-  "session_token": "eyJ...",
-  "access_token": "sk-...",
-  "plan_type": "free",
-  "two_factor": {
-    "secret": "JBSWY3DPEBLW64TMMQ======",
-    "backup_codes": ["12345-67890", ...]
-  }
-}
-```
-
-### accounts.txt
-
-**2FA credentials (one per line, generated after 2FA enrollment):**
-
-```
-user1@example.com|password123|JBSWY3DPEBLW64TMMQ======
-user2@example.com|password456|QYWQ45T3JZVW46ZUNE======
-...
-```
-
-**Use for:**
-- Bulk import to 2FA vault
-- Credential management
-- Account recovery
-
-### links.txt
-
-**Payment URLs (one per line, generated by Get Link job):**
-
-```
-https://checkout.stripe.com/pay/cs_live_abcd1234...
-https://checkout.stripe.com/pay/cs_live_efgh5678...
-...
-```
-
-### runtime/upi_qr/
-
-**QR PNG images (one per UPI job):**
-
-```
-runtime/upi_qr/
-  ├─ job-001-upi.png
-  ├─ job-002-upi.png
-  └─ ...
-```
-
----
-
-## Database Backup & Restore
-
-### Backup SQLite DB
-
-```bash
-# Simple copy (WAL mode safe)
-cp runtime/data.db runtime/data.db.backup
-
-# Or with timestamp
-cp runtime/data.db runtime/data.db.backup.$(date +%Y%m%d-%H%M%S)
-```
-
-### Restore from Backup
-
-```bash
-cp runtime/data.db.backup runtime/data.db
-# Restart web server — DB recovered automatically
-```
-
-### Export Job History
-
-```bash
-sqlite3 runtime/data.db << EOF
-.headers on
-.mode csv
-.output job_history.csv
-SELECT * FROM jobs;
-.quit
-EOF
-```
-
-### Import Combo Pool Backup
-
-```bash
-sqlite3 runtime/data.db << EOF
--- Clear existing
-DELETE FROM outlook_combos;
-
--- Import from CSV
-.mode csv
-.import combos.csv outlook_combos
-.quit
-EOF
-```
-
----
-
-## Monitoring & Logs
-
-### Web Server Logs
-
-**Stdout/stderr in terminal running web server:**
-
-```
-INFO:     Application startup complete
-INFO:     Uvicorn running on http://127.0.0.1:8083/
-INFO:     2024-01-15 10:30:45 - POST /api/jobs/register - 200
-WARNING:  2024-01-15 10:31:20 - Job 42 timeout (240s exceeded)
-ERROR:    2024-01-15 10:32:00 - Sentinel PoW failed for user@example.com
-```
-
-### Job Logs (SQLite)
-
-**Query logs for specific job:**
-
-```bash
-sqlite3 runtime/data.db << EOF
-SELECT level, message, created_at 
-FROM job_logs 
-WHERE job_id = 42 
-ORDER BY created_at;
-.quit
-EOF
-```
-
-### Real-time Job Progress (Web UI)
-
-- **Registration tab:** live progress bars, status updates
-- **Console:** check browser developer tools (Network/Console tabs)
-
-### API Performance
-
-```bash
-# Check response times (curl verbose)
-curl -v -H "X-API-Token: <token>" http://127.0.0.1:8083/api/jobs
-```
-
----
-
-## Troubleshooting
-
-### Common Issues
-
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| **Web won't start** | Port 8083 in use | Change: `--port 9000` |
-| **Firefox binary missing** | Download failed | Re-run `bash setup.sh` |
-| **SQLite locked** | Multiple processes | Kill old web server, restart |
-| **OTP timeout** | Mail API slow/down | Increase `HYBRID_JOB_TIMEOUT` |
-| **Proxy auth fails** | Bad credentials | Test proxy with curl first |
-| **Sentinel PoW fails** | QuickJS subprocess issue | Check Node.js installed, use Python fallback |
-| **2FA enroll fails** | Timing issue | Manually enroll TOTP, import secret |
-| **Memory leak** | Long-running jobs | Restart web server weekly |
-
-### Debug Mode
-
-```bash
-# Enable verbose logging
-export PYTHONUNBUFFERED=1
-export LOGLEVEL=DEBUG
-
-.venv/bin/python -m gpt_signup_hybrid web --host 127.0.0.1 --port 8083
-```
-
-### Check Dependencies & Verification Suite
-
-> **Lưu ý:** Theo quy chuẩn dự án (`AGENTS.md`), luôn chạy các file kiểm thử trong `test/`, không chạy lệnh `python -c` inline.
-
+### Mở sang mạng LAN nội bộ
 ```powershell
-# Kiểm tra cú pháp AST toàn bộ dự án (366+ file Python)
-.\.venv\Scripts\python.exe test/syntax_check.py
-
-# Kiểm tra luồng đăng ký mới, wire headers & sentinel_vm.dll FFI
-.\.venv\Scripts\python.exe test/check_register_flow_upgrade.py
-
-# Kiểm tra dò coupon & badge thanh toán
-.\.venv\Scripts\python.exe test/check_coupon_badges.py
-
-# Kiểm tra 10 crate Rust PyO3 (Wave 1 & Wave 2)
-.\.venv\Scripts\python.exe test/check_wave1_rust_ports.py
-.\.venv\Scripts\python.exe test/check_wave2_rust_ports.py
-
-# Kiểm tra đóng gói EXE an toàn cp1252 trên Windows
-.\.venv\Scripts\python.exe test/check_build_exe_ascii_safe.py
+.\.venv\Scripts\python.exe -m gpt_signup_hybrid web --host 0.0.0.0 --port 8083 --unsafe-expose-network
 ```
+> Luôn đặt biến môi trường `GPT_SIGNUP_WEB_TOKEN` mạnh trước khi mở ra LAN và chỉ sử dụng trong mạng tin cậy (hoặc đứng sau reverse proxy Nginx/Caddy có HTTPS).
 
----
-
-## Security Checklist
-
-### Before Production/LAN Exposure
-
-- [ ] Change default auth token (`GPT_SIGNUP_WEB_TOKEN` in .env)
-- [ ] Review proxy credentials (never log passwords)
-- [ ] Check `.env` not committed to git (add to `.gitignore`)
-- [ ] Set `HYBRID_MAX_CONCURRENT` based on proxy count
-- [ ] Enable HTTPS proxy tunnel (if exposing externally)
-- [ ] Firewall rules: only trusted IPs
-- [ ] Rotate Outlook tokens periodically
-- [ ] Backup `runtime/data.db` before major changes
-- [ ] Review logs for exposed credentials
-- [ ] Disable/hide iCloud HME tab if not needed
-
-### API Token Rotation
-
-1. Sinh chuỗi token ngẫu nhiên (32+ bytes hex/urlsafe, ví dụ bằng `openssl rand -hex 32`)
-2. Cập nhật `.env`: `GPT_SIGNUP_WEB_TOKEN=<new-token>`
-3. Khởi động lại web server
-4. Gửi token mới qua kênh bảo mật cho người vận hành
-
----
-
-## Building Windows Standalone EXE (`GSH.exe`)
-
-Trên máy Windows (hoặc GitHub Actions workflow `.github/workflows/build-exe.yml`):
-
+### Đóng gói `GSH.exe` độc lập trên Windows
 ```powershell
-# Đóng gói GSH.exe không giới hạn thời gian (tự gom sentinel_vm.dll + 10 crate PyO3 rust/*/python/*)
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
 .\.venv\Scripts\python.exe scripts/build_exe.py --never-expire
-
-# Đóng gói bản có thời hạn 24 giờ, không kèm Chromium để giảm kích thước
-.\.venv\Scripts\python.exe scripts/build_exe.py --hours 24 --no-bundle-chromium
 ```
-
-Kết quả xuất ra tại `dist/GSH.exe` (và `dist/GSH-Setup.exe` nếu biên dịch tiếp `scripts/installer.iss` bằng Inno Setup 6).
+File xuất ra nằm tại `dist/GSH.exe` (tự động đóng gói kèm `sentinel_vm.dll`, `openai_sentinel_quickjs.js`, `web/static/*` và toàn bộ 10 crate PyO3 Rust).
 
 ---
 
-## Performance Tuning
+## 7. Bộ kiểm thử xác minh sau cài đặt
 
-### For Throughput (Many Jobs)
-
-```env
-HYBRID_MAX_CONCURRENT=5-10       # increase workers
-HYBRID_OUTLOOK_PROXY=...         # seed more proxies
-ICLOUD_RETRY_INTERVAL=600        # reduce HME cycle time
+```powershell
+.\.venv\Scripts\python.exe test\syntax_check.py
+.\.venv\Scripts\python.exe test\test_upi_protocol_suite.py
+.\.venv\Scripts\python.exe test\check_all_upi_regressions.py
+.\.venv\Scripts\python.exe test\check_register_flow_upgrade.py
+.\.venv\Scripts\python.exe test\check_coupon_badges.py
 ```
-
-Then monitor:
-- CPU usage (should stay <60%)
-- Memory usage (watch for leaks, target <500MB)
-- Job latency (track P50/P95/P99)
-
-### For Stability (Few Jobs, Long Running)
-
-```env
-HYBRID_MAX_CONCURRENT=1-2        # reduce contention
-HYBRID_JOB_TIMEOUT=300-600       # increase timeout
-```
-
-### Database Optimization
-
-```bash
-# Rebuild indexes (monthly)
-sqlite3 runtime/data.db "REINDEX;"
-
-# Vacuum (monthly, slower but shrinks file)
-sqlite3 runtime/data.db "VACUUM;"
-
-# Check integrity
-sqlite3 runtime/data.db "PRAGMA integrity_check;"
-```
-
----
-
-## Scaling Beyond Local
-
-### NOT Recommended For
-
-- Public internet exposure (no HTTPS, rate limiting)
-- Multi-tenant use (shared token, no user isolation)
-- High-scale deployment (>500K jobs, single SQLite)
-
-### If Scaling Required (v3.0.0+)
-
-1. **Migrate to PostgreSQL** (shared database)
-2. **Add Redis** (session cache, rate limiting)
-3. **Deploy behind reverse proxy** (nginx/Caddy with HTTPS)
-4. **Add load balancer** (for multiple app instances)
-5. **Implement OAuth2** (multi-user support)
-6. **Set up monitoring** (Prometheus, Grafana)
-
----
-
-## Maintenance Tasks (Monthly)
-
-```bash
-# Backup database
-cp runtime/data.db runtime/data.db.backup.$(date +%Y%m%d)
-
-# Cleanup old temp files
-find runtime/upi_qr -mtime +2 -delete
-
-# Verify database integrity
-sqlite3 runtime/data.db "PRAGMA integrity_check;"
-
-# Review error logs
-sqlite3 runtime/data.db "SELECT COUNT(*) FROM jobs WHERE status = 'failed';"
-
-# Rotate auth token (if exposed)
-# Update GPT_SIGNUP_WEB_TOKEN, restart
-
-# Update dependencies
-.venv/bin/pip install --upgrade -r requirements.txt
-```
-
----
-
-## Getting Help
-
-### Documentation
-
-- **README.md** — Tổng quan dự án (v3.0.0)
-- **AGENTS.md** — Quy tắc kiến trúc, Settings Store, kiểm thử và GitNexus
-- **docs/rust-hybrid-core.md** — Kiến trúc lõi Rust (`sentinel_vm.dll` + 10 crate PyO3)
-- **docs/system-architecture.md** — Sơ đồ kiến trúc kỹ thuật
-- **docs/code-standards.md** — Quy chuẩn phát triển mã nguồn
-
-### Debug Logs
-
-Location: Terminal running web server + SQLite `job_logs` table
-
-Check:
-- Browser console (Network tab for API errors)
-- Web server stdout/stderr
-- Database logs: `SELECT * FROM job_logs WHERE level = 'ERROR';`
-
-### Report Issues
-
-1. Capture error message/logs
-2. Note reproduction steps
-3. Check if proxy/combo is working (test with curl)
-4. Attach relevant config (`upi.json` settings, proxy list)

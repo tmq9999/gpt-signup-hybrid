@@ -176,8 +176,9 @@
     _planPollState.delete(jobId);
   }
 
-  // Khởi động auto-poll cho 1 job success vừa hết hạn QR. Self-guard chống
-  // spawn trùng (SSE re-render gọi mỗi giây) + chống restart sau khi xong.
+  // Khởi động auto-poll cho 1 job success (cả trong lúc đang chờ user quét QR
+  // lẫn sau khi QR hết hạn). Self-guard chống spawn trùng (SSE re-render gọi
+  // mỗi giây) + chống restart sau khi xong.
   function startPlanPoll(jobId) {
     if (!jobId) return;
     if (_planPollState.has(jobId)) return;  // đang poll HOẶC đã xong → không spawn lại
@@ -185,8 +186,16 @@
     if (!j || j.status !== 'success') return;
     if (j.can_check_plan === false) return;  // mất cookies (server restart) → poll vô ích
     if (j.plan_check && j.plan_check.is_plus) return;  // đã Plus rồi
-    _planPollState.set(jobId, { count: 0, timer: null });
-    _planPollTick(jobId);  // check ngay lần đầu (QR vừa expired)
+    const st = { count: 0, timer: null };
+    _planPollState.set(jobId, st);
+    // Nếu QR còn hạn (vừa tạo xong, đang chờ quét) → đợi 20s rồi poll định kỳ;
+    // nếu QR đã hết hạn → check ngay lần đầu.
+    const isExpired = !j.qr_expires_at || fmtCountdown(j.qr_expires_at).expired;
+    if (isExpired) {
+      _planPollTick(jobId);
+    } else {
+      st.timer = setTimeout(() => _planPollTick(jobId), PLAN_POLL_INTERVAL_MS);
+    }
   }
 
   function _planPollTick(jobId) {
@@ -201,9 +210,12 @@
 
     triggerPlanCheck(jobId, { force: true }).then((fired) => {
       if (!_planPollState.has(jobId)) return;  // bị cleanup giữa chừng
-      if (fired) st.count += 1;  // chỉ đếm lần check THẬT
       const after = state.jobs.get(jobId);
       if (!after || after.status !== 'success') { _stopPlanPoll(jobId); return; }
+      // Trong khi QR còn hạn (đang chờ quét), chỉ poll định kỳ mà chưa trừ vào
+      // quota PLAN_POLL_MAX; sau khi QR hết hạn mới đếm tối đa PLAN_POLL_MAX lần.
+      const afterExpired = !after.qr_expires_at || fmtCountdown(after.qr_expires_at).expired;
+      if (fired && afterExpired) st.count += 1;  // chỉ đếm lần check THẬT sau khi hết hạn
       if ((after.plan_check && after.plan_check.is_plus) || st.count >= PLAN_POLL_MAX) {
         st.timer = null;  // xong: giữ entry, không restart
         return;
@@ -607,27 +619,16 @@
       const cd = fmtCountdown(exp);
       el.textContent = cd.text;
       el.classList.toggle('upi-countdown-expired', cd.expired);
-      // Vừa cross 0 → khởi động auto-poll (self-guard chống spawn trùng).
-      if (cd.expired) {
-        const row = el.closest('[data-id]');
-        if (row && row.dataset.id) {
-          const jobId = row.dataset.id;
-          startPlanPoll(jobId);
-          // Auto open QR modal + copy QR + recheck — chỉ 1 lần per job.
-          if (!_autoTriggeredOnExpiry.has(jobId)) {
-            _autoTriggeredOnExpiry.add(jobId);
-            console.log('[upi] auto-trigger on expiry:', jobId);
-            const j = state.jobs.get(jobId);
-            if (j && j.has_qr) {
-              // Delay nhẹ để DOM ổn định sau renderJobs innerHTML replace
-              setTimeout(() => {
-                openQrModal(jobId);
-                copyQrToClipboard(jobId);
-                triggerPlanCheck(jobId, { force: true });
-              }, 300);
-            } else {
-              triggerPlanCheck(jobId, { force: true });
-            }
+      const row = el.closest('[data-id]');
+      if (row && row.dataset.id) {
+        const jobId = row.dataset.id;
+        // Khởi động auto-poll ngay trong lúc QR đang sống (chờ user quét) cũng như sau khi hết hạn.
+        startPlanPoll(row.dataset.id);
+        if (cd.expired && !_autoTriggeredOnExpiry.has(jobId)) {
+          _autoTriggeredOnExpiry.add(jobId);
+          const j = state.jobs.get(jobId);
+          if (!j || !(j.plan_check && j.plan_check.is_plus)) {
+            triggerPlanCheck(jobId, { force: true });
           }
         }
       }

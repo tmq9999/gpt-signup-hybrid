@@ -44,21 +44,20 @@ set "VENV_PY=!VENV_DIR!\Scripts\python.exe"
 REM 2. Install deps
 echo [2/6] Installing dependencies...
 "!VENV_PY!" -m pip install -q --upgrade pip 2>nul
-"!VENV_PY!" -m pip install -q pydantic typer httpx "curl_cffi>=0.7" pyotp fastapi uvicorn camoufox playwright ruyiPage 2>nul
+"!VENV_PY!" -m pip install -q -r "%ROOT_DIR%\requirements.txt" || exit /b 1
 
-REM Gmail94 SDK: env override first, otherwise sibling repository.
+REM Gmail94 SDK (optional): env override first, otherwise sibling repository.
 if defined GMAIL94_SDK_PATH (
     set "GMAIL94_SRC=%GMAIL94_SDK_PATH%"
 ) else (
     set "GMAIL94_SRC=%ROOT_DIR%\..\..\Gmail94"
 )
-if not exist "!GMAIL94_SRC!\pyproject.toml" (
-    echo ERROR: Gmail94 SDK not found at !GMAIL94_SRC!
-    echo Set GMAIL94_SDK_PATH to the Gmail94 repository.
-    exit /b 1
+if exist "!GMAIL94_SRC!\pyproject.toml" (
+    "!VENV_PY!" -m pip install -q -e "!GMAIL94_SRC!"
+    "!VENV_PY!" scripts\check_gmail94_sdk.py || exit /b 1
+) else (
+    echo   [optional] Gmail94 SDK not found — skipping ^(gmail94 mail mode disabled^)
 )
-"!VENV_PY!" -m pip install -q -e "!GMAIL94_SRC!"
-"!VENV_PY!" scripts\check_gmail94_sdk.py || exit /b 1
 
 REM Multilogin SDK (Python >= 3.11): env override first, otherwise local MultiloginSDK folder.
 if defined MULTILOGIN_SDK_PATH (
@@ -95,11 +94,11 @@ if defined SITE_PKG (
     exit /b 1
 )
 
-REM 4. Playwright Firefox
-echo [4/6] Installing Playwright Firefox...
-"!VENV_PY!" -m playwright install firefox 2>nul
+REM 4. Playwright Chromium + Firefox
+echo [4/6] Installing Playwright Chromium + Firefox...
+"!VENV_PY!" -m playwright install chromium firefox 2>nul
 
-REM 5. Camoufox binary
+REM 5. Camoufox binary + GeoIP
 echo [5/6] Fetching Camoufox binary...
 "!VENV_PY!" -m camoufox fetch 2>nul
 
@@ -130,6 +129,14 @@ if not exist "runtime\sessions" mkdir "runtime\sessions"
 if not exist "runtime\outlook_state" mkdir "runtime\outlook_state"
 if not exist "runtime\outlook_pool" mkdir "runtime\outlook_pool"
 if not exist "runtime\har_hybrid" mkdir "runtime\har_hybrid"
+if not exist "runtime\upi_qr" mkdir "runtime\upi_qr"
+
+"!VENV_PY!" -m gpt_signup_hybrid migrate
+
+if /I "%~1"=="--setup-only" (
+    echo   √ Setup completed ^(--setup-only^).
+    exit /b 0
+)
 
 echo.
 echo ═══════════════════════════════════════════════════════════

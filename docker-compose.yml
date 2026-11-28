@@ -1,0 +1,54 @@
+# gpt_signup_hybrid — Docker Desktop compose configuration.
+#
+# Quick start on Docker Desktop:
+#   docker compose up -d --build
+#
+# Open Web UI:
+#   http://127.0.0.1:8083/?token=gsh-docker-desktop
+#   (Override GPT_SIGNUP_WEB_TOKEN in .env for custom token)
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gpt-signup-hybrid:latest
+    container_name: gpt-signup-hybrid-web
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - GPT_SIGNUP_WEB_TOKEN=${GPT_SIGNUP_WEB_TOKEN:-gsh-docker-desktop}
+    ports:
+      - "127.0.0.1:8083:8083"
+    volumes:
+      - gsh-runtime:/app/gpt_signup_hybrid/runtime
+    shm_size: "2gb"
+    mem_limit: "4g"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8083/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 35s
+
+  icloud-hme:
+    image: gpt-signup-hybrid:latest
+    container_name: gpt-signup-hybrid-hme
+    command: xvfb-run -a python -m gpt_signup_hybrid.icloud_hme generate --retry-interval 900
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - gsh-runtime:/app/gpt_signup_hybrid/runtime
+    shm_size: "2gb"
+    mem_limit: "4g"
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    profiles: [hme]
+
+volumes:
+  gsh-runtime:

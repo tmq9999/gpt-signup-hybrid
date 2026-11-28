@@ -4561,6 +4561,8 @@ class UpiJob:
     rail: str = "cs"
     verdict_code: str | None = None
     verdict_label: str | None = None
+    tg_message_id: int | None = field(default=None, repr=False)
+    tg_plus_notified: bool = field(default=False, repr=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -4604,17 +4606,46 @@ class UpiJob:
         return d
 
 
+def _serialize_upi_meta(job: UpiJob) -> str:
+    """Serialize UPI-specific state into jobs.session_data JSON column."""
+    return json.dumps(
+        {
+            "qr_path": job.qr_path,
+            "qr_source": job.qr_source,
+            "qr_reason": job.qr_reason,
+            "qr_expires_at": job.qr_expires_at,
+            "amount": job.amount,
+            "return_url": job.return_url,
+            "checkout_session": job.checkout_session,
+            "has_upi_uri": job.has_upi_uri,
+            "has_qr_image_url": job.has_qr_image_url,
+            "backend_exception_count": job.backend_exception_count,
+            "plan_check": job.plan_check,
+            "cycle_count": job.cycle_count,
+            "rail": job.rail,
+            "verdict_code": job.verdict_code,
+            "verdict_label": job.verdict_label,
+            "tg_message_id": job.tg_message_id,
+            "tg_plus_notified": job.tg_plus_notified,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
 class UpiJobManager:
     """Quản lý UPI QR jobs.
 
-    KHÔNG persist DB (in-memory only — lifecycle ngắn, user chạy lại nếu mất).
+    Hỗ trợ persist SQLite qua ``JobRepository`` (``job_type='upi'``) khi được
+    truyền ``job_repo``; fallback in-memory thuần khi ``job_repo=None`` (unit test).
     Multi-mode = không stagger giữa job start (theo yêu cầu UI).
     """
 
-    def __init__(self, *, max_concurrent: int = 1):
+    def __init__(self, *, max_concurrent: int = 1, job_repo: "JobRepository | None" = None):
         self.jobs: dict[str, UpiJob] = {}
         self.order: list[str] = []
         self._max = max_concurrent
+        self._job_repo: "JobRepository | None" = job_repo
         self._job_timeout = _DEFAULT_UPI_JOB_TIMEOUT
         self._approve_retries = _DEFAULT_UPI_APPROVE_RETRIES
         self._approve_retry_delay = _DEFAULT_UPI_APPROVE_RETRY_DELAY
@@ -4629,6 +4660,7 @@ class UpiJobManager:
         self._verify_instructions: bool = True
         self._local_mandate_enabled: bool = True
         self._tasks: dict[str, asyncio.Task] = {}
+        self._plan_watch_tasks: dict[str, asyncio.Task] = {}
         self._job_queue: asyncio.Queue[str] = asyncio.Queue()
         self._workers: list[asyncio.Task] = []
         self._worker_started = False
@@ -4828,7 +4860,60 @@ class UpiJobManager:
         job.log_lines.append(line)
         if len(job.log_lines) > 2000:
             job.log_lines = job.log_lines[-2000:]
+        if self._job_repo is not None:
+            try:
+                self._job_repo.append_log(job.id, line)
+            except Exception as exc:  # noqa: BLE001
+                _log.debug("UpiMgr: append_log failed for %s: %s", job.id, exc)
         self._broadcast({"type": "log", "job_id": job.id, "line": line})
+
+    def _persist_upi_create(self, job: UpiJob) -> None:
+        if self._job_repo is None:
+            return
+        try:
+            combo_str = f"{job.email}|{job.password}|{job.secret}" if job.secret else f"{job.email}|{job.password}"
+            self._job_repo.create({
+                "id": job.id,
+                "email": job.email,
+                "combo": combo_str,
+                "mail_mode": "outlook",
+                "reg_mode": "pure_request",
+                "status": job.status,
+                "error": job.error,
+                "password": job.password,
+                "secret": job.secret,
+                "payment_link": job.payment_link,
+                "created_at": job.created_at,
+                "started_at": job.started_at,
+                "finished_at": job.finished_at,
+                "job_type": "upi",
+            })
+            if job.plan_check is not None or job.qr_path:
+                self._job_repo.update_status(
+                    job.id,
+                    job.status,
+                    error=job.error,
+                    payment_link=job.payment_link,
+                    session_data=_serialize_upi_meta(job),
+                )
+        except Exception as exc:  # noqa: BLE001
+            _log.warning("UpiMgr: persist create failed for %s: %s", job.id, exc)
+
+    def _persist_upi_sync(self, job: UpiJob) -> None:
+        if self._job_repo is None:
+            return
+        try:
+            self._job_repo.update_status(
+                job.id,
+                job.status,
+                error=job.error,
+                password=job.password,
+                secret=job.secret,
+                payment_link=job.payment_link,
+                session_data=_serialize_upi_meta(job),
+            )
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("UpiMgr: persist sync failed for %s: %s", job.id, exc)
 
     # ── Worker pool (no stagger) ───────────────────────────────────────
     def _ensure_workers(self) -> None:
@@ -4884,6 +4969,7 @@ class UpiJobManager:
                 )
                 self.jobs[jid] = job
                 self.order.append(jid)
+                self._persist_upi_create(job)
                 self._broadcast_job(job)
                 out.append(job)
                 continue
@@ -4900,6 +4986,7 @@ class UpiJobManager:
                 )
                 self.jobs[jid] = job
                 self.order.append(jid)
+                self._persist_upi_create(job)
                 self._broadcast_job(job)
                 out.append(job)
                 continue
@@ -4907,10 +4994,6 @@ class UpiJobManager:
                 continue
             existing_emails.add(email.lower())
             jid = uuid.uuid4().hex[:12]
-            # Plus cache hit → skip flow probe, tạo job ở status='success' với
-            # plan_check.from_cache=True. UI render ngay vào output list mà
-            # không cần chạy login + checkout. Cache lifecycle in-memory: mất
-            # khi server restart; user retry-after-restart sẽ chạy probe lại.
             cached_plus = self._plus_cache.get(email.lower())
             if cached_plus is not None:
                 now = time.time()
@@ -4935,6 +5018,7 @@ class UpiJobManager:
                 )
                 self.jobs[jid] = job
                 self.order.append(jid)
+                self._persist_upi_create(job)
                 self._broadcast_job(job)
                 self._job_log(
                     job,
@@ -4947,6 +5031,7 @@ class UpiJobManager:
             job = UpiJob(id=jid, email=email, password=password, secret=secret)
             self.jobs[jid] = job
             self.order.append(jid)
+            self._persist_upi_create(job)
             self._broadcast_job(job)
             out.append(job)
 
@@ -4988,6 +5073,7 @@ class UpiJobManager:
                     task.cancel()
                 job.status = "cancelled"
                 job.finished_at = time.time()
+                self._persist_upi_sync(job)
                 self._broadcast_job(job)
                 count += 1
         return count
@@ -4998,12 +5084,27 @@ class UpiJobManager:
             if not w.done():
                 w.cancel()
         self._workers.clear()
+        for t in list(self._plan_watch_tasks.values()):
+            if t and not t.done():
+                t.cancel()
+        self._plan_watch_tasks.clear()
+
+    def _cancel_plan_watch(self, job_id: str) -> None:
+        wtask = self._plan_watch_tasks.pop(job_id, None)
+        if wtask and not wtask.done():
+            wtask.cancel()
 
     def clear_finished(self) -> int:
+        if self._job_repo is not None:
+            try:
+                self._job_repo.delete_finished(job_type="upi")
+            except Exception as exc:  # noqa: BLE001
+                _log.warning("UpiMgr: delete_finished SQLite failed: %s", exc)
         removed = 0
         for jid in list(self.order):
             job = self.jobs.get(jid)
             if job and job.status in ("success", "error"):
+                self._cancel_plan_watch(jid)
                 # Cleanup QR file để không tích tụ.
                 if job.qr_path:
                     try:
@@ -5019,12 +5120,7 @@ class UpiJobManager:
         return removed
 
     async def clear_all(self) -> int:
-        """Xoá TẤT CẢ jobs (mọi status) khỏi memory.
-
-        UPI in-memory only (không persist DB), nên flow đơn giản hơn Reg:
-        drain queue → cancel running tasks → cleanup QR files → clear state →
-        broadcast SSE ``clear_all`` để UI tự dọn.
-        """
+        """Xoá TẤT CẢ jobs (mọi status) khỏi memory + SQLite (job_type='upi')."""
         # Drain queue — tránh worker pick job mới
         while not self._job_queue.empty():
             try:
@@ -5032,10 +5128,19 @@ class UpiJobManager:
             except asyncio.QueueEmpty:
                 break
 
-        # Cancel tất cả running tasks
+        # Cancel tất cả running tasks + plan watchers
         for _jid, task in list(self._tasks.items()):
             if task and not task.done():
                 task.cancel()
+        for _jid, wtask in list(self._plan_watch_tasks.items()):
+            if wtask and not wtask.done():
+                wtask.cancel()
+
+        if self._job_repo is not None:
+            try:
+                self._job_repo.delete_all(job_type="upi")
+            except Exception as exc:  # noqa: BLE001
+                _log.warning("UpiMgr: delete_all SQLite failed: %s", exc)
 
         # Cleanup QR file cho mọi job (không chỉ done) — clear_all xoá hết
         # nên file QR cũng đi theo, tránh tích tụ trên đĩa.
@@ -5053,6 +5158,7 @@ class UpiJobManager:
         self.jobs.clear()
         self.order.clear()
         self._tasks.clear()
+        self._plan_watch_tasks.clear()
 
         if removed:
             self._broadcast({"type": "clear_all", "removed": removed})
@@ -5062,9 +5168,15 @@ class UpiJobManager:
         job = self.jobs.get(job_id)
         if job is None:
             return False
+        self._cancel_plan_watch(job_id)
         task = self._tasks.get(job_id)
         if task and not task.done():
             task.cancel()
+        if self._job_repo is not None:
+            try:
+                self._job_repo.delete(job_id)
+            except Exception as exc:  # noqa: BLE001
+                _log.warning("UpiMgr: delete job %s SQLite failed: %s", job_id, exc)
         if job.qr_path:
             try:
                 Path(job.qr_path).unlink(missing_ok=True)
@@ -5137,11 +5249,18 @@ class UpiJobManager:
             self._broadcast_job(job)
             return result
 
-        from session_phase import (
-            fetch_session_via_http,
-            fetch_account_entitlement,
-            SessionError,
-        )
+        try:
+            from ..session_phase import (
+                fetch_session_via_http,
+                fetch_account_entitlement,
+                SessionError,
+            )
+        except ImportError:
+            from session_phase import (
+                fetch_session_via_http,
+                fetch_account_entitlement,
+                SessionError,
+            )
 
         try:
             data = await fetch_session_via_http(
@@ -5178,15 +5297,30 @@ class UpiJobManager:
 
         # Plan đọc LIVE từ /backend-api entitlement (Bearer): phản ánh trạng thái
         # subscription thật trong DB, không bị trễ như planType cache trong
-        # /api/auth/session JWT (badge kẹt FREE sau khi UPI pump lên Plus). Session
-        # JSON ở trên giờ chỉ còn dùng cho `expires` + accessToken dự phòng.
-        token = job._access_token or (data.get("accessToken") if isinstance(data, dict) else None)
+        # /api/auth/session JWT (badge kẹt FREE sau khi UPI pump lên Plus).
+        # Ưu tiên accessToken tươi vừa mint từ /api/auth/session ở trên (token lúc
+        # login có thể đã cũ/rotate sau khi user quét QR thanh toán).
+        fresh_token = data.get("accessToken") if isinstance(data, dict) else None
+        if isinstance(fresh_token, str) and fresh_token.strip():
+            job._access_token = fresh_token.strip()
+        token = job._access_token
         try:
-            ent = await fetch_account_entitlement(
-                access_token=token,
-                proxy=job._active_proxy,  # None = IP trần (đã verify vẫn 200)
-                timeout=20.0,
-            )
+            try:
+                ent = await fetch_account_entitlement(
+                    access_token=token,
+                    proxy=job._active_proxy,  # None = IP trần (đã verify vẫn 200)
+                    timeout=20.0,
+                )
+            except SessionError:
+                if not job._active_proxy:
+                    raise
+                # Sticky proxy 5 phút (-sid-xxxx-t-5) có thể đã hết hạn lúc chờ quét QR
+                # → retry direct (IP trần vẫn trả 200 với Bearer token hợp lệ).
+                ent = await fetch_account_entitlement(
+                    access_token=token,
+                    proxy=None,
+                    timeout=20.0,
+                )
             plan = ent.get("plan")
             is_plus = bool(ent.get("is_plus"))
         except SessionError as exc:
@@ -5230,6 +5364,10 @@ class UpiJobManager:
                 self._plus_cache.pop(email_key, None)
         except Exception as exc:  # noqa: BLE001 — cache best-effort
             _log.warning("UpiMgr: plus_cache update failed for %s: %s", job.email, exc)
+        if is_plus and not job.tg_plus_notified:
+            job.tg_plus_notified = True
+            await self._notify_telegram_plus(job, plan=plan)
+        self._persist_upi_sync(job)
         self._broadcast_job(job)
         return result
 
@@ -5237,6 +5375,7 @@ class UpiJobManager:
         job = self.jobs.get(job_id)
         if job is None:
             return False
+        self._cancel_plan_watch(job_id)
         task = self._tasks.get(job_id)
         if task and not task.done():
             task.cancel()
@@ -5263,13 +5402,21 @@ class UpiJobManager:
         job.page_refresh_attempts = []
         job.started_at = None
         job.finished_at = None
+        job.tg_message_id = None
+        job.tg_plus_notified = False
         # Reset auth artifacts + plan check — cookies/token cũ không còn ý nghĩa
         # cho run mới (sẽ lấy lại từ login mới).
         job._access_token = None
         job._session_cookies = None
         job.plan_check = None
+        self._persist_upi_sync(job)
         retry_line = f"[{datetime.now():%H:%M:%S}] -- retry --"
         job.log_lines.append(retry_line)
+        if self._job_repo is not None:
+            try:
+                self._job_repo.append_log(job.id, retry_line)
+            except Exception:  # noqa: BLE001
+                pass
         self._broadcast_job(job)
         self._broadcast({"type": "log", "job_id": job_id, "line": retry_line})
         self._ensure_workers()
@@ -5347,6 +5494,7 @@ class UpiJobManager:
             self._job_log(job, "[tg]   skip            —  bot_token/chat_id chưa cấu hình (Settings → Telegram)")
             return
         try:
+            tg_meta: dict[str, Any] = {}
             sent = await notifier.notify_upi_qr(
                 email=job.email,
                 password=job.password,
@@ -5357,14 +5505,37 @@ class UpiJobManager:
                 checkout_session=job.checkout_session,
                 return_url=job.return_url,
                 payment_link=job.payment_link,
+                out_meta=tg_meta,
                 log=lambda msg: self._job_log(job, msg),
             )
+            if isinstance(tg_meta.get("message_id"), int):
+                job.tg_message_id = tg_meta["message_id"]
+                self._persist_upi_sync(job)
             if sent:
                 self._broadcast_job(job)
         except TelegramNotifyError as exc:
             self._job_log(job, f"[tg]   send            ✗  {exc}")
         except Exception as exc:  # noqa: BLE001
             self._job_log(job, f"[tg]   send            ✗  {type(exc).__name__}: {exc}")
+
+    async def _notify_telegram_plus(self, job: UpiJob, *, plan: str | None = "plus") -> None:
+        """Gửi reply xác nhận nâng cấp Plus trên Telegram (best-effort)."""
+        try:
+            from .telegram_notifier import get_telegram_notifier
+
+            notifier = get_telegram_notifier()
+            if not notifier.enabled or not notifier.configured:
+                return
+            await notifier.notify_upi_plus_upgraded(
+                email=job.email,
+                password=job.password,
+                secret=job.secret,
+                plan=plan,
+                reply_to_message_id=job.tg_message_id,
+                log=lambda msg: self._job_log(job, msg),
+            )
+        except Exception as exc:  # noqa: BLE001
+            self._job_log(job, f"[tg]   plus-notify     ✗  {exc}")
 
     # ── Run job ─────────────────────────────────────────────────────────
     async def _run_upi_cycles(
@@ -5494,6 +5665,7 @@ class UpiJobManager:
                 return
             job.status = "running"
             job.started_at = time.time()
+            self._persist_upi_sync(job)
             self._broadcast_job(job)
 
             def log(msg: str) -> None:
@@ -5640,18 +5812,24 @@ class UpiJobManager:
                 job.status = "error"
                 job.error = result.error or "unknown error"
             job.finished_at = time.time()
+            self._persist_upi_sync(job)
             self._broadcast_job(job)
 
             # Telegram notify (best-effort) — chỉ khi success + có QR. Không
             # break job nếu gửi fail; log vào job để user thấy.
             if result.ok and job.qr_path:
                 await self._notify_telegram(job)
+                self._cancel_plan_watch(job.id)
+                self._plan_watch_tasks[job.id] = asyncio.create_task(
+                    self._auto_poll_plan_until_plus(job.id)
+                )
 
         except asyncio.TimeoutError:
             error_msg = f"timeout {self._job_timeout * self._max_outer_cycles:.0f}s exceeded"
             job.status = "error"
             job.error = error_msg
             job.finished_at = time.time()
+            self._persist_upi_sync(job)
             self._job_log(job, f"[fatal] {error_msg}")
             # Lưu auth artifacts từ sink (nếu Step1 login đã OK trước khi
             # timeout). Cần để check_plan() tiếp cận entitlement endpoint —
@@ -5667,28 +5845,24 @@ class UpiJobManager:
                     "[plus-probe] timeout với auth artifacts — spawn "
                     "check_plan để detect Plus state",
                 )
-                # Spawn detached: KHÔNG await trong handler để asyncio task
-                # có thể return ngay. check_plan sẽ broadcast lại job khi
-                # xong → frontend cập nhật plan_check + push vào output nếu
-                # is_plus=True. Cache cũng được write-through từ check_plan.
                 asyncio.create_task(self._post_timeout_check_plan(job.id))
             self._broadcast_job(job)
         except asyncio.CancelledError:
             if not self._shutting_down and job.id in self.jobs:
                 job.status = "cancelled"
                 job.finished_at = time.time()
+                self._persist_upi_sync(job)
                 self._broadcast_job(job)
             raise
         except UpiQrError as exc:
             job.status = "error"
             job.error = str(exc)
             job.finished_at = time.time()
+            self._persist_upi_sync(job)
             self._job_log(job, f"[error] {exc}")
             self._broadcast_job(job)
         except Exception as exc:
             error_msg = f"{type(exc).__name__}: {exc}"
-            # Mark proxy chết nếu lỗi network — key = raw line login đã dùng (F-J),
-            # KHÔNG live_entries()[0] (có thể không phải proxy login thực tế).
             if _is_proxy_network_error(exc):
                 line = getattr(job, "_active_proxy_line", None)
                 if line and get_proxy_pool().mark_dead(line):
@@ -5696,6 +5870,7 @@ class UpiJobManager:
             job.status = "error"
             job.error = error_msg
             job.finished_at = time.time()
+            self._persist_upi_sync(job)
             self._job_log(job, f"[fatal] {error_msg}")
             self._broadcast_job(job)
         finally:
@@ -5730,6 +5905,43 @@ class UpiJobManager:
                 "UpiMgr: post-timeout check_plan failed for %s: %s",
                 job.email, exc,
             )
+
+    async def _auto_poll_plan_until_plus(self, job_id: str) -> None:
+        """Background watcher: tự động poll check_plan định kỳ khi job vừa ra QR
+        để phát hiện ngay khi user quét QR nâng cấp lên Plus (kể cả khi user
+        đóng/ẩn tab trình duyệt và quét QR từ Telegram).
+        """
+        try:
+            job = self.jobs.get(job_id)
+            if job is None:
+                return
+            base_exp = float(job.qr_expires_at or (time.time() + 360.0))
+            deadline = base_exp + 120.0
+            for _ in range(24):
+                await asyncio.sleep(25.0)
+                if self._shutting_down:
+                    return
+                cur = self.jobs.get(job_id)
+                if cur is None or cur.status != "success":
+                    return
+                pc = cur.plan_check
+                if isinstance(pc, dict) and pc.get("is_plus"):
+                    return
+                if time.time() > deadline:
+                    return
+                # Nếu frontend poller vừa mới check cách đây < 15s thì nhường, không gọi trùng.
+                checked_at = pc.get("checked_at") if isinstance(pc, dict) else None
+                if isinstance(checked_at, (int, float)) and (time.time() - checked_at) < 15.0:
+                    continue
+                res = await self.check_plan(job_id)
+                if isinstance(res, dict) and res.get("is_plus"):
+                    return
+        except asyncio.CancelledError:
+            return
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("UpiMgr: _auto_poll_plan_until_plus stopped for %s: %s", job_id, exc)
+        finally:
+            self._plan_watch_tasks.pop(job_id, None)
 
     def clear_plus_cache(self, email: str) -> bool:
         """Xoá entry plus cache cho 1 email (lowercase key).
@@ -5772,8 +5984,89 @@ class UpiJobManager:
 _upi_manager: UpiJobManager | None = None
 
 
-def get_upi_manager() -> UpiJobManager:
+def get_upi_manager(job_repo: "JobRepository | None" = None) -> UpiJobManager:
     global _upi_manager
     if _upi_manager is None:
-        _upi_manager = UpiJobManager(max_concurrent=1)
+        _upi_manager = UpiJobManager(max_concurrent=1, job_repo=job_repo)
+        if job_repo is not None:
+            try:
+                recovered = job_repo.recover_interrupted()
+                completed = job_repo.list_completed()
+                all_rows = [
+                    (row, False) for row in completed if row.get("job_type") == "upi"
+                ] + [
+                    (row, True) for row in recovered if row.get("job_type") == "upi"
+                ]
+                all_rows.sort(key=lambda t: t[0].get("created_at", 0))
+                now_ts = time.time()
+                for row, is_recovered in all_rows:
+                    meta: dict[str, Any] = {}
+                    raw_sd = row.get("session_data")
+                    if isinstance(raw_sd, str) and raw_sd.startswith("{"):
+                        try:
+                            meta = json.loads(raw_sd)
+                        except json.JSONDecodeError:
+                            meta = {}
+                    qr_path = meta.get("qr_path")
+                    if isinstance(qr_path, str) and qr_path and not Path(qr_path).exists():
+                        qr_path = None
+                    plan_check = meta.get("plan_check") if isinstance(meta.get("plan_check"), dict) else None
+                    job = UpiJob(
+                        id=row["id"],
+                        email=row["email"],
+                        password=row.get("password") or "",
+                        secret=row.get("secret"),
+                        status="queued" if is_recovered else row["status"],
+                        error=row.get("error"),
+                        qr_path=qr_path,
+                        qr_source=meta.get("qr_source"),
+                        qr_reason=meta.get("qr_reason"),
+                        qr_expires_at=meta.get("qr_expires_at"),
+                        payment_link=row.get("payment_link"),
+                        amount=int(meta.get("amount") or 0),
+                        return_url=meta.get("return_url"),
+                        checkout_session=meta.get("checkout_session"),
+                        has_upi_uri=bool(meta.get("has_upi_uri")),
+                        has_qr_image_url=bool(meta.get("has_qr_image_url")),
+                        backend_exception_count=int(meta.get("backend_exception_count") or 0),
+                        plan_check=plan_check,
+                        cycle_count=int(meta.get("cycle_count") or 1),
+                        rail=str(meta.get("rail") or "cs"),
+                        verdict_code=meta.get("verdict_code"),
+                        verdict_label=meta.get("verdict_label"),
+                        tg_message_id=meta.get("tg_message_id") if isinstance(meta.get("tg_message_id"), int) else None,
+                        tg_plus_notified=bool(meta.get("tg_plus_notified")),
+                        created_at=row["created_at"],
+                        started_at=row.get("started_at"),
+                        finished_at=row.get("finished_at"),
+                    )
+                    try:
+                        log_rows = job_repo.get_logs(row["id"])
+                        job.log_lines = [lr["line"] for lr in log_rows]
+                    except Exception:
+                        pass
+                    if plan_check and plan_check.get("is_plus") and "@" in job.email:
+                        _upi_manager._plus_cache[job.email.lower()] = {
+                            "plan": plan_check.get("plan") or "plus",
+                            "verified_at": int(plan_check.get("checked_at") or now_ts),
+                            "source": "db_recovery",
+                            "active_proxy": None,
+                        }
+                    _upi_manager.jobs[job.id] = job
+                    _upi_manager.order.append(job.id)
+                    if is_recovered:
+                        _upi_manager._job_queue.put_nowait(job.id)
+                    elif (
+                        job.status == "success"
+                        and not (plan_check and plan_check.get("is_plus"))
+                        and job.qr_expires_at
+                        and float(job.qr_expires_at) + 120.0 > now_ts
+                    ):
+                        _upi_manager._plan_watch_tasks[job.id] = asyncio.create_task(
+                            _upi_manager._auto_poll_plan_until_plus(job.id)
+                        )
+                if any(is_rec for _, is_rec in all_rows):
+                    _upi_manager._ensure_workers()
+            except Exception as exc:  # noqa: BLE001
+                _log.warning("UpiMgr recovery failed: %s", exc)
     return _upi_manager

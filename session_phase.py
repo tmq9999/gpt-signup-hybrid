@@ -665,7 +665,10 @@ async def fetch_session_via_http(
     if not cookie_header:
         raise SessionError("không có cookie chatgpt.com để fetch session")
 
-    proxies = {"http": proxy, "https": proxy} if proxy else None
+    from web.proxy_format import normalize_curl_proxy
+
+    norm_proxy = normalize_curl_proxy(proxy)
+    proxies = {"http": norm_proxy, "https": norm_proxy} if norm_proxy else None
     headers = {
         "Cookie": cookie_header,
         "Accept": "application/json",
@@ -842,7 +845,10 @@ async def fetch_account_entitlement(
     if cookie_header:
         headers["Cookie"] = cookie_header
 
-    proxies = {"http": proxy, "https": proxy} if proxy else None
+    from web.proxy_format import normalize_curl_proxy
+
+    norm_proxy = normalize_curl_proxy(proxy)
+    proxies = {"http": norm_proxy, "https": norm_proxy} if norm_proxy else None
     async with AsyncSession(impersonate=impersonate, proxies=proxies) as sess:
         try:
             resp = await sess.get(url, headers=headers, timeout=timeout)

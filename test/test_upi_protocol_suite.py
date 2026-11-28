@@ -950,6 +950,406 @@ async def t12_tilian_git5_telemetry_snapshot_and_split_config() -> None:
     assert "passive_captcha_ekey" in confirm_pairs
 
 
+async def t13_phase_restart_rotates_proxy_and_profile_plus_check_plan_and_telegram() -> None:
+    """Verify:
+    1. Phase restart on poll-upi SetupIntent generic_decline rotates proxy SID and billing profile.
+    2. UpiJobManager.check_plan prefers freshly minted accessToken and falls back to proxy=None on expired sticky proxy.
+    3. TelegramNotifier.notify_upi_qr builds CurlMime multipart with payment_link and force=True without mutating enabled.
+    """
+    import io
+    import qrcode
+    from web.manager import UpiJob, UpiJobManager
+    from web.telegram_notifier import TelegramNotifier
+    from web.upi_runner import run_upi_qr_probe
+
+    buf = io.BytesIO()
+    qrcode.make("upi://mandate?pa=openai@icici&fam=1.00").save(buf, format="PNG")
+    fake_png = buf.getvalue()
+
+    seen_checkout_proxies: list[str] = []
+    seen_pm_cities: list[str] = []
+    phase_counter = 0
+
+    class _FakePhaseRestartSess:
+        current_impersonate = "chrome142"
+
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self.cookies: dict[str, str] = {}
+
+        async def __aenter__(self) -> "_FakePhaseRestartSess":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, **kwargs: Any) -> _FakeResp:
+            nonlocal phase_counter
+            proxies = kwargs.get("proxies") or {}
+            px = str(proxies.get("https") or proxies.get("http") or "")
+            if url.endswith("/backend-api/payments/checkout"):
+                phase_counter += 1
+                seen_checkout_proxies.append(px)
+                return _FakeResp(200, {
+                    "checkout_session_id": f"cs_live_phase_{phase_counter}",
+                    "processor_entity": "openai_llc",
+                    "publishable_key": "pk_live_test",
+                })
+            if "/v1/payment_pages/" in url and url.endswith("/init"):
+                return _FakeResp(200, {
+                    "id": f"ppage_{phase_counter}",
+                    "config_id": f"cfg_{phase_counter}",
+                    "init_checksum": f"chk_{phase_counter}",
+                    "currency": "inr",
+                    "total_summary": {"due": 0},
+                    "line_item_group": {"due": 0, "total": 0},
+                })
+            if "/tax_region" in url:
+                return _FakeResp(200, {"id": f"ppage_{phase_counter}", "config_id": f"cfg_tax_{phase_counter}"})
+            if url.endswith("/backend-api/payments/checkout/snapshot"):
+                return _FakeResp(200, {"ok": True})
+            if url.endswith("/backend-api/sentinel/ping"):
+                return _FakeResp(200, {"ok": True})
+            if url.endswith("/v1/payment_methods"):
+                data_pairs = dict(kwargs.get("data") or [])
+                seen_pm_cities.append(
+                    f"{data_pairs.get('billing_details[address][city]')}/{data_pairs.get('billing_details[address][postal_code]')}"
+                )
+                return _FakeResp(200, {"id": f"pm_phase_{phase_counter}"})
+            if "/v1/payment_pages/" in url and url.endswith("/confirm"):
+                if phase_counter == 1:
+                    # Phase 1: SetupIntent that will fail with generic_decline in poll_stripe_upi_artifacts
+                    return _FakeResp(200, {
+                        "setup_intent": {
+                            "id": "seti_p1_dead",
+                            "client_secret": "seti_p1_dead_secret_1",
+                            "status": "requires_payment_method",
+                        }
+                    })
+                return _FakeResp(200, {
+                    "setup_intent": {
+                        "id": "seti_p2_ok",
+                        "client_secret": "seti_p2_ok_secret_1",
+                        "status": "requires_action",
+                        "next_action": {
+                            "upi_handle_redirect_or_display_qr_code": {
+                                "hosted_instructions_url": "https://payments.stripe.com/upi/instructions/ins_p2_ok",
+                                "qr_code": {
+                                    "image_url_png": "https://qr.stripe.com/qr_p2_ok.png",
+                                    "expires_at": 1796333444,
+                                },
+                            }
+                        },
+                    }
+                })
+            if "/v1/setup_intents/seti_p1_dead/confirm" in url:
+                return _FakeResp(400, {"error": {"message": "You cannot confirm SetupIntents created by Checkout."}})
+            if url.endswith("/backend-api/payments/checkout/approve"):
+                return _FakeResp(200, {"result": "approved"})
+            raise AssertionError(f"unexpected POST {url}")
+
+        async def get(self, url: str, **kwargs: Any) -> _FakeResp:
+            if "/checkout/openai_llc/cs_live_phase_" in url:
+                return _FakeResp(200, text="<html></html>")
+            if "/v1/elements/sessions" in url:
+                return _FakeResp(200, {
+                    "session_id": f"es_{phase_counter}",
+                    "config_id": f"ecfg_{phase_counter}",
+                    "ordered_payment_method_types": ["card", "upi"],
+                })
+            if "/v1/payment_pages/cs_live_phase_1" in url:
+                return _FakeResp(200, {"id": "ppage_1"})
+            if "/v1/setup_intents/seti_p1_dead" in url:
+                return _FakeResp(200, {
+                    "id": "seti_p1_dead",
+                    "status": "requires_payment_method",
+                    "last_setup_error": {
+                        "code": "setup_attempt_failed",
+                        "decline_code": "generic_decline",
+                        "payment_method": {"id": "pm_phase_1"},
+                    },
+                })
+            if "/v1/payment_pages/cs_live_phase_2" in url:
+                return _FakeResp(200, {
+                    "setup_intent": {
+                        "id": "seti_p2_ok",
+                        "status": "requires_action",
+                        "next_action": {
+                            "upi_handle_redirect_or_display_qr_code": {
+                                "hosted_instructions_url": "https://payments.stripe.com/upi/instructions/ins_p2_ok",
+                                "qr_code": {
+                                    "image_url_png": "https://qr.stripe.com/qr_p2_ok.png",
+                                    "expires_at": 1796333444,
+                                },
+                            }
+                        },
+                    }
+                })
+            if url == "https://payments.stripe.com/upi/instructions/ins_p2_ok":
+                return _FakeResp(200, text=_encode_meta_html({
+                    "intent_state": "requires_action",
+                    "mobile_auth_url": "upi://mandate?pa=openaillc.cfp@cashfreensdlpb&am=1999.00&fam=1.00",
+                    "expires_at": 1796333444,
+                }, qr_png="https://qr.stripe.com/qr_p2_ok.png"))
+            if url == "https://qr.stripe.com/qr_p2_ok.png":
+                return _FakeResp(200, headers={"content-type": "image/png"}, content=fake_png)
+            if url == "https://chatgpt.com/":
+                return _FakeResp(200, text="ok")
+            raise AssertionError(f"unexpected GET {url}")
+
+    async def _fake_login(**kwargs: Any) -> dict[str, Any]:
+        return {
+            "accessToken": "at_phase_restart",
+            "user": {"email": "phase@gmail.com"},
+            "__cookies": [{"name": "oai-did", "value": "11111111-2222-3333-4444-555555555555"}],
+        }
+
+    profiles_seq = iter([
+        {"name": "Aarav Sharma", "address_line1": "12 MG Rd", "city": "New Delhi", "state": "Delhi", "postal_code": "110001"},
+        {"name": "Vihaan Patel", "address_line1": "44 Park St", "city": "Hyderabad", "state": "Telangana", "postal_code": "500081"},
+    ])
+
+    with tempfile.TemporaryDirectory() as td:
+        qr_file = Path(td) / "phase_qr.png"
+        logs: list[str] = []
+        with (
+            patch("web.upi_runner._RotatingSession", _FakePhaseRestartSess),
+            patch("upi_protocol._mint_sentinel_sync", lambda **kw: ("tok", "so")),
+            patch("random_profile.random_india_profile", lambda: next(profiles_seq)),
+        ):
+            res = await run_upi_qr_probe(
+                email="phase@gmail.com",
+                password="pass",
+                secret=None,
+                proxy_pool=["http://us.novproxy.io:1000@user-region-IN:secretpass"],
+                approve_retries=6,
+                qr_out_path=qr_file,
+                log=logs.append,
+                restart_threshold=1,
+                max_restarts=2,
+                login_fn=_fake_login,
+            )
+
+        assert res.ok is True, f"expected Phase 2 success, got {res.error}, logs={logs}"
+        assert res.restart_count == 1
+        assert len(seen_checkout_proxies) == 2
+        assert seen_checkout_proxies[0] != seen_checkout_proxies[1], (
+            f"expected fresh sticky SID on Phase 2 restart, got {seen_checkout_proxies}"
+        )
+        assert seen_pm_cities[0] == "New Delhi/110001"
+        assert seen_pm_cities[-1] == "Hyderabad/500081", f"expected rotated profile in Phase 2, got {seen_pm_cities}"
+
+        # 2. Verify UpiJobManager.check_plan fresh token priority & expired sticky proxy -> direct fallback
+        mgr = UpiJobManager(max_concurrent=1)
+        mgr._broadcast_job = lambda _j: None  # type: ignore[method-assign]
+        mgr._broadcast = lambda _ev: None  # type: ignore[method-assign]
+        job = UpiJob(id="j_poll_1", email="poll@gmail.com", password="pw", status="success")
+        job._session_cookies = [{"name": "__Secure-next-auth.session-token", "value": "st_1"}]
+        job._access_token = "stale_login_token"
+        job._active_proxy = "http://user-region-IN-sid-deadbeef-t-5:pass@us.novproxy.io:1000"
+        mgr.jobs[job.id] = job
+
+        ent_calls: list[tuple[str, str | None]] = []
+
+        async def _fake_fetch_session(*, cookies: Any, proxy: str | None = None, timeout: float = 20.0) -> dict[str, Any]:
+            return {"accessToken": "fresh_minted_token", "expires": "2026-12-31T00:00:00Z"}
+
+        async def _fake_fetch_entitlement(*, access_token: str, proxy: str | None = None, timeout: float = 20.0, **kw: Any) -> dict[str, Any]:
+            from session_phase import SessionError
+            ent_calls.append((access_token, proxy))
+            if proxy is not None:
+                raise SessionError("network error: sticky proxy expired")
+            return {"plan": "plus", "is_plus": True, "has_active_subscription": True, "expires": "2026-12-28"}
+
+        with (
+            patch("session_phase.fetch_session_via_http", _fake_fetch_session),
+            patch("session_phase.fetch_account_entitlement", _fake_fetch_entitlement),
+        ):
+            plan_res = await mgr.check_plan(job.id)
+
+        assert plan_res["ok"] is True and plan_res["is_plus"] is True and plan_res["plan"] == "plus"
+        assert job._access_token == "fresh_minted_token"
+        assert len(ent_calls) == 2
+        assert ent_calls[0] == ("fresh_minted_token", "http://user-region-IN-sid-deadbeef-t-5:pass@us.novproxy.io:1000")
+        assert ent_calls[1] == ("fresh_minted_token", None)
+
+        # 3. Verify TelegramNotifier.notify_upi_qr multipart upload + force=True
+        tg_posts: list[dict[str, Any]] = []
+
+        class _FakeTgSession:
+            async def __aenter__(self) -> "_FakeTgSession":
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def post(self, url: str, **kwargs: Any) -> _FakeResp:
+                tg_posts.append({"url": url, "multipart": kwargs.get("multipart"), "data": kwargs.get("data")})
+                return _FakeResp(200, {"ok": True, "result": {"message_id": 42}})
+
+        notifier = TelegramNotifier()
+        notifier.set_enabled(False)
+        notifier.set_credentials("123456:ABCDEF", "-100987654321")
+        with patch("curl_cffi.requests.AsyncSession", _FakeTgSession):
+            sent = await notifier.notify_upi_qr(
+                email="coryzjuou018@gmail.com",
+                password="pw",
+                secret="SEC",
+                amount=0,
+                qr_path=str(qr_file),
+                qr_expires_at=1795820947,
+                payment_link="https://payments.stripe.com/upi/instructions/CDQQARoX",
+                force=True,
+            )
+        assert sent is True
+        assert notifier.enabled is False, "force=True must not permanently mutate notifier.enabled"
+        assert len(tg_posts) == 1 and tg_posts[0]["url"].endswith("/sendPhoto")
+        assert tg_posts[0]["multipart"] is not None
+
+
+async def t14_caching_keepalive_sqlite_persistence_and_telegram_plus_reply() -> None:
+    """Verify:
+    1. stripe_token.extract_config_live process-level TTL cache (0 network calls on 2nd call).
+    2. _RotatingSession enables HTTP/2 keep-alive on sticky (-sid-) proxies and resets on SID change / TLS recover.
+    3. UpiJobManager persists UPI jobs + logs + _plus_cache to SQLite and sends Telegram Plus reply with reply_to_message_id.
+    """
+    import stripe_token as st
+    from db.engine import DatabaseEngine
+    from db.repositories import JobRepository
+    import web.manager as mgr_mod
+    from web.telegram_notifier import TelegramNotifier, get_telegram_notifier
+    from web.upi_runner import _RotatingSession
+
+    # 1. Process-level StripeTokenConfig memory cache
+    st.clear_config_cache()
+    fetch_calls = 0
+
+    async def _fake_fetch_bundles(*args: Any, **kwargs: Any) -> tuple[str, str]:
+        nonlocal fetch_calls
+        fetch_calls += 1
+        return ("cc_dummy", "entry_dummy")
+
+    fake_cfg = st.StripeTokenConfig(
+        bundle_hash="deadbeef" * 8,
+        shift=11,
+        rv_ts="2026-01-01 00:00:00 -0000",
+        rv="01fea00c12345678",
+        sv="9988776655443322",
+    )
+    with (
+        patch("stripe_token.fetch_bundles_live", _fake_fetch_bundles),
+        patch("stripe_token.extract_config", lambda *_a, **_kw: fake_cfg),
+    ):
+        c1 = await st.extract_config_live(None, log=lambda _m: None, use_cache=True)
+        c2 = await st.extract_config_live(None, log=lambda _m: None, use_cache=True)
+    assert c1 == fake_cfg and c2 == fake_cfg
+    assert fetch_calls == 1, f"expected 1 bundle fetch due to mem-cache, got {fetch_calls}"
+    st.clear_config_cache()
+
+    # 2. _RotatingSession keep-alive on sticky -sid- proxy vs no-reuse on rotating proxy
+    assert _RotatingSession._is_sticky_proxy("http://user-region-IN-sid-abcd1234-t-5:pw@us.novproxy.io:1000") is True
+    assert _RotatingSession._is_sticky_proxy("http://user:pw@rotating.proxy.example:8080") is False
+    opened_opts: list[dict[str, Any]] = []
+
+    class _DummyAsyncSession:
+        def __init__(self, *, impersonate: str, curl_options: dict[str, Any] | None = None) -> None:
+            opened_opts.append(dict(curl_options or {}))
+
+        async def __aenter__(self) -> "_DummyAsyncSession":
+            return self
+
+        async def __aexit__(self, *_a: Any) -> None:
+            return None
+
+    rs = _RotatingSession(("chrome142", "chrome145"), log=lambda _m: None, keep_alive=True)
+    rs._bound_proxy = "http://u-sid-11111111:p@host:1000"
+    with patch.object(_RotatingSession, "_AsyncSessionClass", return_value=_DummyAsyncSession):
+        await rs.__aenter__()
+        assert opened_opts[-1] == {}, f"sticky proxy should enable keep-alive (empty curl_options), got {opened_opts[-1]}"
+        # Same sticky proxy -> no recreate
+        await rs.bind_sticky_proxy("http://u-sid-11111111:p@host:1000")
+        assert len(opened_opts) == 1
+        # New sticky proxy SID -> recreate fresh keep-alive session
+        await rs.bind_sticky_proxy("http://u-sid-22222222:p@host:1000")
+        assert len(opened_opts) == 2 and opened_opts[-1] == {}
+        # TLS recover -> disables keep-alive for recovery safety
+        await rs._recover(RuntimeError("curl: (35) TLS connect error"))
+        assert len(opened_opts) == 3 and len(opened_opts[-1]) == 2
+        await rs.__aexit__(None, None, None)
+
+    # 3. SQLite persistence & recovery + Telegram Plus reply
+    with tempfile.TemporaryDirectory() as td:
+        db_file = Path(td) / "test_upi_persist.db"
+        engine = DatabaseEngine(db_path=str(db_file))
+        try:
+            job_repo = JobRepository(engine)
+            m1 = mgr_mod.UpiJobManager(max_concurrent=1, job_repo=job_repo)
+            m1._ensure_workers = lambda: None  # type: ignore[method-assign]
+            m1._broadcast_job = lambda _j: None  # type: ignore[method-assign]
+            m1._broadcast = lambda _ev: None  # type: ignore[method-assign]
+
+            created = m1.add_jobs(["persist_me@gmail.com|SecPass123|JBSWY3DPEHPK3PXP"])
+            assert len(created) == 1
+            j = created[0]
+            j.status = "success"
+            j.payment_link = "https://payments.stripe.com/upi/instructions/ins_persist_1"
+            j.tg_message_id = 777
+            j._session_cookies = [{"name": "__Secure-next-auth.session-token", "value": "st_ok"}]
+            j._access_token = "at_ok"
+            m1._job_log(j, "[upi] saved QR")
+            m1._persist_upi_sync(j)
+
+            sent_tg_replies: list[dict[str, Any]] = []
+
+            class _FakeTgReplySess:
+                async def __aenter__(self) -> "_FakeTgReplySess":
+                    return self
+
+                async def __aexit__(self, *args: Any) -> None:
+                    return None
+
+                async def post(self, url: str, **kwargs: Any) -> _FakeResp:
+                    sent_tg_replies.append({"url": url, "data": kwargs.get("data")})
+                    return _FakeResp(200, {"ok": True, "result": {"message_id": 778}})
+
+            tg_singleton = get_telegram_notifier()
+            prev_en, prev_tok, prev_chat = tg_singleton.enabled, tg_singleton.bot_token, tg_singleton.chat_id
+            tg_singleton.set_enabled(True)
+            tg_singleton.set_credentials("999:BOT", "-100111")
+            try:
+                with (
+                    patch("session_phase.fetch_session_via_http", lambda **kw: asyncio.sleep(0, result={"accessToken": "at_fresh", "expires": None})),
+                    patch("session_phase.fetch_account_entitlement", lambda **kw: asyncio.sleep(0, result={"plan": "plus", "is_plus": True})),
+                    patch("curl_cffi.requests.AsyncSession", _FakeTgReplySess),
+                ):
+                    cp = await m1.check_plan(j.id)
+                assert cp["is_plus"] is True
+                assert j.tg_plus_notified is True
+                assert len(sent_tg_replies) == 1
+                assert sent_tg_replies[0]["data"]["reply_to_message_id"] == 777
+                assert "<tg-spoiler><pre>persist_me@gmail.com|SecPass123|JBSWY3DPEHPK3PXP</pre></tg-spoiler>" in sent_tg_replies[0]["data"]["text"]
+            finally:
+                tg_singleton.set_enabled(prev_en)
+                tg_singleton.set_credentials(prev_tok, prev_chat)
+
+            # Simulate server restart: reset singleton _upi_manager and recover from SQLite
+            prev_mgr = mgr_mod._upi_manager
+            mgr_mod._upi_manager = None
+            try:
+                m2 = mgr_mod.get_upi_manager(job_repo=job_repo)
+                assert j.id in m2.jobs, "persisted UPI job must be recovered after restart"
+                rec_job = m2.jobs[j.id]
+                assert rec_job.email == "persist_me@gmail.com"
+                assert rec_job.payment_link == "https://payments.stripe.com/upi/instructions/ins_persist_1"
+                assert rec_job.plan_check and rec_job.plan_check.get("is_plus") is True
+                assert "persist_me@gmail.com" in m2._plus_cache
+                assert any("[upi] saved QR" in ln for ln in rec_job.log_lines)
+                m2.shutdown()
+            finally:
+                mgr_mod._upi_manager = prev_mgr
+        finally:
+            engine.close()
+
+
 def main() -> int:
     print("=== test_upi_protocol_suite ===", flush=True)
     _check("TC-01 AST syntax check across all 9 UPI/web files", t01_ast_all_files)
@@ -964,6 +1364,8 @@ def main() -> int:
     _check("TC-10 NovProxy SOCKS5:443 -> HTTP:1000, socks5h & host:port@user:pass normalization", t10_novproxy_port_normalization)
     _check("TC-11 Fast-fail declined=True when SetupIntent mandate rescue is exhausted", t11_mandate_rescue_exhausted_fast_decline)
     _check("TC-12 Tilian upi-git5 telemetry/account headers, snapshot & split checkout_config_id", t12_tilian_git5_telemetry_snapshot_and_split_config)
+    _check("TC-13 Phase restart proxy/profile rotation + check_plan direct fallback + Telegram multipart", t13_phase_restart_rotates_proxy_and_profile_plus_check_plan_and_telegram)
+    _check("TC-14 Token-config cache, sticky H2 keep-alive, SQLite UPI recovery & Telegram Plus reply", t14_caching_keepalive_sqlite_persistence_and_telegram_plus_reply)
     print(f"\n=== Summary: {PASSED} passed, {FAILED} failed ===", flush=True)
     return 0 if FAILED == 0 else 1
 

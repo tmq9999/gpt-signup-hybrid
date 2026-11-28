@@ -1,63 +1,94 @@
-# UPI QR Local API
+# UPI QR API Reference (`v3.1.0`)
 
-Tai lieu nay danh cho nguoi can goi flow UPI QR bang HTTP local, khong can mo web UI.
-Sau khi doc xong, ban co the start API server, POST chuoi account, va nhan anh QR PNG.
+Tài liệu này mô tả đầy đủ hai giao diện API phục vụ phân hệ **UPI AutoPay ₹0 QR**:
+1. **Web Server API chính (`/api/upi/*` trên cổng `8083`)** — hỗ trợ hàng đợi bất đồng bộ, lưu trữ SQLite bền vững, SSE realtime, tự động kiểm tra nâng cấp Plus và thông báo Telegram 2 giai đoạn.
+2. **Standalone Loopback Server (`test/upi_qr_api_server.py` trên cổng `8091`)** — endpoint đồng bộ trả trực tiếp ảnh PNG cho script tích hợp nội bộ.
 
-## Scope
+---
 
-API nay la server local rieng cho flow UPI QR da debug:
+## Phần 1 — Web Server API chính (`/api/upi/*`)
 
-- Login account bang `account_line`.
-- Tao checkout voi promo mac dinh.
-- Neu promo khong ve free offer thi dung som.
-- Confirm UPI QR.
-- Retry approve mac dinh 100 lan, delay 3 giay.
-- Approve dung 1 proxy cho 3 request roi moi doi proxy.
-- Neu backend tra `result=exception` qua nguong thi dung som va bao loi.
-- Tra ve anh QR truc tiep neu thanh cong.
+Tất cả các endpoint dưới đây yêu cầu header `X-API-Token: <token>` (hoặc query `?token=<token>` khi kết nối SSE / tải ảnh).
 
-Server nay chi nen bind loopback `127.0.0.1` vi request co chua credential account.
+### 1. Đọc & Cập nhật cấu hình UPI (`Settings Store`)
 
-## Start Server
+- **`GET /api/upi/config`** — Trả về cấu hình UPI hiện hành từ bảng `settings`:
+  ```json
+  {
+    "promo": true,
+    "confirm_mode": "pm_id",
+    "approve_retries": 8,
+    "approve_delay": 3.0,
+    "approve_proxy_batch": 10,
+    "proxy_from_step": 2,
+    "max_phase_restarts": 2,
+    "verify_instructions": true,
+    "local_mandate_enabled": true,
+    "browser_approve_fallback": true,
+    "passive_captcha_enabled": true,
+    "max_concurrent": 2
+  }
+  ```
+- **`PUT /api/upi/config`** — Cập nhật write-through các khóa `upi.*` vào SQLite.
+
+### 2. Tạo Job lấy mã QR UPI
+
+- **`POST /api/upi/jobs`**
+  ```json
+  {
+    "combos": [
+      "user1@gmail.com|Password123!|JBSWY3DPEBLW64TMMQ======"
+    ],
+    "promo": true
+  }
+  ```
+  - Mỗi job được ghi bền vững vào bảng `jobs` (`job_type = "upi"`) và `job_logs`.
+  - Khi `promo: true`, pipeline kiểm tra bắt buộc `amount == 0` paise; nếu tài khoản không có ưu đãi ₹0 (trả về `199900` paise), job dừng sớm với lỗi rõ ràng.
+
+### 3. Truy vấn danh sách Job, Ảnh QR & Luồng SSE
+
+- **`GET /api/upi/jobs`** — Trả về danh sách toàn bộ job UPI (bao gồm cả các job được khôi phục từ SQLite sau khi khởi động lại server, kèm `qr_expires_at`, `payment_link`, `is_plus`, `tg_sent`, `tg_message_id`).
+- **`GET /api/upi/jobs/{job_id}/qr`** — Trả về file ảnh `image/png` đã gắn nhãn email tại `runtime/upi_qr/{job_id}.png`.
+- **`GET /api/upi/stream?token=<token>`** — Kênh Server-Sent Events (`text/event-stream`) phát sự kiện `snapshot`, `job_update`, `log` theo thời gian thực.
+
+### 4. Kiểm tra nâng cấp ChatGPT Plus (`check_plan`)
+
+- **`POST /api/upi/jobs/{job_id}/check_plan`**
+  - Ưu tiên dùng `accessToken` mới nhất từ `/api/auth/session` trước khi gọi `accounts/check`.
+  - Nếu sticky proxy 5 phút đã hết hạn gây lỗi kết nối, tự động thử lại trực tiếp (`proxy=None`) để không bỏ sót tài khoản đã thanh toán.
+  - Ngoài việc gọi thủ công, `UpiJobManager` tự động chạy nền `_auto_poll_plan_until_plus(job_id)` mỗi `15s` trong suốt thời gian mã QR còn hạn và thêm `120s` sau khi hết hạn.
+  - Ngay khi phát hiện `is_plus: true` lần đầu tiên, hệ thống lưu vào `_plus_cache` + SQLite và tự động gọi `TelegramNotifier.notify_upi_plus_upgraded()` để **reply vào tin nhắn ảnh QR gốc trên Telegram** kèm `<tg-spoiler><pre>email|password|secret</pre></tg-spoiler>`.
+
+### 5. Gửi / Gửi lại QR sang Telegram
+
+- **`GET /api/upi/telegram`** / **`PUT /api/upi/telegram`** — Đọc/lưu `bot_token`, `chat_id`, `topic_id`, `enabled`.
+- **`POST /api/upi/telegram/test`** — Kiểm tra kết nối tới Telegram Bot API.
+- **`POST /api/upi/jobs/{job_id}/notify`** — Chủ động gửi lại (`force=True`) ảnh QR PNG (nhận diện PNG/SVG qua magic bytes) kèm `payment_link` sang Telegram và cập nhật `tg_message_id` mới.
+
+---
+
+## Phần 2 — Standalone Loopback API (`test/upi_qr_api_server.py`)
+
+Dành cho kịch bản gọi HTTP đồng bộ từ script nội bộ trên `127.0.0.1` mà không cần mở Web UI:
+
+### Khởi chạy Server
 
 ```powershell
-python3 test\upi_qr_api_server.py --host 127.0.0.1 --port 8091
+.\.venv\Scripts\python.exe test\upi_qr_api_server.py --host 127.0.0.1 --port 8091
 ```
 
-Health check:
-
+Kiểm tra trạng thái:
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8091/health
+# {"ok": true}
 ```
 
-Expected:
-
-```json
-{"ok": true}
-```
-
-## Create QR
-
-Endpoint:
-
-```text
-POST /upi-qr
-Content-Type: application/json
-```
-
-Minimal request:
-
-```json
-{
-  "account_line": "email|password|totp_secret"
-}
-```
-
-PowerShell example:
+### Gửi yêu cầu lấy ảnh PNG trực tiếp (`POST /upi-qr`)
 
 ```powershell
 $body = @{
-  account_line = 'email|password|totp_secret'
+  account_line = 'email@example.com|Password123!|BASE32_TOTP_SECRET'
+  promo = $true
 } | ConvertTo-Json
 
 Invoke-WebRequest `
@@ -65,126 +96,9 @@ Invoke-WebRequest `
   -Method POST `
   -ContentType 'application/json' `
   -Body $body `
-  -OutFile 'runtime\research_logs\api_upi_qr.png'
+  -OutFile 'runtime\upi_qr\manual_qr.png'
 ```
 
-Success response body is the QR image:
-
-```text
-200 OK
-Content-Type: image/png
-```
-
-Useful response headers:
-
-```text
-X-UPI-QR-Account
-X-UPI-QR-Amount
-X-UPI-QR-Approve
-X-UPI-QR-Artifact
-X-UPI-QR-Source-Url
-X-UPI-QR-Backend-Exception-Count
-X-UPI-QR-Backend-Exception-Threshold
-```
-
-## Request Options
-
-All fields except `account_line` are optional.
-
-```json
-{
-  "account_line": "email|password|totp_secret",
-  "promo": true,
-  "approve_retries": 100,
-  "approve_delay": 3,
-  "approve_proxy_batch": 3,
-  "approve_backend_exception_fails": 2,
-  "timeout_seconds": 3600,
-  "checkout_proxy_url": null
-}
-```
-
-Defaults:
-
-```text
-promo=true
-approve_retries=100
-approve_delay=3
-approve_proxy_batch=3
-approve_backend_exception_fails=2
-timeout_seconds=3600
-checkout_proxy_url=null
-```
-
-Proxy policy:
-
-- Checkout uses current network by default.
-- If `checkout_proxy_url` is set, checkout uses that proxy.
-- Stripe init / confirm / approve use `proxy.pool` from Settings Store.
-- Approve uses each proxy for `approve_proxy_batch` requests, then switches to the next proxy.
-- Approve stops early if `result=exception` reaches `approve_backend_exception_fails`.
-
-## Error Responses
-
-Promo enabled but amount is not free:
-
-```text
-409 Conflict
-```
-
-```json
-{
-  "ok": false,
-  "error": "no free offer",
-  "account": "masked@email",
-  "amount": "199900 (INR 1999.00)",
-  "artifact": "runtime research log path"
-}
-```
-
-Approve backend exception threshold:
-
-```text
-502 Bad Gateway
-```
-
-```json
-{
-  "ok": false,
-  "error": "approve backend_exception threshold",
-  "account": "masked@email",
-  "amount": "0 (INR 0.00)",
-  "artifact": "runtime research log path",
-  "backend_exception_count": "2",
-  "backend_exception_threshold": "2",
-  "last_approve": "exception attempt=2 http=200 proxy=http://***@host:port"
-}
-```
-
-Upstream or flow failure:
-
-```text
-502 Bad Gateway
-```
-
-```json
-{
-  "ok": false,
-  "error": "qr not found",
-  "account": "masked@email",
-  "amount": "0 (INR 0.00)",
-  "artifact": "runtime research log path"
-}
-```
-
-Flow timeout:
-
-```text
-504 Gateway Timeout
-```
-
-## Notes
-
-- Full flow detail is saved in the artifact path returned by the API.
-- The API returns only the QR image on success. Metadata is available through response headers and artifact JSON.
-- Do not expose this API on LAN/public networks unless you add external authentication.
+- **`200 OK` (`Content-Type: image/png`):** Trả trực tiếp nội dung ảnh QR kèm các header `X-UPI-QR-Account`, `X-UPI-QR-Amount`, `X-UPI-QR-Approve`, `X-UPI-QR-Source-Url`.
+- **`409 Conflict`:** Tài khoản không đủ điều kiện ưu đãi ₹0 (`amount != 0` khi `promo=true`).
+- **`502 Bad Gateway` / `504 Gateway Timeout`:** Lỗi upstream hoặc hết thời gian chờ.
