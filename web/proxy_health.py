@@ -144,7 +144,19 @@ async def acquire_live_proxy(
             while sid_attempt <= sid_retry_per_line and tries < max_tries:
                 tries += 1
                 try:
-                    url = materialize_proxy(line, sid_len=sid_len)
+                    from .kiotproxy import KiotProxyError, KiotProxyKeyDeadError, get_kiotproxy_rotator, is_kiotproxy_line
+
+                    if is_kiotproxy_line(line):
+                        url = await get_kiotproxy_rotator().resolve_key_async(line, log=log)
+                    else:
+                        url = materialize_proxy(line, sid_len=sid_len)
+                except KiotProxyKeyDeadError:
+                    pool.mark_dead(line)
+                    _log(log, f"[proxy] kiotproxy key dead {mask_proxy(line)} — drop line")
+                    break
+                except KiotProxyError as exc:
+                    _log(log, f"[proxy] {exc} — next line")
+                    break
                 except ValueError:
                     pool.mark_dead(line)
                     _log(log, f"[proxy] bad format {mask_proxy(line)} — drop line")

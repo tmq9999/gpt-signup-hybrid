@@ -64,6 +64,8 @@ _EXACT_KEYS: frozenset[str] = frozenset([
     "proxy.pool", "proxy.rotation_mode",
     "proxy.probe_endpoint", "proxy.probe_timeout", "proxy.max_tries",
     "proxy.sid_len", "proxy.sid_retry_per_line", "proxy.probe_concurrency",
+    "kiotproxy.enabled", "kiotproxy.keys", "kiotproxy.region",
+    "kiotproxy.protocol", "kiotproxy.auth_mode", "kiotproxy.rotation_policy",
     "mail_mode.current", "mail_mode.worker_config", "mail_mode.gmail94_api_key",
     "reg_mode.current",
     "multilogin.token", "multilogin.launcher_url", "multilogin.proxy_mode",
@@ -85,6 +87,13 @@ _EXACT_KEYS: frozenset[str] = frozenset([
     "upi.confirm_mode",
     "session.login_flow",
     "session.reuse_enabled", "session.revalidate_http", "session.cookie_max_age_hours",
+    "session.max_concurrent", "session.job_timeout",
+    "session.auto_retry", "session.auto_retry_max", "session.auto_retry_delay",
+    "session.login_attempts",
+    "session.cpa_export_enabled", "session.cpa_auths_dir",
+    "cpa.max_concurrent", "cpa.job_timeout",
+    "cpa.auto_retry", "cpa.auto_retry_max", "cpa.auto_retry_delay",
+    "cpa.login_attempts", "cpa.auths_dir",
     "telegram.bot_token", "telegram.chat_id",
     "ui.active_tab", "ui.link_mode",
     "web.auth_token",
@@ -92,7 +101,7 @@ _EXACT_KEYS: frozenset[str] = frozenset([
 
 # Sensitive keys — audit log redact value thành "***" (R10.5)
 _SENSITIVE_KEYS: frozenset[str] = frozenset([
-    "proxy.pool", "autoreg.api_key",
+    "proxy.pool", "kiotproxy.keys", "autoreg.api_key",
     "mail_mode.worker_config", "mail_mode.gmail94_api_key",
     "telegram.bot_token",
     "web.auth_token",
@@ -319,6 +328,62 @@ def _validate_type_constraint(key: str, value: Any) -> None:
             )
         return
 
+    # --- kiotproxy namespace ---
+    if key == "kiotproxy.enabled":
+        if not isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be bool, got {type(value).__name__}")
+            )
+        return
+
+    if key == "kiotproxy.keys":
+        if not isinstance(value, list):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be list, got {type(value).__name__}")
+            )
+        if len(value) > 500:
+            raise RepositoryError(
+                "set", ValueError(f"{key}: too many keys ({len(value)}), max 500")
+            )
+        for idx, item in enumerate(value):
+            if not isinstance(item, str) or not item.strip():
+                raise RepositoryError(
+                    "set", TypeError(f"{key}[{idx}]: must be non-empty str")
+                )
+            if len(item) > 256:
+                raise RepositoryError(
+                    "set", ValueError(f"{key}[{idx}]: key too long ({len(item)}), max 256")
+                )
+        return
+
+    if key == "kiotproxy.region":
+        if not isinstance(value, str) or value not in ("", "random", "bac", "trung", "nam"):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be str in {'', 'random', 'bac', 'trung', 'nam'}, got {value!r}")
+            )
+        return
+
+    if key == "kiotproxy.protocol":
+        if not isinstance(value, str) or value not in ("http", "socks5"):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be str in {'http', 'socks5'}, got {value!r}")
+            )
+        return
+
+    if key == "kiotproxy.auth_mode":
+        if not isinstance(value, str) or value not in ("ip", "password"):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be str in {'ip', 'password'}, got {value!r}")
+            )
+        return
+
+    if key == "kiotproxy.rotation_policy":
+        if not isinstance(value, str) or value not in ("new_then_current", "current_then_new"):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be str in {'new_then_current', 'current_then_new'}, got {value!r}")
+            )
+        return
+
     if key == "proxy.probe_endpoint":
         if not isinstance(value, str) or not value.strip():
             raise RepositoryError(
@@ -366,11 +431,79 @@ def _validate_type_constraint(key: str, value: Any) -> None:
             )
         return
 
-    if key in ("session.reuse_enabled", "session.revalidate_http"):
-        # session-cookie-cache: bật/tắt tái dùng session + cách revalidate.
+    if key in (
+        "session.reuse_enabled",
+        "session.revalidate_http",
+        "session.auto_retry",
+        "session.cpa_export_enabled",
+        "cpa.auto_retry",
+    ):
+        # session-cookie-cache + auto-retry + CPA JSON export toggle.
         if not isinstance(value, bool):
             raise RepositoryError(
                 "set", TypeError(f"{key}: must be bool, got {type(value).__name__}")
+            )
+        return
+
+    if key in ("session.cpa_auths_dir", "cpa.auths_dir"):
+        if not isinstance(value, str) or not value.strip() or len(value) > 1024:
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be non-empty str (max 1024), got {value!r}")
+            )
+        return
+
+    if key in ("session.max_concurrent", "cpa.max_concurrent"):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be int, got {type(value).__name__}")
+            )
+        if not (1 <= value <= 10):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be in [1, 10], got {value}")
+            )
+        return
+
+    if key in ("session.job_timeout", "cpa.job_timeout"):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be int, got {type(value).__name__}")
+            )
+        if not (30 <= value <= 600):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be in [30, 600], got {value}")
+            )
+        return
+
+    if key in ("session.auto_retry_max", "cpa.auto_retry_max"):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be int, got {type(value).__name__}")
+            )
+        if not (0 <= value <= 10):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be in [0, 10], got {value}")
+            )
+        return
+
+    if key in ("session.auto_retry_delay", "cpa.auto_retry_delay"):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be int, got {type(value).__name__}")
+            )
+        if not (5 <= value <= 120):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be in [5, 120], got {value}")
+            )
+        return
+
+    if key in ("session.login_attempts", "cpa.login_attempts"):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise RepositoryError(
+                "set", TypeError(f"{key}: must be int, got {type(value).__name__}")
+            )
+        if not (1 <= value <= 5):
+            raise RepositoryError(
+                "set", ValueError(f"{key}: must be in [1, 5], got {value}")
             )
         return
 
@@ -701,7 +834,7 @@ def _validate_type_constraint(key: str, value: Any) -> None:
 
     # --- ui namespace ---
     if key == "ui.active_tab":
-        allowed_tabs = ("reg", "session", "link", "hme", "upi", "settings")
+        allowed_tabs = ("reg", "session", "cpa", "link", "hme", "upi", "settings")
         if not isinstance(value, str) or value not in allowed_tabs:
             raise RepositoryError(
                 "set", ValueError(f"{key}: must be str in {set(allowed_tabs)}, got {value!r}")
@@ -1658,6 +1791,18 @@ class JobRepository:
                 return cursor.rowcount
         except Exception as exc:
             raise RepositoryError("delete_finished", exc) from exc
+
+    def delete_terminal(self, job_type: str) -> int:
+        """Xoá mọi job đã kết thúc (success / error / cancelled) theo job_type."""
+        try:
+            with self._engine.get_connection() as conn:
+                cursor = conn.execute(
+                    "DELETE FROM jobs WHERE status IN ('success', 'error', 'cancelled') AND job_type = ?",
+                    (job_type,),
+                )
+                return cursor.rowcount
+        except Exception as exc:
+            raise RepositoryError("delete_terminal", exc) from exc
 
     def delete_all(self, job_type: str | None = None) -> int:
         """Xoá TẤT CẢ jobs bất kể status.

@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+!libsentinel_vm.so
+!sentinel_vm.dll
 .Python
 *.egg-info/
 dist/

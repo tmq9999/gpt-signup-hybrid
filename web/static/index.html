@@ -17,6 +17,7 @@
   <nav class="tab-nav">
     <button class="tab-btn active" data-tab="reg">Reg</button>
     <button class="tab-btn" data-tab="session">Get Session</button>
+    <button class="tab-btn" data-tab="cpa">CPA Auth</button>
     <button class="tab-btn" data-tab="upi">UPI QR</button>
     <!-- TẠM ẨN: Get Link + HME chưa dùng được. Mở lại = bỏ comment 2 dòng dưới. -->
     <!-- <button class="tab-btn" data-tab="link">Get Link</button> -->
@@ -160,13 +161,34 @@
   <section class="card card-input">
     <header class="card-head">
       <h2>Input</h2>
+      <span class="muted card-head-note">Format: email|password|secret_2fa</span>
     </header>
     <textarea class="combo-textarea" id="ses-combo-input" placeholder="email@hotmail.com|password123|DNPARKKMM5EYOPDG...&#10;email2@hotmail.com|pass456|I77PEBZQNEBE67SU..."></textarea>
     <div class="card-settings">
-      <label class="input-group settings-field-compact">
-        <span class="input-label">Timeout (s/job)</span>
-        <input type="number" id="ses-job-timeout" value="120" min="30" max="600" step="10" />
-      </label>
+      <div class="card-settings-row card-settings-row-mixed">
+        <label class="input-group config-field-short" title="Timeout tối đa cho mỗi job Get Session (30–600s)">
+          <span class="input-label">Timeout (s/job)</span>
+          <input type="number" id="ses-job-timeout" value="120" min="30" max="600" step="10" />
+        </label>
+        <label class="input-group config-field-short" title="Số lần thử login nội bộ cho lỗi mạng tạm thời. Đặt 1 = tắt retry login nội bộ (chỉ thử 1 lần duy nhất).">
+          <span class="input-label">Login tries</span>
+          <input type="number" id="ses-login-attempts" value="3" min="1" max="5" step="1" />
+        </label>
+        <label class="input-group config-field-short" title="Số lần tự động đưa lại vào hàng đợi khi job bị error. Đặt 0 = TẮT hoàn toàn auto-retry.">
+          <span class="input-label">Auto-retry</span>
+          <input type="number" id="ses-auto-retry-max" value="0" min="0" max="10" step="1" />
+        </label>
+        <label class="input-group config-field-short" title="Thời gian chờ (giây) trước khi auto-retry job lỗi">
+          <span class="input-label">Retry delay (s)</span>
+          <input type="number" id="ses-auto-retry-delay" value="15" min="5" max="120" step="5" />
+        </label>
+        <span class="settings-divider" aria-hidden="true"></span>
+        <label class="toggle-wrap" title="Tái sử dụng cookie session đã lưu trong cache (tắt = luôn đăng nhập mới hoàn toàn)">
+          <input type="checkbox" id="ses-reuse-toggle" checked />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="toggle-label">Reuse Cache</span>
+        </label>
+      </div>
     </div>
     <div class="card-actions">
       <button id="ses-btn-run" class="btn btn-primary">Get Session</button>
@@ -180,7 +202,9 @@
     <header class="card-head">
       <h2>Jobs</h2>
       <div class="card-head-actions">
-        <button id="ses-btn-clear-done" class="btn btn-ghost btn-small">Clear Done</button>
+        <button id="ses-btn-retry-failed" class="btn btn-ghost btn-small" title="Retry tất cả job error & cancelled">Retry Failed</button>
+        <button id="ses-btn-clear-done" class="btn btn-ghost btn-small" title="Xoá mọi job đã xong (success / error / cancelled)">Clear Done</button>
+        <button id="ses-btn-clear-all" class="btn btn-ghost btn-small" title="Xoá TẤT CẢ jobs (mọi trạng thái)">Clear All</button>
         <span class="muted" id="ses-job-summary">0 total</span>
       </div>
     </header>
@@ -197,12 +221,122 @@
     <pre id="ses-log-pane" class="log-pane"></pre>
   </section>
 
-  <section class="card card-error card-span-full">
+  <section class="card card-success">
+    <header class="card-head">
+      <h2>Success output</h2>
+      <div class="card-head-actions">
+        <div id="ses-badge-filters" class="success-badge-filters"></div>
+        <button id="ses-btn-copy-tokens" class="btn btn-ghost btn-small" title="Copy danh sách Access Token của các job đang lọc">Copy Tokens</button>
+        <button id="ses-btn-copy-success" class="btn btn-ghost btn-small" title="Copy danh sách email|password|secret của các job đang lọc">Copy All</button>
+      </div>
+    </header>
+    <pre id="ses-success-pane" class="output-pane">Format: email|password|secret_2fa</pre>
+  </section>
+
+  <section class="card card-error">
     <header class="card-head">
       <h2>Error output</h2>
       <button id="ses-btn-copy-error" class="btn btn-ghost btn-small">Copy All</button>
     </header>
     <pre id="ses-error-pane" class="output-pane">No errors yet.</pre>
+  </section>
+</main>
+
+<!-- ════════════════ TAB: CPA AUTH (Codex OAuth JSON Builder) ════════════════ -->
+<main class="grid tab-content" id="tab-cpa">
+  <section class="card card-input">
+    <header class="card-head">
+      <h2>Input (CPA Codex OAuth)</h2>
+      <span class="muted card-head-note">Format: email|password|secret_2fa → codex-{hash}-{email}-{plan}.json</span>
+    </header>
+    <textarea class="combo-textarea" id="cpa-combo-input" placeholder="email@hotmail.com|password123|DNPARKKMM5EYOPDG...&#10;email2@gmail.com|pass456|I77PEBZQNEBE67SU..."></textarea>
+    <div class="card-settings">
+      <div class="card-settings-row card-settings-row-mixed">
+        <label class="input-group config-field-short" title="Timeout tối đa cho mỗi job CPA OAuth (30–600s)">
+          <span class="input-label">Timeout (s/job)</span>
+          <input type="number" id="cpa-job-timeout" value="120" min="30" max="600" step="10" />
+        </label>
+        <label class="input-group config-field-short" title="Số lần thử login OAuth nội bộ cho lỗi mạng tạm thời (1 = chỉ thử 1 lần)">
+          <span class="input-label">Login tries</span>
+          <input type="number" id="cpa-login-attempts" value="2" min="1" max="5" step="1" />
+        </label>
+        <label class="input-group config-field-short" title="Số lần tự động retry khi job lỗi (0 = TẮT auto-retry)">
+          <span class="input-label">Auto-retry</span>
+          <input type="number" id="cpa-auto-retry-max" value="0" min="0" max="10" step="1" />
+        </label>
+        <label class="input-group config-field-short" title="Thời gian chờ (giây) trước khi auto-retry">
+          <span class="input-label">Retry delay (s)</span>
+          <input type="number" id="cpa-auto-retry-delay" value="15" min="5" max="120" step="5" />
+        </label>
+        <label class="input-group cpa-dir-group" title="Thư mục lưu file codex-{hash}-{email}-{plan}.json chuẩn CPA">
+          <span class="input-label">CPA Auths Dir</span>
+          <input type="text" id="cpa-auths-dir" value="D:\GeminiWorkspaceNew\API Proxy Project\CLIProxyAPI\auths" />
+        </label>
+      </div>
+    </div>
+    <div class="card-actions">
+      <button id="cpa-btn-run" class="btn btn-primary">Build CPA JSON</button>
+      <button id="cpa-btn-oauth-link" class="btn btn-ghost" title="Sinh link OAuth Codex PKCE thủ công & hứng callback localhost:1455/auth/callback">Link OAuth (1455)</button>
+      <button id="cpa-btn-stop-all" class="btn btn-danger">Stop All</button>
+      <button id="cpa-btn-clear-input" class="btn btn-ghost">Clear Input</button>
+      <span class="muted" id="cpa-combo-count">0 combos</span>
+    </div>
+    <div id="cpa-oauth-panel" class="cpa-oauth-panel" hidden>
+      <div class="cpa-oauth-row">
+        <input type="text" id="cpa-auth-url" class="cpa-url-input" readonly placeholder="Bấm 'Sinh Link Mới' để tạo URL https://auth.openai.com/oauth/authorize?client_id=app_EMoamEEZ73f0CkXaXp7hrann..." />
+        <button type="button" id="cpa-btn-new-oauth" class="btn btn-ghost btn-small">Sinh Link Mới</button>
+        <button type="button" id="cpa-btn-copy-oauth" class="btn btn-ghost btn-small">Copy Link</button>
+        <button type="button" id="cpa-btn-open-oauth" class="btn btn-primary btn-small">Mở Tab Đăng Nhập</button>
+      </div>
+      <div class="cpa-oauth-row">
+        <input type="text" id="cpa-callback-input" class="cpa-url-input" placeholder="Dán URL callback (http://localhost:1455/auth/callback?code=...&state=...) sau khi login trình duyệt" />
+        <button type="button" id="cpa-btn-submit-callback" class="btn btn-primary btn-small">Hứng Callback → Lưu CPA .json</button>
+      </div>
+      <div class="cpa-oauth-status muted" id="cpa-oauth-status">Chế độ Link OAuth thủ công (client_id=app_EMoamEEZ73f0CkXaXp7hrann, redirect_uri=http://localhost:1455/auth/callback).</div>
+    </div>
+  </section>
+
+  <section class="card card-jobs">
+    <header class="card-head">
+      <h2>CPA Jobs</h2>
+      <div class="card-head-actions">
+        <button id="cpa-btn-retry-failed" class="btn btn-ghost btn-small" title="Retry tất cả job error & cancelled">Retry Failed</button>
+        <button id="cpa-btn-clear-done" class="btn btn-ghost btn-small" title="Xoá mọi job đã xong (success / error / cancelled)">Clear Done</button>
+        <button id="cpa-btn-clear-all" class="btn btn-ghost btn-small" title="Xoá TẤT CẢ jobs (mọi trạng thái)">Clear All</button>
+        <span class="muted" id="cpa-job-summary">0 total</span>
+      </div>
+    </header>
+    <div id="cpa-job-list" class="job-list">
+      <div class="empty">Paste combos and click Build CPA JSON.</div>
+    </div>
+  </section>
+
+  <section class="card card-log">
+    <header class="card-head">
+      <h2>Log</h2>
+      <span class="muted" id="cpa-log-target">-</span>
+    </header>
+    <pre id="cpa-log-pane" class="log-pane"></pre>
+  </section>
+
+  <section class="card card-success">
+    <header class="card-head">
+      <h2>Success output (CPA JSON)</h2>
+      <div class="card-head-actions">
+        <div id="cpa-badge-filters" class="success-badge-filters"></div>
+        <button id="cpa-btn-copy-files" class="btn btn-ghost btn-small" title="Copy danh sách tên file codex-{hash}-{email}-{plan}.json đã lưu">Copy Files</button>
+        <button id="cpa-btn-copy-success" class="btn btn-ghost btn-small" title="Copy danh sách email|password|secret|cpa_file">Copy All</button>
+      </div>
+    </header>
+    <pre id="cpa-success-pane" class="output-pane">Format: codex-{hash8}-{email}-{plan}.json → D:\GeminiWorkspaceNew\API Proxy Project\CLIProxyAPI\auths</pre>
+  </section>
+
+  <section class="card card-error">
+    <header class="card-head">
+      <h2>Error output</h2>
+      <button id="cpa-btn-copy-error" class="btn btn-ghost btn-small">Copy All</button>
+    </header>
+    <pre id="cpa-error-pane" class="output-pane">No errors yet.</pre>
   </section>
 </main>
 
@@ -644,6 +778,97 @@
         </p>
         <span class="settings-divider" aria-hidden="true"></span>
 
+        <!-- ── KiotProxy API Key Rotation Block ── -->
+        <div class="kiotproxy-box" id="kiotproxy-settings-box" style="background:rgba(56,139,253,0.05);border:1px solid rgba(56,139,253,0.28);border-radius:10px;padding:14px 16px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <strong style="font-size:14px;color:#58a6ff;">KiotProxy — Xoay API Key Tự Động</strong>
+              <span id="kiotproxy-summary-badge" class="badge badge-muted">0 key</span>
+            </div>
+            <label class="toggle-wrap" title="Khi bật, toàn bộ các tab (Reg, Get Session, CPA Auth, UPI QR, Get Link) sẽ tự động xoay vòng qua danh sách API Key KiotProxy bên dưới.">
+              <input type="checkbox" id="kiotproxy-enabled-toggle" checked />
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+              <span class="toggle-label">Bật xoay KiotProxy</span>
+            </label>
+          </div>
+
+          <p class="settings-hint muted" style="margin-bottom:10px;">
+            Nhập danh sách <strong>API Key KiotProxy</strong> (mỗi dòng 1 key). Hệ thống tự động xoay vòng giữa các key và gọi
+            <code>api.kiotproxy.com/api/v1/proxies/new</code> để đổi IP mới; nếu key đang trong thời gian chờ cooldown (<code>TTC</code>) sẽ tự động lấy IP đang sống qua <code>/api/v1/proxies/current</code>.
+          </p>
+
+          <div class="card-settings-row card-settings-row-mixed" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <label class="input-group" style="min-width:150px;flex:1;">
+              <span class="input-label">Vùng miền (Region)</span>
+              <select id="kiotproxy-region" class="hme-select-sm">
+                <option value="">Tự động (Tất cả miền)</option>
+                <option value="bac">Miền Bắc (bac)</option>
+                <option value="trung">Miền Trung (trung)</option>
+                <option value="nam">Miền Nam (nam)</option>
+              </select>
+            </label>
+            <label class="input-group" style="min-width:130px;flex:1;">
+              <span class="input-label">Giao thức</span>
+              <select id="kiotproxy-protocol" class="hme-select-sm">
+                <option value="http">HTTP Proxy</option>
+                <option value="socks5">SOCKS5 Proxy</option>
+              </select>
+            </label>
+            <label class="input-group" style="min-width:210px;flex:1.4;">
+              <span class="input-label">Cơ chế xoay IP</span>
+              <select id="kiotproxy-policy" class="hme-select-sm">
+                <option value="new_then_current">Đổi IP mới mỗi lượt (/new → /current)</option>
+                <option value="current_then_new">Giữ IP hiện tại (/current → /new)</option>
+              </select>
+            </label>
+            <label class="input-group" style="min-width:165px;flex:1;">
+              <span class="input-label">Chế độ Auth (Fleet)</span>
+              <select id="kiotproxy-auth-mode" class="hme-select-sm">
+                <option value="ip">Whitelist IP (host:port)</option>
+                <option value="password">User:Pass (host:port:u:p)</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="input-group" style="margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="input-label">Danh sách API Key KiotProxy (mỗi dòng 1 key)</span>
+              <span id="kiotproxy-key-count" class="muted" style="font-size:12px;">0 keys</span>
+            </div>
+            <textarea id="kiotproxy-keys-textarea" class="combo-textarea" style="min-height:92px;font-family:var(--font-mono,monospace);font-size:12.5px;" placeholder="K1a2b3c4d5e6f7g8h9i0...&#10;K9z8y7x6w5v4u3t2s1r0..." spellcheck="false"></textarea>
+          </label>
+
+          <div class="proxy-pool-toolbar" style="margin-top:8px;">
+            <button id="kiotproxy-btn-rotate-all" class="btn btn-ghost btn-small" type="button" title="Gọi /api/v1/proxies/new cho toàn bộ danh sách key để lấy IP mới">↻ Xoay IP tất cả Key (/new)</button>
+            <button id="kiotproxy-btn-check-all" class="btn btn-ghost btn-small" type="button" title="Gọi /api/v1/proxies/current để kiểm tra IP và thời gian sống hiện tại của các key">Kiểm tra Proxy hiện tại (/current)</button>
+            <button id="kiotproxy-btn-push-static" class="btn btn-ghost btn-small" type="button" title="Chép các IP:Port hiện tại của KiotProxy xuống danh sách Proxy tĩnh bên dưới">Đẩy IP xuống Pool tĩnh</button>
+            <span class="settings-toolbar-spacer"></span>
+            <button id="kiotproxy-btn-save" class="btn btn-primary btn-small" type="button">Lưu KiotProxy</button>
+          </div>
+
+          <div id="kiotproxy-status" class="proxy-pool-status muted" style="margin-top:6px;"></div>
+
+          <div id="kiotproxy-table-wrap" class="table-wrap" style="margin-top:10px;display:none;max-height:240px;overflow:auto;">
+            <table class="hme-table" style="font-size:12px;">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>API Key</th>
+                  <th>Status</th>
+                  <th>Proxy (HTTP/SOCKS5)</th>
+                  <th>Real IP</th>
+                  <th>Vùng</th>
+                  <th>TTC / TTL</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="kiotproxy-keys-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <span class="settings-divider" aria-hidden="true"></span>
+
         <p class="settings-hint muted">
           Mỗi dòng 1 proxy, hỗ trợ 3 dạng:
           <code>host:port:user:pass</code> ·
@@ -1000,6 +1225,7 @@
 <script src="/static/settings.js?v=__ASSET_VERSION__"></script>
 <script src="/static/app.js?v=__ASSET_VERSION__"></script>
 <script src="/static/session.js?v=__ASSET_VERSION__"></script>
+<script src="/static/cpa.js?v=__ASSET_VERSION__"></script>
 <script src="/static/link.js?v=__ASSET_VERSION__"></script>
 <script src="/static/hme.js?v=__ASSET_VERSION__"></script>
 <script src="/static/autoreg.js?v=__ASSET_VERSION__"></script>

@@ -20,6 +20,40 @@
     // 3. localStorage (previously entered)
     return localStorage.getItem(_LS_TOKEN) || '';
   }
+  function setAuthToken(token) {
+    const clean = (token || '').trim();
+    if (clean) {
+      localStorage.setItem(_LS_TOKEN, clean);
+    } else {
+      localStorage.removeItem(_LS_TOKEN);
+    }
+    return clean;
+  }
+
+  let _authPromptInFlight = null;
+  async function ensureAuthTokenOn401() {
+    if (_authPromptInFlight) return _authPromptInFlight;
+    _authPromptInFlight = (async () => {
+      try {
+        const entered = window.prompt(
+          'Web UI yêu cầu Auth Token (khi chạy Docker Desktop mặc định là: gsh-docker-desktop):',
+          localStorage.getItem(_LS_TOKEN) || 'gsh-docker-desktop'
+        );
+        if (entered && entered.trim()) {
+          const tok = setAuthToken(entered.trim());
+          await Settings.load(tok);
+          SseBus.connect();
+          toast('Đã cập nhật Auth Token & kết nối lại server', { type: 'success' });
+          return tok;
+        }
+      } finally {
+        _authPromptInFlight = null;
+      }
+      return '';
+    })();
+    return _authPromptInFlight;
+  }
+
   function withTokenQuery(url) {
     const t = getAuthToken();
     if (!t) return url;
@@ -228,7 +262,19 @@
     return fetch(path, {
       ...opts,
       headers,
-    }).then((r) => {
+    }).then(async (r) => {
+      if (r.status === 401) {
+        const newTok = await ensureAuthTokenOn401();
+        if (newTok) {
+          const retryHeaders = { ...headers, 'X-API-Token': newTok };
+          const r2 = await fetch(path, { ...opts, headers: retryHeaders });
+          if (!r2.ok) {
+            const t2 = await r2.text();
+            throw new Error(`HTTP ${r2.status}: ${t2}`);
+          }
+          return r2.json();
+        }
+      }
       if (!r.ok) return r.text().then((t) => { throw new Error(`HTTP ${r.status}: ${t}`); });
       return r.json();
     });
@@ -375,6 +421,9 @@
     activateTab,
     initTabs,
     getAuthToken,
+    setAuthToken,
+    ensureAuthTokenOn401,
+    resolveCouponBadgeSpec: (key) => resolveCouponBadgeSpec(key),
   });
 
   // ── Combo counter ─────────────────────────────────────────────────

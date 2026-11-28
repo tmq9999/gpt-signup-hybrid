@@ -252,7 +252,6 @@ body {
 .card-success  { grid-area: success; }
 .card-error    { grid-area: error; }
 
-#tab-session,
 #tab-link {
   grid-template-areas:
     "input jobs"
@@ -275,7 +274,6 @@ body {
     padding: 10px;
     gap: 10px;
   }
-  #tab-session,
   #tab-link {
     grid-template-areas:
       "input"
@@ -3936,4 +3934,82 @@ body {
 .btn-badge-filter.is-active {
   border-color: var(--green);
   box-shadow: 0 0 0 1px rgba(123, 216, 143, 0.35);
+}
+
+/* CPA Codex OAuth Builder Panel & Job Badge */
+.cpa-oauth-panel {
+  margin: 0 12px 10px;
+  padding: 10px 12px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cpa-oauth-panel[hidden] {
+  display: none !important;
+}
+
+.cpa-oauth-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cpa-dir-group {
+  flex: 1 1 280px;
+  min-width: 200px;
+}
+
+.cpa-dir-group input[type="text"],
+.cpa-url-input {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.cpa-url-input {
+  flex: 1 1 320px;
+}
+
+.cpa-oauth-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.cpa-oauth-status.is-ok {
+  color: var(--green);
+}
+
+.cpa-oauth-status.is-err {
+  color: var(--red);
+}
+
+.cpa-file-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  margin-left: 5px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

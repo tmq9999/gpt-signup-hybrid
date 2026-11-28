@@ -45,8 +45,13 @@ def gen_sid(length: int = 8) -> str:
 
 
 def has_template(line: str) -> bool:
-    """True nếu line chứa placeholder ``{SID}``/``{sid}`` (case-insensitive)."""
-    return bool(line) and _SID_RE.search(line) is not None
+    """True nếu line chứa placeholder ``{SID}``/``{sid}`` hoặc là dòng xoay ``kiotproxy://``."""
+    if not line:
+        return False
+    low = line.strip().lower()
+    if low.startswith("kiotproxy://") or low.startswith("kiot:"):
+        return True
+    return _SID_RE.search(line) is not None
 
 
 def _canonicalize_at_order(rest: str) -> str:
@@ -88,6 +93,12 @@ def materialize_proxy(line: str, *, sid_len: int = 8) -> str:
     line = (line or "").strip()
     if not line:
         raise ValueError("empty proxy line")
+
+    low_line = line.lower()
+    if low_line.startswith("kiotproxy://") or low_line.startswith("kiot:"):
+        from .kiotproxy import get_kiotproxy_rotator
+
+        return get_kiotproxy_rotator().materialize_key_sync(line)
 
     if has_template(line):
         sid = gen_sid(sid_len)
@@ -141,6 +152,11 @@ def mask_proxy(url: str | None) -> str:
     """
     if not url:
         return "direct"
+    low_url = url.strip().lower()
+    if low_url.startswith("kiotproxy://") or low_url.startswith("kiot:"):
+        from .kiotproxy import mask_kiotproxy_key
+
+        return f"kiotproxy://{mask_kiotproxy_key(url)}"
     scheme, sep, rest = url.partition("://")
     if sep:  # URL form (có scheme)
         rest = _canonicalize_at_order(rest)

@@ -57,6 +57,8 @@ class ProxyPool:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._entries: list[str] = []
+        self._kiot_entries: list[str] = []
+        self._kiot_enabled: bool = False
         self._mode: str = "round_robin"
         self._dead: set[str] = set()
         self._cursor: int = 0
@@ -71,6 +73,19 @@ class ProxyPool:
         # tải nhất). acquire() tăng, release() giảm; entry về 0 thì xoá khỏi
         # dict để introspection sạch.
         self._leases: dict[str, int] = {}
+
+    def _effective_entries_unlocked(self) -> list[str]:
+        """Combined active entries (KiotProxy virtual lines when enabled + static pool lines)."""
+        kiot = self._kiot_entries if self._kiot_enabled else []
+        if not kiot:
+            return list(self._entries)
+        seen = set(kiot)
+        out = list(kiot)
+        for item in self._entries:
+            if item not in seen:
+                seen.add(item)
+                out.append(item)
+        return out
 
     # ── Config ──────────────────────────────────────────────────────────
 
@@ -87,11 +102,12 @@ class ProxyPool:
                 self._mode = mode
             if proxies is not None:
                 normalized = normalize_proxies(proxies)
-                present = set(normalized)
                 self._entries = normalized
+                present = set(self._effective_entries_unlocked())
                 # Giữ dead-mark cho proxy vẫn còn trong pool, xoá phần đã gỡ.
                 self._dead = {d for d in self._dead if d in present}
-                if self._cursor >= len(normalized):
+                eff_len = len(present)
+                if self._cursor >= eff_len:
                     self._cursor = 0
                 # last_first không còn trong pool → reset để no-repeat không
                 # so sánh với entry đã gỡ.
@@ -100,6 +116,28 @@ class ProxyPool:
                 # Drop lease cho proxy đã gỡ khỏi pool (tránh dict phình + lệch
                 # least-used view với entry không còn tồn tại).
                 self._leases = {p: c for p, c in self._leases.items() if p in present}
+
+    def configure_kiotproxy(self, keys: list[str] | None, *, enabled: bool | None = None) -> None:
+        """Cập nhật danh sách KiotProxy API keys (`kiotproxy://<KEY>`) trong pool xoay."""
+        from .kiotproxy import normalize_kiotproxy_keys, to_kiotproxy_line
+
+        with self._lock:
+            if enabled is not None:
+                self._kiot_enabled = bool(enabled)
+            if keys is not None:
+                norm_keys = normalize_kiotproxy_keys(keys)
+                new_kiot = [to_kiotproxy_line(k) for k in norm_keys]
+                self._kiot_entries = new_kiot
+                # Xoá dead-mark cho các key KiotProxy vừa được lưu lại
+                for line in new_kiot:
+                    self._dead.discard(line)
+            present = set(self._effective_entries_unlocked())
+            self._dead = {d for d in self._dead if d in present}
+            if self._cursor >= max(1, len(present)):
+                self._cursor = 0
+            if self._last_first is not None and self._last_first not in present:
+                self._last_first = None
+            self._leases = {p: c for p, c in self._leases.items() if p in present}
 
     def reset_dead(self) -> None:
         """Xoá toàn bộ đánh dấu chết — cho mọi proxy cơ hội chạy lại."""
@@ -117,7 +155,8 @@ class ProxyPool:
             probe + SID-rotate trước khi cấp cho job (xem ``proxy_health``).
         """
         with self._lock:
-            live = [p for p in self._entries if p not in self._dead]
+            eff = self._effective_entries_unlocked()
+            live = [p for p in eff if p not in self._dead]
             if not live:
                 return None
             if self._mode == "random":
@@ -143,7 +182,8 @@ class ProxyPool:
         Pool rỗng / hết live → ``None`` (caller chạy direct).
         """
         with self._lock:
-            live = [p for p in self._entries if p not in self._dead]
+            eff = self._effective_entries_unlocked()
+            live = [p for p in eff if p not in self._dead]
             if not live:
                 return None
             min_load = min(self._leases.get(p, 0) for p in live)
@@ -186,7 +226,8 @@ class ProxyPool:
         Pool rỗng / hết live → ``[]`` (caller chạy direct).
         """
         with self._lock:
-            live = [p for p in self._entries if p not in self._dead]
+            eff = self._effective_entries_unlocked()
+            live = [p for p in eff if p not in self._dead]
             if not live:
                 return []
             # Ghim proxy đã lease lên đầu (path chính của UPI khi dùng acquire).
@@ -216,7 +257,8 @@ class ProxyPool:
         if not url:
             return False
         with self._lock:
-            if url not in self._entries or url in self._dead:
+            eff = self._effective_entries_unlocked()
+            if url not in eff or url in self._dead:
                 return False
             self._dead.add(url)
             return True
@@ -237,21 +279,28 @@ class ProxyPool:
     @property
     def entries(self) -> list[str]:
         with self._lock:
+            return self._effective_entries_unlocked()
+
+    @property
+    def static_entries(self) -> list[str]:
+        with self._lock:
             return list(self._entries)
 
     @property
     def size(self) -> int:
         with self._lock:
-            return len(self._entries)
+            return len(self._effective_entries_unlocked())
 
     def live_entries(self) -> list[str]:
         with self._lock:
-            return [p for p in self._entries if p not in self._dead]
+            eff = self._effective_entries_unlocked()
+            return [p for p in eff if p not in self._dead]
 
     def is_active(self) -> bool:
         """True nếu pool có ít nhất 1 proxy live → override proxy đơn."""
         with self._lock:
-            return any(p not in self._dead for p in self._entries)
+            eff = self._effective_entries_unlocked()
+            return any(p not in self._dead for p in eff)
 
     def status(self) -> dict:
         """Snapshot trạng thái pool cho UI (đếm + danh sách dead đã mask credential).
@@ -261,10 +310,14 @@ class ProxyPool:
         """
         from .proxy_format import mask_proxy
         with self._lock:
-            live = [p for p in self._entries if p not in self._dead]
+            eff = self._effective_entries_unlocked()
+            live = [p for p in eff if p not in self._dead]
             return {
                 "mode": self._mode,
-                "total": len(self._entries),
+                "total": len(eff),
+                "static_total": len(self._entries),
+                "kiot_total": len(self._kiot_entries) if self._kiot_enabled else 0,
+                "kiot_enabled": self._kiot_enabled,
                 "live": len(live),
                 "dead": sorted(mask_proxy(d) for d in self._dead),
             }

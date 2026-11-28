@@ -18,6 +18,24 @@ Flow chuẩn (tham chiếu openai/codex codex-rs/login):
 """
 from __future__ import annotations
 
+from .cpa import (
+    CPA_CALLBACK_PATH,
+    CPA_CALLBACK_PORT,
+    CPA_CLIENT_ID,
+    CPA_REDIRECT_URI,
+    CpaCodexError,
+    acquire_cpa_codex_pure_request,
+    build_cpa_authorize_url,
+    build_cpa_token_storage,
+    cpa_credential_filename,
+    exchange_cpa_code_for_tokens,
+    generate_cpa_pkce,
+    generate_cpa_state,
+    get_cpa_link_manager,
+    parse_cpa_callback_input,
+    parse_cpa_id_token_claims,
+    save_cpa_auth_file,
+)
 from .errors import (
     CodexAuthError,
     ConsentError,
@@ -45,4 +63,20 @@ __all__ = [
     "ConsentError",
     "PhoneVerificationRequired",
     "TokenExchangeError",
+    "CPA_CLIENT_ID",
+    "CPA_REDIRECT_URI",
+    "CPA_CALLBACK_PORT",
+    "CPA_CALLBACK_PATH",
+    "CpaCodexError",
+    "generate_cpa_pkce",
+    "generate_cpa_state",
+    "build_cpa_authorize_url",
+    "parse_cpa_id_token_claims",
+    "cpa_credential_filename",
+    "build_cpa_token_storage",
+    "save_cpa_auth_file",
+    "parse_cpa_callback_input",
+    "exchange_cpa_code_for_tokens",
+    "acquire_cpa_codex_pure_request",
+    "get_cpa_link_manager",
 ]

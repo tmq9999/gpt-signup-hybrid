@@ -94,7 +94,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
 WORKDIR /app/gpt_signup_hybrid
 USER appuser
 
-EXPOSE 8083
+EXPOSE 8083 1455
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=35s --retries=3 \
     CMD curl -fsS http://127.0.0.1:8083/ >/dev/null || exit 1

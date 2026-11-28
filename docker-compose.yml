@@ -19,10 +19,13 @@ services:
         required: false
     environment:
       - GPT_SIGNUP_WEB_TOKEN=${GPT_SIGNUP_WEB_TOKEN:-gsh-docker-desktop}
+      - CPA_AUTHS_DIR=/cpa_auths
+      - CPA_AUTHS_HOST_DIR=D:\GeminiWorkspaceNew\API Proxy Project\CLIProxyAPI\auths
     ports:
       - "127.0.0.1:8083:8083"
     volumes:
       - gsh-runtime:/app/gpt_signup_hybrid/runtime
+      - "D:/GeminiWorkspaceNew/API Proxy Project/CLIProxyAPI/auths:/cpa_auths"
     shm_size: "2gb"
     mem_limit: "4g"
     restart: unless-stopped

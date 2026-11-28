@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
 from .auth import get_token, require_token  # token-based auth
-from .manager import get_manager, get_session_manager, get_link_manager, get_upi_manager, set_sse_mux
+from .manager import get_manager, get_session_manager, get_cpa_manager, get_link_manager, get_upi_manager, set_sse_mux
 from .mail_modes import get_registry, serialize_for_api
 from .sse_mux import SseMux
 from payment_link import REGION_BILLING
@@ -102,8 +102,9 @@ async def on_startup():
         session_repo=session_repo,
         settings_repo=settings_repo,
     )
-    # Initialize session + link + upi managers with job_repo (triggers recovery)
+    # Initialize session + cpa + link + upi managers with job_repo (triggers recovery)
     get_session_manager(job_repo=job_repo)
+    get_cpa_manager(job_repo=job_repo)
     get_link_manager(job_repo=job_repo)
     get_upi_manager(job_repo=job_repo)
 
@@ -112,6 +113,7 @@ async def on_startup():
     # (event loop chưa yield) → apply_settings trước khi worker chạy thực tế.
     get_manager().apply_settings(all_settings)
     get_session_manager().apply_settings(all_settings)
+    get_cpa_manager().apply_settings(all_settings)
     get_link_manager().apply_settings(all_settings)
     get_upi_manager().apply_settings(all_settings)
     # Telegram notifier — hydrate config (token/chat_id/notify toggle) từ DB.
@@ -150,6 +152,7 @@ async def on_startup():
 
     manager = get_manager()
     sm = get_session_manager()
+    cm = get_cpa_manager()
     lm = get_link_manager()
     um = get_upi_manager()
 
@@ -173,8 +176,39 @@ async def on_startup():
         "type": "snapshot",
         "max_concurrent": sm.max_concurrent,
         "job_timeout": sm.job_timeout,
+        "auto_retry": sm.auto_retry,
+        "auto_retry_max": sm.auto_retry_max,
+        "auto_retry_delay": sm.auto_retry_delay,
+        "login_attempts": sm.login_attempts,
+        "reuse_enabled": bool(_get_settings_repo().get("session.reuse_enabled") is not False),
+        "cpa_export_enabled": sm.cpa_export_enabled,
+        "cpa_auths_dir": sm.cpa_auths_dir,
         "jobs": sm.list_jobs(),
     }])
+
+    _sse_mux.register_snapshot("cpa", lambda: [{
+        "type": "snapshot",
+        "max_concurrent": cm.max_concurrent,
+        "job_timeout": cm.job_timeout,
+        "auto_retry": cm.auto_retry,
+        "auto_retry_max": cm.auto_retry_max,
+        "auto_retry_delay": cm.auto_retry_delay,
+        "login_attempts": cm.login_attempts,
+        "auths_dir": cm.auths_dir,
+        "jobs": cm.list_jobs(),
+    }])
+
+    # Wire CPA Codex OAuth callback listener -> SSE 'cpa' & 'session' channels
+    try:
+        from codex_auth.cpa import get_cpa_link_manager
+        get_cpa_link_manager().add_on_saved_listener(
+            lambda res: (
+                _sse_mux.publish("cpa", {"type": "cpa_saved", "result": res}),
+                _sse_mux.publish("session", {"type": "cpa_saved", "result": res}),
+            )
+        )
+    except Exception as exc_cpa:
+        _log.warning("CPA OAuth link manager listener wire failed: %s", exc_cpa)
 
     _sse_mux.register_snapshot("link", lambda: [{
         "type": "snapshot",
@@ -573,7 +607,6 @@ async def set_config(payload: SetConfigRequest) -> JSONResponse:
     if payload.job_timeout is not None:
         try:
             manager.set_job_timeout(payload.job_timeout)
-            sm.set_job_timeout(payload.job_timeout)
             lm.set_job_timeout(payload.job_timeout)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
@@ -588,11 +621,6 @@ async def set_config(payload: SetConfigRequest) -> JSONResponse:
             raise HTTPException(400, str(exc))
     if payload.auto_retry is not None:
         manager.set_auto_retry(
-            payload.auto_retry,
-            max_retries=payload.auto_retry_max,
-            delay=payload.auto_retry_delay,
-        )
-        sm.set_auto_retry(
             payload.auto_retry,
             max_retries=payload.auto_retry_max,
             delay=payload.auto_retry_delay,
@@ -857,6 +885,154 @@ async def test_all_proxy(payload: TestAllProxyRequest) -> JSONResponse:
     })
 
 
+# ── KiotProxy API Key Rotation ─────────────────────────────────────────
+
+
+class SaveKiotProxyConfigRequest(BaseModel):
+    enabled: bool = Field(default=True, description="Bật/tắt xoay KiotProxy API keys")
+    keys: list[str] = Field(default_factory=list, description="Danh sách KiotProxy API keys")
+    region: str = Field(default="", description="'' | 'random' | 'bac' | 'trung' | 'nam'")
+    protocol: str = Field(default="http", description="'http' | 'socks5'")
+    auth_mode: str = Field(default="ip", description="'ip' | 'password'")
+    rotation_policy: str = Field(
+        default="new_then_current",
+        description="'new_then_current' | 'current_then_new'",
+    )
+
+
+class KiotProxyBatchKeysRequest(BaseModel):
+    keys: list[str] | None = Field(
+        default=None,
+        description="Danh sách key cần xoay/kiểm tra. None = dùng toàn bộ key đã lưu.",
+    )
+    force_new: bool = Field(default=True, description="True = ưu tiên /new đổi IP mới; False = /current")
+
+
+@app.get("/api/kiotproxy/config")
+async def get_kiotproxy_config() -> JSONResponse:
+    """Trả cấu hình KiotProxy đã lưu + trạng thái runtime từng API key."""
+    from .kiotproxy import get_kiotproxy_rotator
+    from .proxy_pool import get_proxy_pool
+
+    repo = _get_settings_repo()
+    rotator = get_kiotproxy_rotator()
+    # Nếu rotator chưa có key trong RAM nhưng DB có (vd vừa boot), hydrate
+    stored_keys = repo.get("kiotproxy.keys")
+    if stored_keys is not None and not rotator.keys:
+        rotator.configure(
+            enabled=bool(repo.get("kiotproxy.enabled")),
+            keys=stored_keys,
+            region=str(repo.get("kiotproxy.region") or ""),
+            protocol=str(repo.get("kiotproxy.protocol") or "http"),
+            auth_mode=str(repo.get("kiotproxy.auth_mode") or "ip"),
+            rotation_policy=str(repo.get("kiotproxy.rotation_policy") or "new_then_current"),
+            sync_pool=True,
+        )
+    snap = rotator.status_snapshot()
+    snap["runtime_pool"] = get_proxy_pool().status()
+    return JSONResponse(snap)
+
+
+@app.post("/api/kiotproxy/config")
+async def save_kiotproxy_config(payload: SaveKiotProxyConfigRequest) -> JSONResponse:
+    """Lưu danh sách API key KiotProxy + cấu hình xoay vào Settings Store và đồng bộ ProxyPool."""
+    from db.repositories import RepositoryError
+    from .kiotproxy import (
+        VALID_KIOT_AUTH_MODES,
+        VALID_KIOT_POLICIES,
+        VALID_KIOT_PROTOCOLS,
+        VALID_KIOT_REGIONS,
+        get_kiotproxy_rotator,
+        normalize_kiotproxy_keys,
+    )
+    from .proxy_pool import get_proxy_pool
+
+    keys = normalize_kiotproxy_keys(payload.keys)
+    region = payload.region.strip().lower() if payload.region else ""
+    if region not in VALID_KIOT_REGIONS:
+        region = ""
+    if region == "random":
+        region = ""
+    protocol = payload.protocol.strip().lower() if payload.protocol else "http"
+    if protocol not in VALID_KIOT_PROTOCOLS:
+        protocol = "http"
+    auth_mode = payload.auth_mode.strip().lower() if payload.auth_mode else "ip"
+    if auth_mode not in VALID_KIOT_AUTH_MODES:
+        auth_mode = "ip"
+    policy = payload.rotation_policy.strip().lower() if payload.rotation_policy else "new_then_current"
+    if policy not in VALID_KIOT_POLICIES:
+        policy = "new_then_current"
+    enabled = bool(payload.enabled)
+
+    rotator = get_kiotproxy_rotator()
+    rotator.configure(
+        enabled=enabled,
+        keys=keys,
+        region=region,
+        protocol=protocol,
+        auth_mode=auth_mode,
+        rotation_policy=policy,
+        sync_pool=True,
+    )
+
+    persist_error: str | None = None
+    try:
+        _get_settings_repo().bulk_set({
+            "kiotproxy.enabled": enabled,
+            "kiotproxy.keys": keys,
+            "kiotproxy.region": region,
+            "kiotproxy.protocol": protocol,
+            "kiotproxy.auth_mode": auth_mode,
+            "kiotproxy.rotation_policy": policy,
+        })
+    except RepositoryError as exc:
+        persist_error = str(exc)
+        _log.warning("write-through kiotproxy.* failed: %s", exc)
+
+    snap = rotator.status_snapshot()
+    snap["runtime_pool"] = get_proxy_pool().status()
+    if persist_error:
+        snap["settings_persist_error"] = persist_error
+    return JSONResponse(snap)
+
+
+@app.post("/api/kiotproxy/rotate")
+async def rotate_kiotproxy_keys(payload: KiotProxyBatchKeysRequest) -> JSONResponse:
+    """Xoay IP mới (`/api/v1/proxies/new`, fallback `/current` nếu đang cooldown) cho 1 hoặc tất cả key."""
+    from .kiotproxy import get_kiotproxy_rotator
+    from .proxy_pool import get_proxy_pool
+
+    rotator = get_kiotproxy_rotator()
+    res = await rotator.rotate_keys_batch_async(payload.keys, force_new=payload.force_new)
+    res["snapshot"] = rotator.status_snapshot()
+    res["runtime_pool"] = get_proxy_pool().status()
+    return JSONResponse(res)
+
+
+@app.post("/api/kiotproxy/current")
+async def check_current_kiotproxy_keys(payload: KiotProxyBatchKeysRequest) -> JSONResponse:
+    """Lấy proxy hiện tại (`/api/v1/proxies/current`, fallback `/new` nếu chưa cấp) cho các key."""
+    from .kiotproxy import get_kiotproxy_rotator
+    from .proxy_pool import get_proxy_pool
+
+    rotator = get_kiotproxy_rotator()
+    res = await rotator.rotate_keys_batch_async(payload.keys, force_new=False)
+    res["snapshot"] = rotator.status_snapshot()
+    res["runtime_pool"] = get_proxy_pool().status()
+    return JSONResponse(res)
+
+
+@app.post("/api/kiotproxy/out")
+async def release_kiotproxy_keys(payload: KiotProxyBatchKeysRequest) -> JSONResponse:
+    """Giải phóng phiên proxy (`/api/v1/proxies/out`) cho các key KiotProxy."""
+    from .kiotproxy import get_kiotproxy_rotator
+
+    rotator = get_kiotproxy_rotator()
+    res = await rotator.release_keys_batch_async(payload.keys)
+    res["snapshot"] = rotator.status_snapshot()
+    return JSONResponse(res)
+
+
 # ─────────────────────────────────────────────────────────────────────
 # Unified SSE Endpoint (all channels multiplexed)
 # ─────────────────────────────────────────────────────────────────────
@@ -911,13 +1087,20 @@ async def on_shutdown():
     manager = get_manager()
     manager.shutdown()
 
-    # Shutdown session + link managers (cancel workers)
+    # Shutdown session + cpa + link managers (cancel workers)
     sm = get_session_manager()
     sm.shutdown()
+    cm = get_cpa_manager()
+    cm.shutdown()
     lm = get_link_manager()
     lm.shutdown()
     um = get_upi_manager()
     um.shutdown()
+    try:
+        from codex_auth.cpa import get_cpa_link_manager
+        await get_cpa_link_manager().stop_listener()
+    except Exception:
+        pass
 
     # Stop AutoRegRunner if it was initialized and is running
     from .icloud_routes import get_autoreg_runner
@@ -950,6 +1133,24 @@ class SetSessionConfigRequest(BaseModel):
     # Bỏ le=10 — handler clamp về 10 trước khi apply (xem set_session_config).
     max_concurrent: int | None = Field(default=None, ge=1)
     job_timeout: float | None = Field(default=None, ge=30, le=600)
+    auto_retry: bool | None = None
+    auto_retry_max: int | None = Field(default=None, ge=0, le=10)
+    auto_retry_delay: float | None = Field(default=None, ge=5, le=120)
+    login_attempts: int | None = Field(default=None, ge=1, le=5)
+    reuse_enabled: bool | None = None
+    cpa_export_enabled: bool | None = None
+    cpa_auths_dir: str | None = Field(default=None, max_length=1024)
+
+
+class CpaOAuthLinkRequest(BaseModel):
+    auths_dir: str | None = Field(default=None, max_length=1024)
+    login_hint: str | None = Field(default=None, max_length=320)
+
+
+class CpaCallbackSubmitRequest(BaseModel):
+    callback_url: str = Field(..., min_length=1, max_length=4096)
+    state: str | None = Field(default=None, max_length=128)
+    auths_dir: str | None = Field(default=None, max_length=1024)
 
 
 @app.get("/api/session/jobs")
@@ -958,8 +1159,18 @@ async def list_session_jobs() -> JSONResponse:
     return JSONResponse({
         "max_concurrent": sm.max_concurrent,
         "job_timeout": sm.job_timeout,
+        "auto_retry": sm.auto_retry,
+        "auto_retry_max": sm.auto_retry_max,
+        "auto_retry_delay": sm.auto_retry_delay,
+        "login_attempts": sm.login_attempts,
         "jobs": sm.list_jobs(),
     })
+
+
+@app.get("/api/session/jobs/secrets")
+async def get_session_jobs_secrets() -> JSONResponse:
+    sm = get_session_manager()
+    return JSONResponse({"secrets": sm.get_secrets_map()})
 
 
 @app.get("/api/session/jobs/{job_id}")
@@ -1025,34 +1236,401 @@ async def clear_finished_session_jobs() -> JSONResponse:
     return JSONResponse({"removed": removed})
 
 
+@app.post("/api/session/jobs/clear-all")
+async def clear_all_session_jobs() -> JSONResponse:
+    sm = get_session_manager()
+    removed = await sm.clear_all()
+    if removed < 0:
+        raise HTTPException(503, "storage temporarily unavailable")
+    return JSONResponse({"removed": removed})
+
+
+@app.post("/api/session/jobs/retry-failed")
+async def retry_failed_session_jobs() -> JSONResponse:
+    sm = get_session_manager()
+    retried = await sm.retry_failed()
+    return JSONResponse({"retried": retried})
+
+
 @app.get("/api/session/config")
 async def get_session_config() -> JSONResponse:
     sm = get_session_manager()
+    reuse_val = _get_settings_repo().get("session.reuse_enabled")
     return JSONResponse({
         "max_concurrent": sm.max_concurrent,
         "job_timeout": sm.job_timeout,
+        "auto_retry": sm.auto_retry,
+        "auto_retry_max": sm.auto_retry_max,
+        "auto_retry_delay": sm.auto_retry_delay,
+        "login_attempts": sm.login_attempts,
+        "reuse_enabled": True if reuse_val is None else bool(reuse_val),
+        "cpa_export_enabled": sm.cpa_export_enabled,
+        "cpa_auths_dir": sm.cpa_auths_dir,
     })
 
 
 @app.post("/api/session/config")
 async def set_session_config(payload: SetSessionConfigRequest) -> JSONResponse:
     sm = get_session_manager()
+    settings_writes: dict[str, Any] = {}
     if payload.max_concurrent is not None:
         try:
             # Silent clamp về [1, 10] (Session max).
             clamped = max(1, min(payload.max_concurrent, 10))
             sm.set_max_concurrent(clamped)
+            settings_writes["session.max_concurrent"] = clamped
         except ValueError as exc:
             raise HTTPException(400, str(exc))
     if payload.job_timeout is not None:
         try:
             sm.set_job_timeout(payload.job_timeout)
+            settings_writes["session.job_timeout"] = int(payload.job_timeout)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
+    if (
+        payload.auto_retry is not None
+        or payload.auto_retry_max is not None
+        or payload.auto_retry_delay is not None
+    ):
+        eff_enabled = payload.auto_retry if payload.auto_retry is not None else sm.auto_retry
+        if payload.auto_retry_max is not None and payload.auto_retry is None:
+            eff_enabled = payload.auto_retry_max > 0
+        sm.set_auto_retry(
+            eff_enabled,
+            max_retries=payload.auto_retry_max,
+            delay=payload.auto_retry_delay,
+        )
+        settings_writes["session.auto_retry"] = sm.auto_retry
+        settings_writes["session.auto_retry_max"] = sm.auto_retry_max
+        settings_writes["session.auto_retry_delay"] = int(sm.auto_retry_delay)
+    if payload.login_attempts is not None:
+        try:
+            sm.set_login_attempts(payload.login_attempts)
+            settings_writes["session.login_attempts"] = sm.login_attempts
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+    if payload.reuse_enabled is not None:
+        settings_writes["session.reuse_enabled"] = bool(payload.reuse_enabled)
+    if payload.cpa_export_enabled is not None:
+        sm.set_cpa_config(enabled=payload.cpa_export_enabled)
+        settings_writes["session.cpa_export_enabled"] = sm.cpa_export_enabled
+    if payload.cpa_auths_dir is not None and payload.cpa_auths_dir.strip():
+        sm.set_cpa_config(auths_dir=payload.cpa_auths_dir.strip())
+        settings_writes["session.cpa_auths_dir"] = sm.cpa_auths_dir
+
+    if settings_writes:
+        try:
+            _get_settings_repo().bulk_set(settings_writes)
+        except Exception as exc:  # noqa: BLE001
+            _log.warning("Session config write-through failed: %s", exc)
+
+    reuse_val = _get_settings_repo().get("session.reuse_enabled")
     return JSONResponse({
         "max_concurrent": sm.max_concurrent,
         "job_timeout": sm.job_timeout,
+        "auto_retry": sm.auto_retry,
+        "auto_retry_max": sm.auto_retry_max,
+        "auto_retry_delay": sm.auto_retry_delay,
+        "login_attempts": sm.login_attempts,
+        "reuse_enabled": True if reuse_val is None else bool(reuse_val),
+        "cpa_export_enabled": sm.cpa_export_enabled,
+        "cpa_auths_dir": sm.cpa_auths_dir,
     })
+
+
+@app.post("/api/session/cpa/oauth-link")
+async def create_session_cpa_oauth_link(payload: CpaOAuthLinkRequest | None = None) -> JSONResponse:
+    """Tạo link OAuth Codex chuẩn CPA + bật listener trên localhost:1455/auth/callback."""
+    from codex_auth.cpa import get_cpa_link_manager
+
+    sm = get_session_manager()
+    auths_dir = (payload.auths_dir if payload and payload.auths_dir else None) or sm.cpa_auths_dir
+    if payload and payload.auths_dir and payload.auths_dir.strip():
+        sm.set_cpa_config(auths_dir=payload.auths_dir.strip())
+        try:
+            _get_settings_repo().set("session.cpa_auths_dir", sm.cpa_auths_dir)
+        except Exception:
+            pass
+    info = await get_cpa_link_manager().create_oauth_link(
+        auths_dir=auths_dir,
+        login_hint=payload.login_hint if payload else None,
+    )
+    return JSONResponse(info)
+
+
+@app.get("/api/session/cpa/oauth-status")
+async def get_session_cpa_oauth_status(state: str | None = None) -> JSONResponse:
+    from codex_auth.cpa import get_cpa_link_manager
+
+    return JSONResponse(get_cpa_link_manager().get_session_status(state))
+
+
+@app.post("/api/session/cpa/callback")
+async def submit_session_cpa_callback(payload: CpaCallbackSubmitRequest) -> JSONResponse:
+    """Hứng callback URL (http://localhost:1455/auth/callback?code=...&state=...) -> lưu file .json chuẩn CPA."""
+    from codex_auth.cpa import CpaCodexError, get_cpa_link_manager
+
+    sm = get_session_manager()
+    auths_dir = (payload.auths_dir.strip() if payload.auths_dir and payload.auths_dir.strip() else None) or sm.cpa_auths_dir
+    try:
+        res = await get_cpa_link_manager().complete_callback(
+            callback_url_or_code=payload.callback_url,
+            state=payload.state,
+            auths_dir=auths_dir,
+        )
+        return JSONResponse(res)
+    except CpaCodexError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(500, f"CPA callback error: {exc}") from None
+
+
+@app.post("/api/session/jobs/{job_id}/build-cpa")
+async def build_cpa_for_session_job(job_id: str) -> JSONResponse:
+    """Chạy luồng CPA Codex OAuth PKCE cho job đã có và xuất file codex-{hash}-{email}-{plan}.json."""
+    from codex_auth.cpa import CpaCodexError
+
+    sm = get_session_manager()
+    if job_id not in sm.jobs:
+        raise HTTPException(404, "job not found")
+    try:
+        res = await sm.build_cpa_for_job(job_id)
+        return JSONResponse(res)
+    except CpaCodexError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(500, f"CPA build failed: {exc}") from None
+
+
+# ─────────────────────────────────────────────────────────────────────
+# CPA Auth API (Dedicated CPA Codex OAuth JSON Builder Tab)
+# ─────────────────────────────────────────────────────────────────────
+
+
+class AddCpaJobsRequest(BaseModel):
+    combos: str = Field(..., description="email|password|secret per line")
+
+
+class SetCpaConfigRequest(BaseModel):
+    max_concurrent: int | None = Field(default=None, ge=1)
+    job_timeout: float | None = Field(default=None, ge=30, le=600)
+    auto_retry: bool | None = None
+    auto_retry_max: int | None = Field(default=None, ge=0, le=10)
+    auto_retry_delay: float | None = Field(default=None, ge=5, le=120)
+    login_attempts: int | None = Field(default=None, ge=1, le=5)
+    auths_dir: str | None = Field(default=None, max_length=1024)
+
+
+@app.get("/api/cpa/jobs")
+async def list_cpa_jobs() -> JSONResponse:
+    cm = get_cpa_manager()
+    return JSONResponse({
+        "max_concurrent": cm.max_concurrent,
+        "job_timeout": cm.job_timeout,
+        "auto_retry": cm.auto_retry,
+        "auto_retry_max": cm.auto_retry_max,
+        "auto_retry_delay": cm.auto_retry_delay,
+        "login_attempts": cm.login_attempts,
+        "auths_dir": cm.auths_dir,
+        "jobs": cm.list_jobs(),
+    })
+
+
+@app.get("/api/cpa/jobs/secrets")
+async def get_cpa_jobs_secrets() -> JSONResponse:
+    cm = get_cpa_manager()
+    return JSONResponse({"secrets": cm.get_secrets_map()})
+
+
+@app.get("/api/cpa/jobs/{job_id}")
+async def get_cpa_job(job_id: str) -> JSONResponse:
+    cm = get_cpa_manager()
+    data = cm.get_job(job_id)
+    if data is None:
+        raise HTTPException(404, "job not found")
+    return JSONResponse(data)
+
+
+@app.get("/api/cpa/jobs/{job_id}/log")
+async def get_cpa_job_log(job_id: str) -> JSONResponse:
+    cm = get_cpa_manager()
+    if job_id not in cm.jobs:
+        raise HTTPException(404, "job not found")
+    return JSONResponse({"job_id": job_id, "log": cm.get_log(job_id)})
+
+
+@app.post("/api/cpa/jobs")
+async def add_cpa_jobs(payload: AddCpaJobsRequest) -> JSONResponse:
+    combos = payload.combos.splitlines()
+    cm = get_cpa_manager()
+    jobs = cm.add_jobs(combos)
+    return JSONResponse({"added": len(jobs), "jobs": [j.to_dict() for j in jobs]})
+
+
+@app.post("/api/cpa/jobs/{job_id}/retry")
+async def retry_cpa_job(job_id: str) -> JSONResponse:
+    cm = get_cpa_manager()
+    if job_id not in cm.jobs:
+        raise HTTPException(404, "job not found")
+    ok = await cm.retry_job(job_id)
+    if not ok:
+        raise HTTPException(503, "storage temporarily unavailable")
+    return JSONResponse({"ok": True})
+
+
+@app.delete("/api/cpa/jobs/{job_id}")
+async def delete_cpa_job(job_id: str) -> JSONResponse:
+    cm = get_cpa_manager()
+    if job_id not in cm.jobs:
+        raise HTTPException(404, "job not found")
+    ok = cm.remove_job(job_id)
+    if not ok:
+        raise HTTPException(500, "failed to delete job from storage")
+    return JSONResponse({"ok": True})
+
+
+@app.post("/api/cpa/jobs/stop-all")
+async def stop_all_cpa_jobs() -> JSONResponse:
+    cm = get_cpa_manager()
+    stopped = await cm.stop_all()
+    return JSONResponse({"stopped": stopped})
+
+
+@app.post("/api/cpa/jobs/clear-finished")
+async def clear_finished_cpa_jobs() -> JSONResponse:
+    cm = get_cpa_manager()
+    removed = cm.clear_finished()
+    if removed < 0:
+        raise HTTPException(503, "storage temporarily unavailable")
+    return JSONResponse({"removed": removed})
+
+
+@app.post("/api/cpa/jobs/clear-all")
+async def clear_all_cpa_jobs() -> JSONResponse:
+    cm = get_cpa_manager()
+    removed = await cm.clear_all()
+    if removed < 0:
+        raise HTTPException(503, "storage temporarily unavailable")
+    return JSONResponse({"removed": removed})
+
+
+@app.post("/api/cpa/jobs/retry-failed")
+async def retry_failed_cpa_jobs() -> JSONResponse:
+    cm = get_cpa_manager()
+    retried = await cm.retry_failed()
+    return JSONResponse({"retried": retried})
+
+
+@app.get("/api/cpa/config")
+async def get_cpa_config() -> JSONResponse:
+    cm = get_cpa_manager()
+    return JSONResponse({
+        "max_concurrent": cm.max_concurrent,
+        "job_timeout": cm.job_timeout,
+        "auto_retry": cm.auto_retry,
+        "auto_retry_max": cm.auto_retry_max,
+        "auto_retry_delay": cm.auto_retry_delay,
+        "login_attempts": cm.login_attempts,
+        "auths_dir": cm.auths_dir,
+    })
+
+
+@app.post("/api/cpa/config")
+async def set_cpa_config(payload: SetCpaConfigRequest) -> JSONResponse:
+    cm = get_cpa_manager()
+    settings_writes: dict[str, Any] = {}
+    if payload.max_concurrent is not None:
+        clamped = max(1, min(payload.max_concurrent, 10))
+        cm.set_max_concurrent(clamped)
+        settings_writes["cpa.max_concurrent"] = clamped
+    if payload.job_timeout is not None:
+        cm.set_job_timeout(payload.job_timeout)
+        settings_writes["cpa.job_timeout"] = int(payload.job_timeout)
+    if (
+        payload.auto_retry is not None
+        or payload.auto_retry_max is not None
+        or payload.auto_retry_delay is not None
+    ):
+        eff_enabled = payload.auto_retry if payload.auto_retry is not None else cm.auto_retry
+        if payload.auto_retry_max is not None and payload.auto_retry is None:
+            eff_enabled = payload.auto_retry_max > 0
+        cm.set_auto_retry(
+            eff_enabled,
+            max_retries=payload.auto_retry_max,
+            delay=payload.auto_retry_delay,
+        )
+        settings_writes["cpa.auto_retry"] = cm.auto_retry
+        settings_writes["cpa.auto_retry_max"] = cm.auto_retry_max
+        settings_writes["cpa.auto_retry_delay"] = int(cm.auto_retry_delay)
+    if payload.login_attempts is not None:
+        cm.set_login_attempts(payload.login_attempts)
+        settings_writes["cpa.login_attempts"] = cm.login_attempts
+    if payload.auths_dir is not None and payload.auths_dir.strip():
+        cm.set_auths_dir(payload.auths_dir.strip())
+        settings_writes["cpa.auths_dir"] = cm.auths_dir
+
+    if settings_writes:
+        try:
+            _get_settings_repo().bulk_set(settings_writes)
+        except Exception as exc:
+            _log.warning("CPA config write-through failed: %s", exc)
+
+    return JSONResponse({
+        "max_concurrent": cm.max_concurrent,
+        "job_timeout": cm.job_timeout,
+        "auto_retry": cm.auto_retry,
+        "auto_retry_max": cm.auto_retry_max,
+        "auto_retry_delay": cm.auto_retry_delay,
+        "login_attempts": cm.login_attempts,
+        "auths_dir": cm.auths_dir,
+    })
+
+
+@app.post("/api/cpa/oauth-link")
+async def create_cpa_oauth_link(payload: CpaOAuthLinkRequest | None = None) -> JSONResponse:
+    """Tạo link OAuth Codex chuẩn CPA + bật listener trên localhost:1455/auth/callback."""
+    from codex_auth.cpa import get_cpa_link_manager
+
+    cm = get_cpa_manager()
+    auths_dir = (payload.auths_dir if payload and payload.auths_dir else None) or cm.auths_dir
+    if payload and payload.auths_dir and payload.auths_dir.strip():
+        cm.set_auths_dir(payload.auths_dir.strip())
+        try:
+            _get_settings_repo().set("cpa.auths_dir", cm.auths_dir)
+        except Exception:
+            pass
+    info = await get_cpa_link_manager().create_oauth_link(
+        auths_dir=auths_dir,
+        login_hint=payload.login_hint if payload else None,
+    )
+    return JSONResponse(info)
+
+
+@app.get("/api/cpa/oauth-status")
+async def get_cpa_oauth_status(state: str | None = None) -> JSONResponse:
+    from codex_auth.cpa import get_cpa_link_manager
+
+    return JSONResponse(get_cpa_link_manager().get_session_status(state))
+
+
+@app.post("/api/cpa/callback")
+async def submit_cpa_callback(payload: CpaCallbackSubmitRequest) -> JSONResponse:
+    """Hứng callback URL (http://localhost:1455/auth/callback?code=...&state=...) -> lưu file .json chuẩn CPA."""
+    from codex_auth.cpa import CpaCodexError, get_cpa_link_manager
+
+    cm = get_cpa_manager()
+    auths_dir = (payload.auths_dir.strip() if payload.auths_dir and payload.auths_dir.strip() else None) or cm.auths_dir
+    try:
+        res = await get_cpa_link_manager().complete_callback(
+            callback_url_or_code=payload.callback_url,
+            state=payload.state,
+            auths_dir=auths_dir,
+        )
+        return JSONResponse(res)
+    except CpaCodexError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(500, f"CPA callback error: {exc}") from None
 
 
 

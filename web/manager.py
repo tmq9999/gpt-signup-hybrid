@@ -200,28 +200,42 @@ async def _resolve_job_proxy(log=None, *, knobs: dict | None = None) -> tuple[st
     - ``probe`` → ``acquire_live_proxy`` (health-check + SID-rotate). Url cho
       replay cùng IP, raw line cho mark_dead key.
     - ``round_robin`` / ``random`` → ``pool.pick()`` straight, materialize
-      ``{SID}`` placeholder nếu có. Format rác → mark_dead + return None.
+      ``{SID}`` placeholder hoặc gọi API KiotProxy nếu là ``kiotproxy://<KEY>``.
+      Format rác → mark_dead + return None.
 
     Pool rỗng / toàn-dead / cạn max_tries → ``(None, None)`` (caller → direct).
     """
+    from .kiotproxy import KiotProxyError, get_kiotproxy_rotator, is_kiotproxy_line
+    from .proxy_format import materialize_proxy
+
     pool = get_proxy_pool()
     if pool.mode == "probe":
         knobs = knobs or _current_proxy_knobs()
         return await acquire_live_proxy(pool, log=log, **_acquire_kwargs(knobs))
 
-    # round_robin / random — pick straight, không probe.
-    line = pool.pick()
-    if not line:
-        return (None, None)
-    from .proxy_format import materialize_proxy
-    try:
-        url = materialize_proxy(line)
-    except ValueError:
-        if log:
-            log(f"[proxy] bad format {_mask_proxy(line)} — drop line")
-        pool.mark_dead(line)
-        return (None, None)
-    return (url, line)
+    # round_robin / random — pick straight, với KiotProxy resolve async.
+    max_picks = max(1, len(pool.live_entries()))
+    for _ in range(max_picks):
+        line = pool.pick()
+        if not line:
+            return (None, None)
+        if is_kiotproxy_line(line):
+            try:
+                url = await get_kiotproxy_rotator().resolve_key_async(line, log=log)
+                return (url, line)
+            except KiotProxyError as exc:
+                if log:
+                    log(f"[kiotproxy] {exc} — thử key/proxy kế tiếp")
+                continue
+        try:
+            url = materialize_proxy(line)
+        except ValueError:
+            if log:
+                log(f"[proxy] bad format {_mask_proxy(line)} — drop line")
+            pool.mark_dead(line)
+            return (None, None)
+        return (url, line)
+    return (None, None)
 
 
 async def run_with_proxy_rotation(
@@ -293,14 +307,26 @@ async def run_with_proxy_rotation(
 
 
 def _hydrate_proxy_pool_from_settings(settings: dict) -> None:
-    """Cấu hình ProxyPool singleton từ settings dict (gọi 1 lần lúc startup).
+    """Cấu hình ProxyPool + KiotProxyRotator singleton từ settings dict (gọi 1 lần lúc startup).
 
-    Idempotent — 3 manager đều gọi nhưng configure() ghi đè cùng giá trị.
+    Idempotent — các manager đều gọi nhưng configure() ghi đè cùng giá trị.
     """
     proxies = settings.get("proxy.pool") if "proxy.pool" in settings else None
     mode = settings.get("proxy.rotation_mode") if "proxy.rotation_mode" in settings else None
     if proxies is not None or mode is not None:
         get_proxy_pool().configure(proxies, mode=mode)
+    if any(k.startswith("kiotproxy.") for k in settings):
+        from .kiotproxy import get_kiotproxy_rotator
+
+        get_kiotproxy_rotator().configure(
+            enabled=settings.get("kiotproxy.enabled"),
+            keys=settings.get("kiotproxy.keys"),
+            region=settings.get("kiotproxy.region"),
+            protocol=settings.get("kiotproxy.protocol"),
+            auth_mode=settings.get("kiotproxy.auth_mode"),
+            rotation_policy=settings.get("kiotproxy.rotation_policy"),
+            sync_pool=True,
+        )
     # Cache 7 proxy health/acquire knob (UI store > .env > default) — load 1 lần.
     _hydrate_proxy_knobs_from_settings(settings)
 
@@ -2647,6 +2673,12 @@ class SessionJob:
             return _normalize_coupon_badges_from_info(raw, ci)
         return []
 
+    def _extract_cpa_file(self) -> str | None:
+        if not isinstance(self.session_data, dict):
+            return None
+        cf = self.session_data.get("cpa_file")
+        return str(cf).strip() if isinstance(cf, str) and cf.strip() else None
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -2656,6 +2688,7 @@ class SessionJob:
             "has_session": self.session_data is not None,
             "plan_type": self._extract_plan_type(),
             "coupon_badges": self._extract_coupon_badges(),
+            "cpa_file": self._extract_cpa_file(),
             "retry_count": self.retry_count,
             "created_at": self.created_at,
             "started_at": self.started_at,
@@ -2671,6 +2704,18 @@ class SessionJob:
         d["log_lines"] = list(self.log_lines)
         d["session_data"] = self.session_data
         return d
+
+    def to_dict_secrets(self) -> dict[str, Any]:
+        access_tok = (
+            self.session_data.get("accessToken")
+            if isinstance(self.session_data, dict)
+            else None
+        )
+        return {
+            "password": self.password,
+            "secret": self.secret,
+            "access_token": access_tok if isinstance(access_tok, str) else None,
+        }
 
 
 class SessionJobManager:
@@ -2696,10 +2741,13 @@ class SessionJobManager:
         self._persist_running_max_retries = 3
         self._delayed_requeue_tasks: dict[str, asyncio.Task] = {}
         self._job_repo: "JobRepository | None" = job_repo
-        # Auto-retry
+        # Auto-retry & internal login attempts (cấu hình riêng trên tab Get Session)
         self._auto_retry: bool = False
-        self._auto_retry_max: int = 3
+        self._auto_retry_max: int = 0
         self._auto_retry_delay: float = 15.0
+        self._login_attempts: int = 3
+        self._cpa_export_enabled: bool = False
+        self._cpa_auths_dir: str = r"D:\GeminiWorkspaceNew\API Proxy Project\CLIProxyAPI\auths"
         # Stagger: random 5-10s giữa các start
         self._stagger_lock = asyncio.Lock()
         self._last_start_ts: float = 0.0
@@ -2732,38 +2780,91 @@ class SessionJobManager:
     def auto_retry_delay(self) -> float:
         return self._auto_retry_delay
 
+    @property
+    def login_attempts(self) -> int:
+        return self._login_attempts
+
+    def set_login_attempts(self, n: int) -> None:
+        if n < 1 or n > 5:
+            raise ValueError("login_attempts phải trong [1, 5]")
+        self._login_attempts = int(n)
+
+    @property
+    def cpa_export_enabled(self) -> bool:
+        return self._cpa_export_enabled
+
+    @property
+    def cpa_auths_dir(self) -> str:
+        return self._cpa_auths_dir
+
+    def set_cpa_config(
+        self,
+        *,
+        enabled: bool | None = None,
+        auths_dir: str | None = None,
+    ) -> None:
+        if enabled is not None:
+            self._cpa_export_enabled = bool(enabled)
+        if auths_dir is not None and auths_dir.strip():
+            self._cpa_auths_dir = auths_dir.strip()
+
     def set_auto_retry(self, enabled: bool, *, max_retries: int | None = None, delay: float | None = None) -> None:
-        self._auto_retry = bool(enabled)
         if max_retries is not None:
-            self._auto_retry_max = max(1, min(max_retries, 10))
+            clamped_max = max(0, min(int(max_retries), 10))
+            self._auto_retry_max = clamped_max
+            self._auto_retry = bool(enabled) and clamped_max > 0
+        else:
+            self._auto_retry = bool(enabled)
+            if self._auto_retry and self._auto_retry_max <= 0:
+                self._auto_retry_max = 1
         if delay is not None:
-            self._auto_retry_delay = max(5.0, min(delay, 120.0))
+            self._auto_retry_delay = max(5.0, min(float(delay), 120.0))
 
     def apply_settings(self, settings: dict) -> None:
-        """Hydrate fields from settings dict (startup boot). Only set if key present."""
+        """Hydrate fields from settings dict (startup boot). Prefer session.* over reg.*."""
         if "reg.headless" in settings:
             self._headless = bool(settings["reg.headless"])
         if "reg.debug" in settings:
             self._debug = bool(settings["reg.debug"])
-        if "reg.job_timeout" in settings:
+        if "session.job_timeout" in settings:
+            val = float(settings["session.job_timeout"])
+            if 30 <= val <= 600:
+                self._job_timeout = val
+        elif "reg.job_timeout" in settings:
             val = float(settings["reg.job_timeout"])
             if 30 <= val <= 600:
                 self._job_timeout = val
         _hydrate_proxy_pool_from_settings(settings)
-        if "reg.max_concurrent" in settings:
+        if "session.max_concurrent" in settings:
+            val = int(settings["session.max_concurrent"])
+            if 1 <= val <= 10:
+                self._max = val
+        elif "reg.max_concurrent" in settings:
             val = int(settings["reg.max_concurrent"])
             if 1 <= val <= 10:
                 self._max = val
-        if "reg.auto_retry" in settings:
-            self._auto_retry = bool(settings["reg.auto_retry"])
-        if "reg.auto_retry_max" in settings:
-            val = int(settings["reg.auto_retry_max"])
+        if "session.auto_retry" in settings:
+            self._auto_retry = bool(settings["session.auto_retry"])
+        if "session.auto_retry_max" in settings:
+            val = int(settings["session.auto_retry_max"])
             if 0 <= val <= 10:
                 self._auto_retry_max = val
-        if "reg.auto_retry_delay" in settings:
-            val = float(settings["reg.auto_retry_delay"])
-            if val >= 5.0:
+                if val == 0:
+                    self._auto_retry = False
+        if "session.auto_retry_delay" in settings:
+            val = float(settings["session.auto_retry_delay"])
+            if 5.0 <= val <= 120.0:
                 self._auto_retry_delay = val
+        if "session.login_attempts" in settings:
+            val = int(settings["session.login_attempts"])
+            if 1 <= val <= 5:
+                self._login_attempts = val
+        if "session.cpa_export_enabled" in settings:
+            self._cpa_export_enabled = bool(settings["session.cpa_export_enabled"])
+        if "session.cpa_auths_dir" in settings:
+            val_dir = str(settings["session.cpa_auths_dir"] or "").strip()
+            if val_dir:
+                self._cpa_auths_dir = val_dir
 
     async def _maybe_auto_retry(self, job: SessionJob) -> bool:
         if not self._auto_retry:
@@ -3033,17 +3134,17 @@ class SessionJobManager:
         self._workers.clear()
 
     def clear_finished(self) -> int:
-        """Xoá jobs đã xong (success/error). Giữ cancelled để user retry."""
+        """Xoá mọi session job đã kết thúc (success / error / cancelled) khỏi RAM & SQLite."""
         if self._job_repo is not None:
             try:
-                self._job_repo.delete_finished(job_type="session")
+                self._job_repo.delete_terminal(job_type="session")
             except Exception as exc:
-                _log.warning("SessionMgr: delete_finished failed: %s", exc)
+                _log.warning("SessionMgr: delete_terminal failed: %s", exc)
                 return -1
         removed = 0
         for jid in list(self.order):
             job = self.jobs.get(jid)
-            if job and job.status in ("success", "error"):
+            if job and job.status in ("success", "error", "cancelled"):
                 self.jobs.pop(jid, None)
                 self.order.remove(jid)
                 self._tasks.pop(jid, None)
@@ -3051,6 +3152,58 @@ class SessionJobManager:
         if removed:
             self._broadcast({"type": "clear_finished", "removed": removed})
         return removed
+
+    async def clear_all(self) -> int:
+        """Xoá TẤT CẢ session jobs (mọi status) khỏi memory và SQLite."""
+        while not self._job_queue.empty():
+            try:
+                self._job_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+        for task in list(self._tasks.values()):
+            if task and not task.done():
+                task.cancel()
+        for t in list(self._delayed_requeue_tasks.values()):
+            if not t.done():
+                t.cancel()
+        self._delayed_requeue_tasks.clear()
+
+        if self._job_repo is not None:
+            try:
+                self._job_repo.delete_all(job_type="session")
+            except Exception as exc:
+                _log.warning("SessionMgr: delete_all failed: %s", exc)
+                return -1
+
+        removed = len(self.jobs)
+        self.jobs.clear()
+        self.order.clear()
+        self._tasks.clear()
+        self._last_start_ts = 0.0
+        if removed:
+            self._broadcast({"type": "clear_all", "removed": removed})
+        return removed
+
+    async def retry_failed(self) -> int:
+        """Retry tất cả session jobs có status error hoặc cancelled."""
+        retried = 0
+        targets = [
+            jid for jid, job in self.jobs.items()
+            if job.status in ("error", "cancelled")
+        ]
+        for jid in targets:
+            ok = await self.retry_job(jid)
+            if ok:
+                retried += 1
+        return retried
+
+    def get_secrets_map(self) -> dict[str, dict[str, Any]]:
+        """Trả map job_id -> {password, secret, access_token} cho Success output pane."""
+        return {
+            jid: self.jobs[jid].to_dict_secrets()
+            for jid in self.order
+            if jid in self.jobs
+        }
 
     def remove_job(self, job_id: str) -> bool:
         job = self.jobs.get(job_id)
@@ -3190,7 +3343,7 @@ class SessionJobManager:
                 get_session_provider,
                 strip_cookies as _strip_session_cookies,
             )
-            LOGIN_MAX_ATTEMPTS = 3
+            LOGIN_MAX_ATTEMPTS = max(1, int(self._login_attempts))
             LOGIN_RETRY_DELAY = 3.0
 
             def _is_login_error_retryable(exc_msg: str) -> bool:
@@ -3280,6 +3433,10 @@ class SessionJobManager:
                 except Exception as exc_cp:
                     log(f"[coupon] check skipped: {exc_cp}")
 
+            # Export CPA Codex OAuth JSON file nếu bật `cpa_export_enabled`
+            if self._cpa_export_enabled:
+                await self._export_cpa_for_job(job, log=log)
+
             if await self._persist_status(
                 job, "success",
                 session_data=json.dumps(job.session_data, ensure_ascii=False) if job.session_data else None,
@@ -3325,6 +3482,84 @@ class SessionJobManager:
             self._tasks.pop(job.id, None)
             if job.status == "error" and job.id in self.jobs:
                 await self._maybe_auto_retry(job)
+
+    async def _export_cpa_for_job(self, job: SessionJob, *, log: Callable[[str], None]) -> dict[str, Any] | None:
+        """Chạy luồng CPA Codex OAuth PKCE cho job hiện tại và lưu file .json chuẩn CPA."""
+        try:
+            from codex_auth.cpa import acquire_cpa_codex_pure_request
+
+            fallback_plan = job._extract_plan_type() or ""
+            fallback_acc_id = ""
+            if isinstance(job.session_data, dict):
+                acc = job.session_data.get("account")
+                if isinstance(acc, dict) and isinstance(acc.get("id"), str):
+                    fallback_acc_id = acc["id"]
+
+            res = await acquire_cpa_codex_pure_request(
+                email=job.email,
+                password=job.password,
+                secret=job.secret,
+                proxy=getattr(job, "_active_proxy", None),
+                auths_dir=self._cpa_auths_dir,
+                fallback_plan=fallback_plan,
+                fallback_account_id=fallback_acc_id,
+                log=log,
+            )
+            if not isinstance(job.session_data, dict):
+                job.session_data = {}
+            job.session_data["cpa_file"] = res["file_name"]
+            job.session_data["cpa_saved_path"] = res["saved_path"]
+            job.session_data["cpa_storage"] = res["storage"]
+            return res
+        except Exception as exc:
+            log(f"[cpa-oauth] export skipped/failed: {exc}")
+            return None
+
+    async def build_cpa_for_job(self, job_id: str) -> dict[str, Any]:
+        """On-demand CPA Codex OAuth JSON build cho một job trên tab Get Session."""
+        from codex_auth.cpa import CpaCodexError, acquire_cpa_codex_pure_request
+
+        job = self.jobs.get(job_id)
+        if job is None:
+            raise CpaCodexError("Job không tồn tại")
+
+        def log(msg: str) -> None:
+            self._job_log(job, msg)
+
+        fallback_plan = job._extract_plan_type() or ""
+        fallback_acc_id = ""
+        if isinstance(job.session_data, dict):
+            acc = job.session_data.get("account")
+            if isinstance(acc, dict) and isinstance(acc.get("id"), str):
+                fallback_acc_id = acc["id"]
+
+        res = await acquire_cpa_codex_pure_request(
+            email=job.email,
+            password=job.password,
+            secret=job.secret,
+            proxy=getattr(job, "_active_proxy", None),
+            auths_dir=self._cpa_auths_dir,
+            fallback_plan=fallback_plan,
+            fallback_account_id=fallback_acc_id,
+            log=log,
+        )
+        if not isinstance(job.session_data, dict):
+            job.session_data = {}
+        job.session_data["cpa_file"] = res["file_name"]
+        job.session_data["cpa_saved_path"] = res["saved_path"]
+        job.session_data["cpa_storage"] = res["storage"]
+        await self._persist_status(
+            job,
+            job.status if job.status == "success" else "success",
+            session_data=json.dumps(job.session_data, ensure_ascii=False),
+        )
+        if job.status != "success":
+            job.status = "success"
+            job.error = None
+            job.finished_at = time.time()
+        self._broadcast_job(job)
+        self._broadcast({"type": "cpa_saved", "result": res, "job_id": job.id})
+        return res
 
 
 # Singleton
@@ -3531,10 +3766,13 @@ class LinkJobManager:
         self._persist_running_max_retries = 3
         self._delayed_requeue_tasks: dict[str, asyncio.Task] = {}
         self._job_repo: "JobRepository | None" = job_repo
-        # Auto-retry
+        # Auto-retry & internal login attempts (cấu hình riêng trên tab Get Session)
         self._auto_retry: bool = False
-        self._auto_retry_max: int = 3
+        self._auto_retry_max: int = 0
         self._auto_retry_delay: float = 15.0
+        self._login_attempts: int = 3
+        self._cpa_export_enabled: bool = False
+        self._cpa_auths_dir: str = r"D:\GeminiWorkspaceNew\API Proxy Project\CLIProxyAPI\auths"
         # Stagger: random 5-10s giữa các start
         self._stagger_lock = asyncio.Lock()
         self._last_start_ts: float = 0.0
@@ -6070,3 +6308,746 @@ def get_upi_manager(job_repo: "JobRepository | None" = None) -> UpiJobManager:
             except Exception as exc:  # noqa: BLE001
                 _log.warning("UpiMgr recovery failed: %s", exc)
     return _upi_manager
+
+
+# ─────────────────────────────────────────────────────────────────────
+# CpaJobManager — Dedicated CPA Codex OAuth JSON Builder Tab
+# ─────────────────────────────────────────────────────────────────────
+
+
+@dataclass
+class CpaJob:
+    id: str
+    email: str
+    password: str
+    secret: str | None = None
+    status: JobStatus = "queued"
+    log_lines: list[str] = field(default_factory=list)
+    error: str | None = None
+    cpa_data: dict[str, Any] | None = None  # {file_name, saved_path, display_dir, plan_type, account_id, storage}
+    retry_count: int = 0
+    created_at: float = field(default_factory=time.time)
+    started_at: float | None = None
+    finished_at: float | None = None
+
+    def _extract_plan_type(self) -> str | None:
+        if not isinstance(self.cpa_data, dict):
+            return None
+        pt = self.cpa_data.get("plan_type")
+        if not isinstance(pt, str) or not pt.strip():
+            storage = self.cpa_data.get("storage")
+            if isinstance(storage, dict):
+                pt = storage.get("plan_type")
+        return str(pt).strip() if isinstance(pt, str) and pt.strip() else None
+
+    def _extract_cpa_file(self) -> str | None:
+        if not isinstance(self.cpa_data, dict):
+            return None
+        fn = self.cpa_data.get("file_name")
+        return str(fn).strip() if isinstance(fn, str) and fn.strip() else None
+
+    def _extract_account_id(self) -> str | None:
+        if not isinstance(self.cpa_data, dict):
+            return None
+        aid = self.cpa_data.get("account_id")
+        return str(aid).strip() if isinstance(aid, str) and aid.strip() else None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "email": self.email,
+            "status": self.status,
+            "error": self.error,
+            "has_cpa": self.cpa_data is not None,
+            "plan_type": self._extract_plan_type(),
+            "cpa_file": self._extract_cpa_file(),
+            "account_id": self._extract_account_id(),
+            "retry_count": self.retry_count,
+            "created_at": self.created_at,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "duration": (
+                (self.finished_at or time.time()) - self.started_at if self.started_at else None
+            ),
+            "log_count": len(self.log_lines),
+        }
+
+    def to_dict_full(self) -> dict[str, Any]:
+        d = self.to_dict()
+        d["log_lines"] = list(self.log_lines)
+        d["cpa_data"] = self.cpa_data
+        return d
+
+    def to_dict_secrets(self) -> dict[str, Any]:
+        storage = self.cpa_data.get("storage") if isinstance(self.cpa_data, dict) else None
+        return {
+            "password": self.password,
+            "secret": self.secret,
+            "cpa_file": self._extract_cpa_file(),
+            "access_token": storage.get("access_token") if isinstance(storage, dict) else None,
+        }
+
+
+class CpaJobManager:
+    """Quản lý tab CPA Auth — tự động chạy luồng OAuth Codex PKCE và sinh file .json chuẩn CPA."""
+
+    def __init__(self, *, max_concurrent: int = 1, job_repo: "JobRepository | None" = None):
+        self.jobs: dict[str, CpaJob] = {}
+        self.order: list[str] = []
+        self._max = max_concurrent
+        self._job_timeout: float = 120.0
+        self._tasks: dict[str, asyncio.Task] = {}
+        self._job_queue: asyncio.Queue[str] = asyncio.Queue()
+        self._workers: list[asyncio.Task] = []
+        self._worker_started = False
+        self._shutting_down: bool = False
+        self._persist_running_retries: dict[str, int] = {}
+        self._persist_running_max_retries = 3
+        self._delayed_requeue_tasks: dict[str, asyncio.Task] = {}
+        self._job_repo: "JobRepository | None" = job_repo
+        self._auto_retry: bool = False
+        self._auto_retry_max: int = 0
+        self._auto_retry_delay: float = 15.0
+        self._login_attempts: int = 2
+        self._auths_dir: str = r"D:\GeminiWorkspaceNew\API Proxy Project\CLIProxyAPI\auths"
+        self._stagger_lock = asyncio.Lock()
+        self._last_start_ts: float = 0.0
+        self._stagger_min_seconds = 3.0
+        self._stagger_max_seconds = 6.0
+
+    @property
+    def max_concurrent(self) -> int:
+        return self._max
+
+    def set_max_concurrent(self, n: int) -> None:
+        if n < 1 or n > 10:
+            raise ValueError("max_concurrent phải trong [1, 10]")
+        self._max = int(n)
+        self._ensure_workers()
+
+    @property
+    def job_timeout(self) -> float:
+        return self._job_timeout
+
+    def set_job_timeout(self, seconds: float) -> None:
+        if seconds < 30 or seconds > 600:
+            raise ValueError("job_timeout phải trong [30, 600]")
+        self._job_timeout = float(seconds)
+
+    @property
+    def auto_retry(self) -> bool:
+        return self._auto_retry
+
+    @property
+    def auto_retry_max(self) -> int:
+        return self._auto_retry_max
+
+    @property
+    def auto_retry_delay(self) -> float:
+        return self._auto_retry_delay
+
+    @property
+    def login_attempts(self) -> int:
+        return self._login_attempts
+
+    def set_login_attempts(self, n: int) -> None:
+        if n < 1 or n > 5:
+            raise ValueError("login_attempts phải trong [1, 5]")
+        self._login_attempts = int(n)
+
+    @property
+    def auths_dir(self) -> str:
+        return self._auths_dir
+
+    def set_auths_dir(self, path: str) -> None:
+        if path and path.strip():
+            self._auths_dir = path.strip()
+
+    def set_auto_retry(
+        self,
+        enabled: bool,
+        *,
+        max_retries: int | None = None,
+        delay: float | None = None,
+    ) -> None:
+        if max_retries is not None:
+            clamped_max = max(0, min(int(max_retries), 10))
+            self._auto_retry_max = clamped_max
+            self._auto_retry = bool(enabled) and clamped_max > 0
+        else:
+            self._auto_retry = bool(enabled)
+            if self._auto_retry and self._auto_retry_max <= 0:
+                self._auto_retry_max = 1
+        if delay is not None:
+            self._auto_retry_delay = max(5.0, min(float(delay), 120.0))
+
+    def apply_settings(self, settings: dict) -> None:
+        if "cpa.max_concurrent" in settings:
+            val = int(settings["cpa.max_concurrent"])
+            if 1 <= val <= 10:
+                self._max = val
+        if "cpa.job_timeout" in settings:
+            val = float(settings["cpa.job_timeout"])
+            if 30 <= val <= 600:
+                self._job_timeout = val
+        if "cpa.auto_retry" in settings:
+            self._auto_retry = bool(settings["cpa.auto_retry"])
+        if "cpa.auto_retry_max" in settings:
+            val = int(settings["cpa.auto_retry_max"])
+            if 0 <= val <= 10:
+                self._auto_retry_max = val
+                if val == 0:
+                    self._auto_retry = False
+        if "cpa.auto_retry_delay" in settings:
+            val = float(settings["cpa.auto_retry_delay"])
+            if 5.0 <= val <= 120.0:
+                self._auto_retry_delay = val
+        if "cpa.login_attempts" in settings:
+            val = int(settings["cpa.login_attempts"])
+            if 1 <= val <= 5:
+                self._login_attempts = val
+        if "cpa.auths_dir" in settings:
+            v_dir = str(settings["cpa.auths_dir"] or "").strip()
+            if v_dir:
+                self._auths_dir = v_dir
+
+    def _broadcast(self, event: dict[str, Any]) -> None:
+        if _sse_mux is not None:
+            _sse_mux.publish("cpa", event)
+
+    def _broadcast_job(self, job: CpaJob) -> None:
+        self._broadcast({"type": "job", "job": job.to_dict()})
+
+    def _job_log(self, job: CpaJob, msg: str) -> None:
+        ts = datetime.now().strftime("%H:%M:%S")
+        line = f"[{ts}] {msg}"
+        job.log_lines.append(line)
+        if len(job.log_lines) > 500:
+            job.log_lines = job.log_lines[-500:]
+        if self._job_repo is not None and job.id in self.jobs:
+            try:
+                self._job_repo.append_log(job.id, line)
+            except Exception as exc:
+                _log.warning("CpaMgr: append_log failed for %s: %s", job.id, exc)
+        self._broadcast({"type": "log", "job_id": job.id, "line": line})
+
+    async def _persist_status(self, job: CpaJob, status: str, **kwargs: object) -> bool:
+        if self._job_repo is None:
+            return True
+        try:
+            repo = self._job_repo
+            job_id = job.id
+            await repo.engine.run_sync(lambda: repo.update_status(job_id, status, **kwargs))
+            return True
+        except Exception as exc:
+            _log.warning("CpaMgr: update_status failed for %s → %s: %s", job.id, status, exc)
+            return False
+
+    def _schedule_delayed_requeue(self, job_id: str, delay: float) -> None:
+        async def _runner() -> None:
+            try:
+                await asyncio.sleep(delay)
+                if self._shutting_down:
+                    return
+                job = self.jobs.get(job_id)
+                if job is None or job.status != "queued":
+                    return
+                self._job_queue.put_nowait(job_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                _log.error("CpaMgr: delayed requeue for %s failed: %s", job_id, exc)
+
+        if self._shutting_down:
+            return
+        existing = self._delayed_requeue_tasks.get(job_id)
+        if existing is not None and not existing.done():
+            existing.cancel()
+        task = asyncio.create_task(_runner())
+        self._delayed_requeue_tasks[job_id] = task
+        task.add_done_callback(
+            lambda _t, jid=job_id: self._delayed_requeue_tasks.pop(jid, None)
+            if self._delayed_requeue_tasks.get(jid) is _t
+            else None
+        )
+
+    async def _maybe_auto_retry(self, job: CpaJob) -> bool:
+        if not self._auto_retry:
+            return False
+        if _is_fatal_error(job.error):
+            self._job_log(job, "[auto-retry] combo lỗi fatal — không retry")
+            return False
+        if job.retry_count >= self._auto_retry_max:
+            self._job_log(job, f"[auto-retry] đã retry {job.retry_count}/{self._auto_retry_max} lần — dừng")
+            return False
+        job.retry_count += 1
+        delay = self._auto_retry_delay * job.retry_count
+        self._job_log(job, f"[auto-retry] sẽ retry {job.retry_count}/{self._auto_retry_max} sau {delay:.0f}s")
+        if not await self._persist_status(job, "queued"):
+            return False
+        job.status = "queued"
+        job.error = None
+        job.started_at = None
+        job.finished_at = None
+        self._broadcast_job(job)
+        self._schedule_delayed_requeue(job.id, delay)
+        return True
+
+    def _ensure_workers(self) -> None:
+        if not self._worker_started:
+            self._worker_started = True
+        self._workers = [t for t in self._workers if not t.done()]
+        while len(self._workers) < self._max:
+            task = asyncio.create_task(self._worker_loop())
+            self._workers.append(task)
+        while len(self._workers) > self._max:
+            task = self._workers.pop()
+            task.cancel()
+
+    async def _worker_loop(self) -> None:
+        try:
+            while True:
+                job_id = await self._job_queue.get()
+                job = self.jobs.get(job_id)
+                if job is None or job.status != "queued":
+                    continue
+                if self._max > 1:
+                    async with self._stagger_lock:
+                        now = time.monotonic()
+                        wait_min = self._last_start_ts + self._stagger_min_seconds - now
+                        if wait_min > 0:
+                            jitter = random.uniform(self._stagger_min_seconds, self._stagger_max_seconds)
+                            wait = max(wait_min, jitter)
+                            self._last_start_ts = now + wait
+                        else:
+                            wait = 0.0
+                            self._last_start_ts = now
+                    if wait > 0:
+                        self._job_log(job, f"[stagger] đợi {wait:.1f}s trước khi start")
+                        deadline = time.monotonic() + wait
+                        while True:
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0:
+                                break
+                            await asyncio.sleep(min(0.25, remaining))
+                            cur = self.jobs.get(job_id)
+                            if cur is None or cur.status != "queued":
+                                break
+                    cur = self.jobs.get(job_id)
+                    if cur is None or cur.status != "queued":
+                        continue
+                inner = asyncio.create_task(self._run_job(job))
+                self._tasks[job_id] = inner
+                try:
+                    await inner
+                except asyncio.CancelledError:
+                    current = asyncio.current_task()
+                    if current is not None and current.cancelled():
+                        raise
+                    if inner.cancelled():
+                        continue
+                    raise
+                finally:
+                    self._tasks.pop(job_id, None)
+        except asyncio.CancelledError:
+            pass
+
+    def add_jobs(self, combos: list[str]) -> list[CpaJob]:
+        existing_emails = {j.email.lower() for j in self.jobs.values() if j.status != "cancelled"}
+        out: list[CpaJob] = []
+        for raw in combos:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|")
+            if len(parts) < 2:
+                jid = uuid.uuid4().hex[:12]
+                job = CpaJob(
+                    id=jid,
+                    email="<invalid>",
+                    password="",
+                    status="error",
+                    error=f"format sai, cần email|password|secret: {line[:60]}",
+                    finished_at=time.time(),
+                )
+                if self._job_repo is not None:
+                    try:
+                        self._job_repo.create({
+                            "id": job.id,
+                            "email": job.email,
+                            "combo": line[:80],
+                            "mail_mode": "outlook",
+                            "status": job.status,
+                            "password": job.password,
+                            "secret": job.secret,
+                            "error": job.error,
+                            "created_at": job.created_at,
+                            "finished_at": job.finished_at,
+                            "job_type": "cpa",
+                        })
+                    except Exception as exc_db:
+                        _log.warning("CpaMgr: persist failed for %s: %s", jid, exc_db)
+                        continue
+                self.jobs[jid] = job
+                self.order.append(jid)
+                self._broadcast_job(job)
+                out.append(job)
+                continue
+
+            email = parts[0].strip()
+            password = parts[1].strip()
+            secret = parts[2].strip() if len(parts) >= 3 else None
+
+            if email.lower() in existing_emails:
+                continue
+            existing_emails.add(email.lower())
+
+            jid = uuid.uuid4().hex[:12]
+            job = CpaJob(id=jid, email=email, password=password, secret=secret)
+            if self._job_repo is not None:
+                try:
+                    self._job_repo.create({
+                        "id": job.id,
+                        "email": job.email,
+                        "combo": f"{email}|{password}|{secret or ''}",
+                        "mail_mode": "outlook",
+                        "status": job.status,
+                        "password": password,
+                        "secret": secret,
+                        "created_at": job.created_at,
+                        "job_type": "cpa",
+                    })
+                except Exception as exc_db:
+                    _log.warning("CpaMgr: persist failed for %s: %s", jid, exc_db)
+                    continue
+            self.jobs[jid] = job
+            self.order.append(jid)
+            self._broadcast_job(job)
+            out.append(job)
+
+        self._ensure_workers()
+        for j in out:
+            if j.status == "queued":
+                self._job_queue.put_nowait(j.id)
+        return out
+
+    async def stop_all(self) -> int:
+        while not self._job_queue.empty():
+            try:
+                self._job_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+        count = 0
+        for job_id, job in list(self.jobs.items()):
+            if job.status in ("running", "queued"):
+                if not await self._persist_status(job, "cancelled"):
+                    continue
+                task = self._tasks.get(job_id)
+                if task and not task.done():
+                    task.cancel()
+                job.status = "cancelled"
+                job.finished_at = time.time()
+                self._broadcast_job(job)
+                count += 1
+        self._last_start_ts = 0.0
+        return count
+
+    def shutdown(self) -> None:
+        self._shutting_down = True
+        for t in list(self._delayed_requeue_tasks.values()):
+            if not t.done():
+                t.cancel()
+        self._delayed_requeue_tasks.clear()
+        for w in self._workers:
+            if not w.done():
+                w.cancel()
+        self._workers.clear()
+
+    def clear_finished(self) -> int:
+        if self._job_repo is not None:
+            try:
+                self._job_repo.delete_terminal(job_type="cpa")
+            except Exception as exc:
+                _log.warning("CpaMgr: delete_terminal failed: %s", exc)
+                return -1
+        removed = 0
+        for jid in list(self.order):
+            job = self.jobs.get(jid)
+            if job and job.status in ("success", "error", "cancelled"):
+                self.jobs.pop(jid, None)
+                self.order.remove(jid)
+                self._tasks.pop(jid, None)
+                removed += 1
+        if removed:
+            self._broadcast({"type": "clear_finished", "removed": removed})
+        return removed
+
+    async def clear_all(self) -> int:
+        while not self._job_queue.empty():
+            try:
+                self._job_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+        for task in list(self._tasks.values()):
+            if task and not task.done():
+                task.cancel()
+        for t in list(self._delayed_requeue_tasks.values()):
+            if not t.done():
+                t.cancel()
+        self._delayed_requeue_tasks.clear()
+
+        if self._job_repo is not None:
+            try:
+                self._job_repo.delete_all(job_type="cpa")
+            except Exception as exc:
+                _log.warning("CpaMgr: delete_all failed: %s", exc)
+                return -1
+
+        removed = len(self.jobs)
+        self.jobs.clear()
+        self.order.clear()
+        self._tasks.clear()
+        self._last_start_ts = 0.0
+        if removed:
+            self._broadcast({"type": "clear_all", "removed": removed})
+        return removed
+
+    async def retry_failed(self) -> int:
+        retried = 0
+        targets = [
+            jid for jid, job in self.jobs.items()
+            if job.status in ("error", "cancelled")
+        ]
+        for jid in targets:
+            ok = await self.retry_job(jid)
+            if ok:
+                retried += 1
+        return retried
+
+    def get_secrets_map(self) -> dict[str, dict[str, Any]]:
+        return {
+            jid: self.jobs[jid].to_dict_secrets()
+            for jid in self.order
+            if jid in self.jobs
+        }
+
+    def remove_job(self, job_id: str) -> bool:
+        job = self.jobs.get(job_id)
+        if job is None:
+            return False
+        if self._job_repo is not None:
+            try:
+                self._job_repo.delete(job_id)
+            except Exception as exc:
+                _log.warning("CpaMgr: delete failed for %s: %s", job_id, exc)
+                return False
+        task = self._tasks.get(job_id)
+        if task and not task.done():
+            task.cancel()
+        self.jobs.pop(job_id, None)
+        if job_id in self.order:
+            self.order.remove(job_id)
+        self._tasks.pop(job_id, None)
+        self._broadcast({"type": "remove", "job_id": job_id})
+        return True
+
+    async def retry_job(self, job_id: str) -> bool:
+        job = self.jobs.get(job_id)
+        if job is None:
+            return False
+        task = self._tasks.get(job_id)
+        if task and not task.done():
+            task.cancel()
+        pending = self._delayed_requeue_tasks.pop(job_id, None)
+        if pending is not None and not pending.done():
+            pending.cancel()
+        if not await self._persist_status(job, "queued", password=job.password, secret=job.secret):
+            return False
+        job.status = "queued"
+        job.error = None
+        job.cpa_data = None
+        job.started_at = None
+        job.finished_at = None
+        retry_line = f"[{datetime.now():%H:%M:%S}] -- retry --"
+        if self._job_repo is not None:
+            try:
+                self._job_repo.append_log(job.id, retry_line)
+            except Exception as exc:
+                _log.warning("CpaMgr: append_log (retry) failed for %s: %s", job.id, exc)
+        job.log_lines.append(retry_line)
+        self._broadcast_job(job)
+        self._broadcast({"type": "log", "job_id": job_id, "line": retry_line})
+        self._ensure_workers()
+        self._job_queue.put_nowait(job_id)
+        return True
+
+    def list_jobs(self) -> list[dict[str, Any]]:
+        return [self.jobs[jid].to_dict() for jid in self.order if jid in self.jobs]
+
+    def get_job(self, job_id: str) -> dict[str, Any] | None:
+        job = self.jobs.get(job_id)
+        return job.to_dict_full() if job else None
+
+    def get_log(self, job_id: str) -> list[str]:
+        job = self.jobs.get(job_id)
+        return list(job.log_lines) if job else []
+
+    async def _run_job(self, job: CpaJob) -> None:
+        from codex_auth.cpa import CpaCodexError, acquire_cpa_codex_pure_request
+        from session_phase import is_fatal_login_error
+
+        self._tasks[job.id] = asyncio.current_task()  # type: ignore[arg-type]
+        try:
+            if job.id not in self.jobs:
+                return
+            if not await self._persist_status(job, "running"):
+                retries = self._persist_running_retries.get(job.id, 0) + 1
+                if retries <= self._persist_running_max_retries:
+                    self._persist_running_retries[job.id] = retries
+                    await asyncio.sleep(min(retries * 2.0, 6.0))
+                    self._job_queue.put_nowait(job.id)
+                else:
+                    self._persist_running_retries.pop(job.id, None)
+                    self._schedule_delayed_requeue(job.id, 30.0)
+                return
+
+            self._persist_running_retries.pop(job.id, None)
+            job.status = "running"
+            job.started_at = time.time()
+            self._broadcast_job(job)
+
+            def log(msg: str) -> None:
+                self._job_log(job, msg)
+
+            max_attempts = max(1, int(self._login_attempts))
+
+            async def _acquire_with_retry() -> dict[str, Any]:
+                last_exc: Exception | None = None
+                for attempt in range(1, max_attempts + 1):
+                    try:
+                        res = await acquire_cpa_codex_pure_request(
+                            email=job.email,
+                            password=job.password,
+                            secret=job.secret,
+                            proxy=None,
+                            auths_dir=self._auths_dir,
+                            log=log,
+                        )
+                        if attempt > 1:
+                            log(f"[cpa-oauth] thành công ở attempt {attempt}/{max_attempts}")
+                        return res
+                    except Exception as exc:
+                        last_exc = exc
+                        err_msg = str(exc)
+                        if is_fatal_login_error(err_msg) or attempt >= max_attempts:
+                            raise
+                        log(
+                            f"[cpa-oauth] lỗi tạm thời (attempt {attempt}/{max_attempts}): "
+                            f"{err_msg[:140]} — thử lại sau 3s..."
+                        )
+                        await asyncio.sleep(3.0)
+                if last_exc is not None:
+                    raise last_exc
+                raise CpaCodexError("CPA OAuth failed")
+
+            res = await asyncio.wait_for(_acquire_with_retry(), timeout=self._job_timeout)
+            job.cpa_data = res
+
+            if await self._persist_status(
+                job,
+                "success",
+                session_data=json.dumps(job.cpa_data, ensure_ascii=False),
+            ):
+                job.status = "success"
+                job.finished_at = time.time()
+                self._broadcast_job(job)
+                self._broadcast({"type": "cpa_saved", "result": res, "job_id": job.id})
+
+        except asyncio.TimeoutError:
+            error_msg = f"timeout {self._job_timeout:.0f}s exceeded"
+            if await self._persist_status(job, "error", error=error_msg):
+                job.status = "error"
+                job.error = error_msg
+                job.finished_at = time.time()
+                self._job_log(job, f"[fatal] timeout {self._job_timeout:.0f}s")
+                self._broadcast_job(job)
+        except asyncio.CancelledError:
+            if not self._shutting_down and job.id in self.jobs:
+                if await self._persist_status(job, "cancelled"):
+                    job.status = "cancelled"
+                    job.finished_at = time.time()
+                    self._broadcast_job(job)
+            raise
+        except Exception as exc:
+            error_msg = str(exc)
+            if await self._persist_status(job, "error", error=error_msg):
+                job.status = "error"
+                job.error = error_msg
+                job.finished_at = time.time()
+                self._job_log(job, f"[error] {error_msg}")
+                self._broadcast_job(job)
+        finally:
+            self._tasks.pop(job.id, None)
+            if job.status == "error" and job.id in self.jobs:
+                await self._maybe_auto_retry(job)
+
+
+_cpa_manager: CpaJobManager | None = None
+
+
+def get_cpa_manager(job_repo: "JobRepository | None" = None) -> CpaJobManager:
+    global _cpa_manager
+    if _cpa_manager is None:
+        _cpa_manager = CpaJobManager(max_concurrent=1, job_repo=job_repo)
+        if job_repo is not None:
+            try:
+                recovered = job_repo.recover_interrupted()
+                completed = job_repo.list_completed()
+                all_rows = [
+                    (row, False) for row in completed if row.get("job_type") == "cpa"
+                ] + [
+                    (row, True) for row in recovered if row.get("job_type") == "cpa"
+                ]
+                all_rows.sort(key=lambda t: t[0]["created_at"])
+                for row, is_recovered in all_rows:
+                    password = row.get("password") or ""
+                    secret = row.get("secret")
+                    combo = row.get("combo") or ""
+                    parts = combo.split("|") if isinstance(combo, str) else []
+                    if not password and len(parts) >= 2:
+                        password = parts[1].strip()
+                    if secret is None and len(parts) >= 3:
+                        secret = parts[2].strip() or None
+                    raw_sd = row.get("session_data")
+                    _cd: dict[str, Any] | None = None
+                    if raw_sd and isinstance(raw_sd, str):
+                        try:
+                            _cd = json.loads(raw_sd)
+                        except (json.JSONDecodeError, ValueError):
+                            pass
+                    job = CpaJob(
+                        id=row["id"],
+                        email=row["email"],
+                        password=password,
+                        secret=secret,
+                        status="queued" if is_recovered else row["status"],
+                        error=row.get("error"),
+                        cpa_data=_cd,
+                        created_at=row["created_at"],
+                        started_at=row.get("started_at"),
+                        finished_at=row.get("finished_at"),
+                    )
+                    try:
+                        log_rows = job_repo.get_logs(row["id"])
+                        job.log_lines = [lr["line"] for lr in log_rows]
+                    except Exception:
+                        pass
+                    _cpa_manager.jobs[job.id] = job
+                    _cpa_manager.order.append(job.id)
+                    if is_recovered:
+                        _cpa_manager._job_queue.put_nowait(job.id)
+                if all_rows:
+                    _cpa_manager._ensure_workers()
+            except Exception as exc:
+                _log.warning("CpaMgr recovery failed: %s", exc)
+    return _cpa_manager

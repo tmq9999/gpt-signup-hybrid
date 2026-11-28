@@ -24,6 +24,9 @@ class PkceCodes:
     code_challenge: str
 
 
+PKCECodes = PkceCodes
+
+
 def generate_pkce() -> PkceCodes:
     """Sinh cặp PKCE giống Codex CLI (64 bytes verifier, S256 challenge)."""
     verifier_bytes = os.urandom(64)

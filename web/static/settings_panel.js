@@ -64,6 +64,22 @@
     dom.btnSave = $("proxy-pool-save");
     dom.statusLine = $("proxy-pool-status");
     dom.loginFlow = $("login-flow-select");
+    // KiotProxy rotation controls
+    dom.kiotEnabled = $("kiotproxy-enabled-toggle");
+    dom.kiotSummaryBadge = $("kiotproxy-summary-badge");
+    dom.kiotRegion = $("kiotproxy-region");
+    dom.kiotProtocol = $("kiotproxy-protocol");
+    dom.kiotPolicy = $("kiotproxy-policy");
+    dom.kiotAuthMode = $("kiotproxy-auth-mode");
+    dom.kiotKeysTextarea = $("kiotproxy-keys-textarea");
+    dom.kiotKeyCount = $("kiotproxy-key-count");
+    dom.kiotBtnRotateAll = $("kiotproxy-btn-rotate-all");
+    dom.kiotBtnCheckAll = $("kiotproxy-btn-check-all");
+    dom.kiotBtnPushStatic = $("kiotproxy-btn-push-static");
+    dom.kiotBtnSave = $("kiotproxy-btn-save");
+    dom.kiotStatus = $("kiotproxy-status");
+    dom.kiotTableWrap = $("kiotproxy-table-wrap");
+    dom.kiotTbody = $("kiotproxy-keys-tbody");
     // Paste modal
     dom.pasteModal = $("proxy-paste-modal");
     dom.pasteTextarea = $("proxy-paste-textarea");
@@ -213,6 +229,7 @@
   // ── Load from backend ──────────────────────────────────────────────────
   function load() {
     loadLoginFlow();
+    loadKiotProxy();
     return api("/api/proxy/pool")
       .then(function (data) {
         state.mode = data.rotation_mode || "round_robin";
@@ -296,6 +313,269 @@
         state.busy = false;
         dom.btnTestAll.disabled = false;
       });
+  }
+
+  // ── KiotProxy API Key Rotation section ──────────────────────────────────
+  var kiotState = { loaded: false, busy: false, states: [] };
+
+  function collectKiotKeys() {
+    if (!dom.kiotKeysTextarea) return [];
+    var raw = dom.kiotKeysTextarea.value || "";
+    var parts = raw.split(/[\r\n,;]+/);
+    var seen = {};
+    var out = [];
+    parts.forEach(function (item) {
+      var v = String(item || "").trim();
+      if (v.toLowerCase().indexOf("kiotproxy://") === 0) v = v.slice(12).trim();
+      else if (v.toLowerCase().indexOf("kiot:") === 0) v = v.slice(5).trim();
+      if (v && !/\s/.test(v) && !seen[v]) {
+        seen[v] = 1;
+        out.push(v);
+      }
+    });
+    return out;
+  }
+
+  function updateKiotKeyCount() {
+    var keys = collectKiotKeys();
+    if (dom.kiotKeyCount) {
+      dom.kiotKeyCount.textContent = keys.length + " key" + (keys.length === 1 ? "" : "s");
+    }
+  }
+
+  function setKiotStatus(text, kind) {
+    if (!dom.kiotStatus) return;
+    dom.kiotStatus.textContent = text || "";
+    dom.kiotStatus.className = "proxy-pool-status muted" + (kind ? " proxy-pool-status-" + kind : "");
+  }
+
+  function setKiotBusy(busy) {
+    kiotState.busy = busy;
+    if (dom.kiotBtnSave) dom.kiotBtnSave.disabled = busy;
+    if (dom.kiotBtnRotateAll) dom.kiotBtnRotateAll.disabled = busy;
+    if (dom.kiotBtnCheckAll) dom.kiotBtnCheckAll.disabled = busy;
+    if (dom.kiotBtnPushStatic) dom.kiotBtnPushStatic.disabled = busy;
+  }
+
+  function renderKiotStates(snap) {
+    snap = snap || {};
+    var states = snap.states || kiotState.states || [];
+    kiotState.states = states;
+    var total = states.length;
+    var live = states.filter(function (s) { return s.status === "live"; }).length;
+    var dead = states.filter(function (s) { return s.status === "dead"; }).length;
+
+    if (dom.kiotSummaryBadge) {
+      var txt = total + " key" + (total === 1 ? "" : "s");
+      if (live > 0 || dead > 0) {
+        txt += " · " + live + " live";
+        if (dead > 0) txt += " · " + dead + " dead";
+      }
+      dom.kiotSummaryBadge.textContent = txt;
+      dom.kiotSummaryBadge.className =
+        "badge " + (dead > 0 ? "badge-warn" : (live > 0 ? "badge-success" : "badge-muted"));
+    }
+
+    if (!dom.kiotTableWrap || !dom.kiotTbody) return;
+    if (!states.length) {
+      dom.kiotTableWrap.style.display = "none";
+      dom.kiotTbody.innerHTML = "";
+      return;
+    }
+    dom.kiotTableWrap.style.display = "block";
+    dom.kiotTbody.innerHTML = states
+      .map(function (st, idx) {
+        var badgeCls = "badge-muted";
+        var stLabel = st.status || "idle";
+        if (st.status === "live") badgeCls = "badge-success";
+        else if (st.status === "dead" || st.status === "error") badgeCls = "badge-warn";
+        var proxyTxt = st.masked_proxy || st.raw_proxy || "—";
+        var ipTxt = st.real_ip || "—";
+        var locTxt = [st.location, st.region].filter(Boolean).join(" / ") || "—";
+        var ttcTtl = (st.ttc != null ? st.ttc + "s" : "0s") + " / " + (st.ttl != null ? st.ttl + "s" : "0s");
+        var errTitle = st.last_error ? ' title="' + escHtml(st.last_error) + '"' : "";
+        return (
+          "<tr>" +
+            "<td>" + (idx + 1) + "</td>" +
+            "<td><code>" + escHtml(st.masked_key || st.key) + "</code></td>" +
+            "<td" + errTitle + '><span class="badge ' + badgeCls + '">' + escHtml(stLabel.toUpperCase()) + "</span></td>" +
+            "<td><code>" + escHtml(proxyTxt) + "</code></td>" +
+            "<td>" + escHtml(ipTxt) + "</td>" +
+            "<td>" + escHtml(locTxt) + "</td>" +
+            "<td>" + escHtml(ttcTtl) + "</td>" +
+            "<td>" +
+              '<button type="button" class="btn btn-ghost btn-small kiot-row-rotate" data-key="' + escHtml(st.key) + '" title="Đổi IP mới (/new) cho key này">↻ Xoay</button>' +
+            "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+  }
+
+  function applyKiotConfig(data) {
+    if (!dom.kiotKeysTextarea) return;
+    dom.kiotEnabled.checked = data.enabled !== false;
+    dom.kiotRegion.value = data.region || "";
+    dom.kiotProtocol.value = data.protocol || "http";
+    dom.kiotPolicy.value = data.rotation_policy || "new_then_current";
+    dom.kiotAuthMode.value = data.auth_mode || "ip";
+    dom.kiotKeysTextarea.value = (data.keys || []).join("\n");
+    updateKiotKeyCount();
+    renderKiotStates(data);
+    kiotState.loaded = true;
+  }
+
+  function loadKiotProxy() {
+    if (!dom.kiotKeysTextarea) return Promise.resolve();
+    return api("/api/kiotproxy/config")
+      .then(function (data) {
+        applyKiotConfig(data);
+      })
+      .catch(function (err) {
+        setKiotStatus("Load KiotProxy thất bại: " + err.message, "fail");
+      });
+  }
+
+  function saveKiotProxy() {
+    if (kiotState.busy || !dom.kiotKeysTextarea) return Promise.resolve();
+    var keys = collectKiotKeys();
+    setKiotBusy(true);
+    setKiotStatus("Đang lưu cấu hình KiotProxy…", null);
+    return api("/api/kiotproxy/config", {
+      method: "POST",
+      body: JSON.stringify({
+        enabled: !!dom.kiotEnabled.checked,
+        keys: keys,
+        region: dom.kiotRegion.value,
+        protocol: dom.kiotProtocol.value,
+        rotation_policy: dom.kiotPolicy.value,
+        auth_mode: dom.kiotAuthMode.value,
+      }),
+    })
+      .then(function (data) {
+        applyKiotConfig(data);
+        var stateMsg = data.enabled
+          ? ("Đã bật xoay " + keys.length + " key KiotProxy.")
+          : ("Đã lưu " + keys.length + " key (đang tắt xoay).");
+        setKiotStatus(stateMsg, "ok");
+        return data;
+      })
+      .catch(function (err) {
+        setKiotStatus("Lưu KiotProxy thất bại: " + err.message, "fail");
+        throw err;
+      })
+      .finally(function () {
+        setKiotBusy(false);
+      });
+  }
+
+  function rotateOrCheckKiotAll(forceNew) {
+    if (kiotState.busy || !dom.kiotKeysTextarea) return;
+    var keys = collectKiotKeys();
+    if (!keys.length) {
+      setKiotStatus("Chưa có API Key KiotProxy nào trong ô nhập.", "fail");
+      return;
+    }
+    setKiotBusy(true);
+    var actionLabel = forceNew ? "Đang xoay IP mới (/new)" : "Đang kiểm tra proxy hiện tại (/current)";
+    setKiotStatus(actionLabel + " cho " + keys.length + " key…", null);
+    // Lưu cấu hình mới nhất trước khi xoay/kiểm tra
+    api("/api/kiotproxy/config", {
+      method: "POST",
+      body: JSON.stringify({
+        enabled: !!dom.kiotEnabled.checked,
+        keys: keys,
+        region: dom.kiotRegion.value,
+        protocol: dom.kiotProtocol.value,
+        rotation_policy: dom.kiotPolicy.value,
+        auth_mode: dom.kiotAuthMode.value,
+      }),
+    })
+      .then(function () {
+        var ep = forceNew ? "/api/kiotproxy/rotate" : "/api/kiotproxy/current";
+        return api(ep, {
+          method: "POST",
+          body: JSON.stringify({ keys: keys, force_new: !!forceNew }),
+        });
+      })
+      .then(function (res) {
+        if (res.snapshot) renderKiotStates(res.snapshot);
+        else renderKiotStates({ states: res.results || [] });
+        var errCount = (res.dead || 0) + (res.error || 0);
+        setKiotStatus(
+          "Hoàn tất: " + (res.live || 0) + " live / " + (res.dead || 0) + " dead / " + (res.total || 0) + " tổng.",
+          errCount > 0 && (res.live || 0) === 0 ? "fail" : "ok"
+        );
+      })
+      .catch(function (err) {
+        setKiotStatus("Thao tác KiotProxy thất bại: " + err.message, "fail");
+      })
+      .finally(function () {
+        setKiotBusy(false);
+      });
+  }
+
+  function rotateSingleKiotKey(key) {
+    if (kiotState.busy || !key) return;
+    setKiotBusy(true);
+    setKiotStatus("Đang xoay IP cho key…", null);
+    api("/api/kiotproxy/rotate", {
+      method: "POST",
+      body: JSON.stringify({ keys: [key], force_new: true }),
+    })
+      .then(function (res) {
+        if (res.snapshot) renderKiotStates(res.snapshot);
+        var item = (res.results && res.results[0]) || {};
+        if (item.status === "live") {
+          setKiotStatus(
+            "Đã xoay key " + (item.masked_key || "") + " -> IP " + (item.real_ip || item.masked_proxy || "OK") +
+            " (TTC " + (item.ttc || 0) + "s)",
+            "ok"
+          );
+        } else {
+          setKiotStatus(
+            "Key " + (item.masked_key || "") + " lỗi: " + (item.last_error || item.status),
+            "fail"
+          );
+        }
+      })
+      .catch(function (err) {
+        setKiotStatus("Xoay key thất bại: " + err.message, "fail");
+      })
+      .finally(function () {
+        setKiotBusy(false);
+      });
+  }
+
+  function pushKiotToStaticPool() {
+    var states = kiotState.states || [];
+    var liveProxies = [];
+    states.forEach(function (st) {
+      var p = st.raw_proxy || st.proxy_url;
+      if (st.status === "live" && p) liveProxies.push(p);
+    });
+    if (!liveProxies.length) {
+      setKiotStatus("Chưa có IP live nào từ KiotProxy. Hãy bấm 'Xoay IP' hoặc 'Kiểm tra Proxy hiện tại' trước.", "fail");
+      return;
+    }
+    syncRowsFromDom();
+    var existing = {};
+    state.rows.forEach(function (r) {
+      var v = r.value.trim();
+      if (v) existing[v] = 1;
+    });
+    state.rows = state.rows.filter(function (r) { return r.value.trim(); });
+    var added = 0;
+    liveProxies.forEach(function (p) {
+      if (!existing[p]) {
+        existing[p] = 1;
+        state.rows.push(makeRow(p));
+        added++;
+      }
+    });
+    if (state.rows.length === 0) state.rows.push(makeRow(""));
+    renderRows();
+    setKiotStatus("Đã đẩy " + added + " IP hiện tại xuống danh sách Proxy tĩnh bên dưới (bấm Lưu ở dưới nếu muốn giữ tĩnh).", "ok");
   }
 
   // ── Telegram section ─────────────────────────────────────────────────
@@ -759,6 +1039,25 @@
     if (dom.mlMintToken) dom.mlMintToken.addEventListener("click", mintMultilogin);
     if (dom.mlProxyMode) dom.mlProxyMode.addEventListener("change", updateMLModeFields);
     if (dom.loginFlow) dom.loginFlow.addEventListener("change", saveLoginFlow);
+    if (dom.kiotKeysTextarea) dom.kiotKeysTextarea.addEventListener("input", updateKiotKeyCount);
+    if (dom.kiotBtnSave) dom.kiotBtnSave.addEventListener("click", saveKiotProxy);
+    if (dom.kiotEnabled) dom.kiotEnabled.addEventListener("change", saveKiotProxy);
+    if (dom.kiotBtnRotateAll) {
+      dom.kiotBtnRotateAll.addEventListener("click", function () { rotateOrCheckKiotAll(true); });
+    }
+    if (dom.kiotBtnCheckAll) {
+      dom.kiotBtnCheckAll.addEventListener("click", function () { rotateOrCheckKiotAll(false); });
+    }
+    if (dom.kiotBtnPushStatic) {
+      dom.kiotBtnPushStatic.addEventListener("click", pushKiotToStaticPool);
+    }
+    if (dom.kiotTbody) {
+      dom.kiotTbody.addEventListener("click", function (e) {
+        var btn = e.target.closest(".kiot-row-rotate");
+        if (!btn) return;
+        rotateSingleKiotKey(btn.getAttribute("data-key"));
+      });
+    }
 
     dom.modeSelect.addEventListener("change", function () {
       state.mode = dom.modeSelect.value;
