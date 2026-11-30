@@ -40,13 +40,14 @@ import html
 import json
 import logging
 import os
+import random
 import re
 import secrets
 import tempfile
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
@@ -175,43 +176,43 @@ def _b64url_decode_json(segment: str) -> dict[str, Any]:
         return {}
 
 
-def _b64url_encode_json(obj: dict[str, Any]) -> str:
-    raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+def looks_like_codex_refresh_token(token: Any) -> bool:
+    """Validate OpenAI OAuth `refresh_token` (`rt.1....` or valid opaque RT >= 20 chars)."""
+    if not isinstance(token, str):
+        return False
+    cleaned = token.strip()
+    if len(cleaned) < 20:
+        return False
+    if any(ch.isspace() for ch in cleaned):
+        return False
+    return True
 
 
-def _build_synthetic_cpa_id_token(
+def _validate_cpa_tokens_or_raise(
     *,
-    email: str,
-    account_id: str,
-    plan_type: str,
-    user_id: str = "",
-    exp_epoch: int = 0,
-) -> str:
-    """Build a CPA-compatible 3-part JWT `id_token` when the session was acquired via
-    ChatGPT NextAuth protocol (`get_session_pure_request`) instead of `/oauth/token`.
-    Matches `_build_synthetic_codex_id_token` in `GPT-Register-Tool/sms_tool/codex/export.py`
-    and parses cleanly in CLIProxyAPI `internal/auth/codex/jwt_parser.go`.
-    """
-    now = int(time.time())
-    exp = exp_epoch if exp_epoch > now else (now + 90 * 24 * 3600)
-    auth_info: dict[str, Any] = {}
-    if account_id:
-        auth_info["chatgpt_account_id"] = account_id
-    if plan_type:
-        auth_info["chatgpt_plan_type"] = plan_type
-    if user_id:
-        auth_info["chatgpt_user_id"] = user_id
-        auth_info["user_id"] = user_id
-    payload: dict[str, Any] = {
-        "iat": now,
-        "exp": exp,
-        "https://api.openai.com/auth": auth_info,
-    }
-    if email:
-        payload["email"] = email
-    header = {"alg": "none", "typ": "JWT", "cpa_synthetic": True}
-    return f"{_b64url_encode_json(header)}.{_b64url_encode_json(payload)}."
+    id_token: Any,
+    access_token: Any,
+    refresh_token: Any,
+) -> tuple[str, str, str]:
+    """Enforce real OpenAI OAuth `id_token` (signed JWT), `access_token`, and `refresh_token`."""
+    rt = str(refresh_token or "").strip()
+    at = str(access_token or "").strip()
+    idt = str(id_token or "").strip()
+
+    if not looks_like_codex_refresh_token(rt):
+        raise CpaCodexError("Thiếu refresh_token chuẩn OAuth — từ chối tạo file CPA JSON lỗi")
+    if not at:
+        raise CpaCodexError("Thiếu access_token chuẩn OAuth — từ chối tạo file CPA JSON lỗi")
+
+    parts = idt.split(".")
+    if len(parts) != 3 or not parts[0] or not parts[1]:
+        raise CpaCodexError("Thiếu id_token JWT 3 phần — từ chối tạo file CPA JSON lỗi")
+    hdr = _b64url_decode_json(parts[0])
+    alg = str(hdr.get("alg") or "").strip().lower()
+    if alg == "none" or hdr.get("cpa_synthetic"):
+        raise CpaCodexError("id_token không hợp lệ (alg=none / synthetic) — từ chối tạo file CPA JSON lỗi")
+
+    return idt, at, rt
 
 
 def parse_cpa_id_token_claims(
@@ -296,9 +297,9 @@ def cpa_credential_filename(
     return f"{prefix}{cleaned_email}-{plan}.json"
 
 
-def _rfc3339_local(dt: datetime) -> str:
-    """Format timezone-aware datetime as RFC3339 with seconds precision (matching Go `time.RFC3339`)."""
-    return dt.astimezone().isoformat(timespec="seconds")
+def _rfc3339_utc(dt: datetime) -> str:
+    """Format timezone-aware datetime as UTC RFC3339 (`YYYY-MM-DDTHH:MM:SSZ`) matching CLIProxyAPI."""
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def build_cpa_token_storage(
@@ -317,16 +318,20 @@ def build_cpa_token_storage(
         "access_token": "...",
         "refresh_token": "...",
         "account_id": "...",
-        "last_refresh": "2026-11-28T19:30:00+07:00",
+        "last_refresh": "2026-11-30T16:41:14Z",
         "email": "...",
         "type": "codex",
-        "expired": "2026-12-08T19:30:00+07:00",
-        "plan_type": "plus"
+        "expired": "2026-12-10T16:41:14Z",
+        "plan_type": "plus",
+        "disabled": false
       }
     """
-    id_token = str(tokens.get("id_token") or "")
-    access_token = str(tokens.get("access_token") or "")
-    refresh_token = str(tokens.get("refresh_token") or "")
+    _ = fallback_user_id
+    id_token, access_token, refresh_token = _validate_cpa_tokens_or_raise(
+        id_token=tokens.get("id_token"),
+        access_token=tokens.get("access_token"),
+        refresh_token=tokens.get("refresh_token"),
+    )
     expires_in_raw = tokens.get("expires_in")
 
     # Extract raw JWT payload from access_token if present (for exp, profile, auth claims)
@@ -377,20 +382,7 @@ def build_cpa_token_storage(
         if claims["plan_type"] == "free" and at_claims["plan_type"] != "free":
             claims["plan_type"] = at_claims["plan_type"]
 
-    if not id_token and (claims["account_id"] or claims["email"]):
-        at_auth = at_raw_claims.get("https://api.openai.com/auth")
-        uid = fallback_user_id
-        if not uid and isinstance(at_auth, dict):
-            uid = str(at_auth.get("chatgpt_user_id") or at_auth.get("user_id") or "").strip()
-        id_token = _build_synthetic_cpa_id_token(
-            email=claims["email"],
-            account_id=claims["account_id"],
-            plan_type=claims["plan_type"],
-            user_id=uid,
-            exp_epoch=at_exp or (now_epoch + expires_in),
-        )
-
-    now = datetime.now().astimezone()
+    now = datetime.now(timezone.utc)
     expired_dt = now + timedelta(seconds=expires_in)
 
     storage: dict[str, Any] = {
@@ -398,11 +390,12 @@ def build_cpa_token_storage(
         "access_token": access_token,
         "refresh_token": refresh_token,
         "account_id": claims["account_id"],
-        "last_refresh": _rfc3339_local(now),
+        "last_refresh": _rfc3339_utc(now),
         "email": claims["email"],
         "type": "codex",
-        "expired": _rfc3339_local(expired_dt),
+        "expired": _rfc3339_utc(expired_dt),
         "plan_type": claims["plan_type"],
+        "disabled": False,
     }
     filename = cpa_credential_filename(
         email=claims["email"],
@@ -419,7 +412,13 @@ def save_cpa_auth_file(
     filename: str | None = None,
     auths_dir: str | Path | None = None,
 ) -> Path:
-    """Atomically write CPA credential JSON file into `auths_dir`."""
+    """Atomically write CPA credential JSON file into `auths_dir` (refuses incomplete tokens)."""
+    _validate_cpa_tokens_or_raise(
+        id_token=storage.get("id_token"),
+        access_token=storage.get("access_token"),
+        refresh_token=storage.get("refresh_token"),
+    )
+
     target_dir = resolve_default_cpa_auths_dir(str(auths_dir) if auths_dir else None)
     target_dir.mkdir(parents=True, exist_ok=True)
 
@@ -434,8 +433,8 @@ def save_cpa_auth_file(
     payload = json.dumps(storage, ensure_ascii=False)
 
     fd, tmp_name = tempfile.mkstemp(
-        prefix=".cpa_",
-        suffix=".tmp",
+        prefix=f".{filename}.tmp.",
+        suffix=".part",
         dir=str(target_dir),
     )
     tmp_path = Path(tmp_name)
@@ -508,21 +507,37 @@ async def exchange_cpa_code_for_tokens(
     }
 
     from curl_cffi.requests import AsyncSession
-    from proxy_utils import normalize_curl_proxy
+    from user_agent_profile import CURL_IMPERSONATE_PRIMARY
+    from web.proxy_format import normalize_curl_proxy
 
     norm_proxy = normalize_curl_proxy(proxy) if proxy else None
     proxies = {"http": norm_proxy, "https": norm_proxy} if norm_proxy else None
 
-    async with AsyncSession(impersonate="chrome131", proxies=proxies) as sess:
-        try:
-            resp = await sess.post(
-                CPA_TOKEN_ENDPOINT,
-                data=urlencode(form_data),
-                headers=headers,
-                timeout=timeout,
-            )
-        except Exception as exc:
-            raise CpaCodexError(f"Token exchange network error: {exc}") from exc
+    resp = None
+    last_exc: Exception | None = None
+    for attempt in range(1, 4):
+        async with AsyncSession(impersonate=CURL_IMPERSONATE_PRIMARY, proxies=proxies) as sess:
+            try:
+                resp = await sess.post(
+                    CPA_TOKEN_ENDPOINT,
+                    data=urlencode(form_data),
+                    headers=headers,
+                    timeout=timeout,
+                )
+            except Exception as exc:
+                last_exc = exc
+                if attempt < 3:
+                    await asyncio.sleep(1.5)
+                    continue
+                raise CpaCodexError(f"Token exchange network error: {exc}") from exc
+
+        if resp.status_code in (429, 500, 502, 503, 504) and attempt < 3:
+            await asyncio.sleep(1.5)
+            continue
+        break
+
+    if resp is None:
+        raise CpaCodexError(f"Token exchange failed: {last_exc}")
 
     if resp.status_code != 200:
         snippet = (resp.text or "")[:300]
@@ -536,14 +551,81 @@ async def exchange_cpa_code_for_tokens(
     if not isinstance(body, dict):
         raise CpaCodexError("Token response is not a JSON object")
 
-    for required in ("access_token", "refresh_token", "id_token"):
-        if not body.get(required):
-            raise CpaCodexError(f"Token response missing `{required}`")
-
+    _validate_cpa_tokens_or_raise(
+        id_token=body.get("id_token"),
+        access_token=body.get("access_token"),
+        refresh_token=body.get("refresh_token"),
+    )
     return body
 
 
 # ── Pure-HTTP Automated CPA Codex OAuth Login ──────────────────────────────
+
+
+def _cpa_jar_cookie_value(session: Any, name: str, domain_substr: str = "") -> str:
+    """Safely read cookie `name` from curl_cffi jar (avoids CookieConflict across domains)."""
+    needle_dom = domain_substr.lower().lstrip(".")
+    for ck in getattr(session.cookies, "jar", ()):
+        if getattr(ck, "name", None) != name:
+            continue
+        val = getattr(ck, "value", None)
+        if not val:
+            continue
+        if needle_dom:
+            dom = (getattr(ck, "domain", "") or "").lower().lstrip(".")
+            if dom != needle_dom and not dom.endswith("." + needle_dom):
+                continue
+        return str(val)
+    return ""
+
+
+def _clear_domain_cookies(session: Any, domain_substr: str) -> None:
+    """Clear cookies for a given domain substring from curl_cffi jar without raising."""
+    needle_dom = domain_substr.lower().lstrip(".")
+    jar = getattr(session.cookies, "jar", None)
+    if jar is None:
+        return
+    try:
+        to_remove = []
+        for ck in list(jar):
+            dom = (getattr(ck, "domain", "") or "").lower().lstrip(".")
+            if dom == needle_dom or dom.endswith("." + needle_dom):
+                to_remove.append((getattr(ck, "domain", ""), getattr(ck, "path", "/"), getattr(ck, "name", "")))
+        for dom, path, name in to_remove:
+            try:
+                jar.clear(dom, path, name)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def _attach_cpa_sentinel(
+    headers: dict[str, str],
+    session: Any,
+    device_id: str,
+    flow: str,
+    page_url: str,
+    log: Callable[[str], None],
+) -> None:
+    """Attach BOTH `openai-sentinel-token` and `openai-sentinel-so-token` from one `/sentinel/req`."""
+    from request_phase import _get_sentinel_tokens_pair
+
+    try:
+        token, so_token = _get_sentinel_tokens_pair(
+            session,
+            device_id,
+            flow,
+            log,
+            include_so=True,
+            page_url=page_url,
+        )
+        if token:
+            headers["openai-sentinel-token"] = token
+        if so_token:
+            headers["openai-sentinel-so-token"] = so_token
+    except Exception as exc:
+        log(f"[cpa-oauth] sentinel mint note ({flow}): {exc}")
 
 
 def _read_auth_session_cookie_raw(session: Any) -> str:
@@ -569,10 +651,7 @@ def _read_auth_session_cookie_raw(session: Any) -> str:
         return base_val
     if chunks:
         return "".join(chunks[k] for k in sorted(chunks))
-    try:
-        return str(session.cookies.get(base_name) or "")
-    except Exception:
-        return ""
+    return ""
 
 
 def _extract_auth_cookie_json(session: Any, fallback_state: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -667,10 +746,12 @@ def _resolve_codex_interstitial(
     """Resolve `/choose-an-account`, `/workspace`, `/consent`, `/sign-in-with-chatgpt/codex/consent`,
     `/organization`, or `/about-you` interstitial stops on `auth.openai.com` during Codex OAuth redirect chain.
     """
-    from request_phase import _auth_flow_headers, _common_headers, _get_sentinel_token
+    from request_phase import _FIRST_NAMES, _LAST_NAMES, _auth_flow_headers, _common_headers
 
     path = urlparse(current_url).path.rstrip("/").lower()
     auth_cookie_data = _extract_auth_cookie_json(session, fallback_state=auth_state_hint)
+    # Next.js RSC Flight scripts embed backslash-escaped JSON (`\"workspaces\":[{\"id\":\"...\"}]`)
+    unescaped_html = (html_body or "").replace('\\"', '"').replace("\\/", "/")
 
     def _with_interstitial_headers(ref_url: str, sentinel_flow: str = "authorize_continue") -> dict[str, str]:
         hdrs = _common_headers(ref_url, session=session)
@@ -678,17 +759,33 @@ def _resolve_codex_interstitial(
         hdrs.update(_auth_flow_headers(session))
         if device_id:
             hdrs["oai-device-id"] = device_id
-        try:
-            stok = _get_sentinel_token(session, device_id, sentinel_flow, log)
-            if stok:
-                hdrs["openai-sentinel-token"] = stok
-        except Exception as exc_s:
-            log(f"[cpa-oauth] sentinel mint note ({sentinel_flow}): {exc_s}")
+        _attach_cpa_sentinel(hdrs, session, device_id, sentinel_flow, ref_url, log)
         return hdrs
+
+    # 0. /about-you -> POST /api/accounts/create_account
+    if path.endswith("/about-you"):
+        full_name = f"{random.choice(_FIRST_NAMES)} {random.choice(_LAST_NAMES)}"
+        headers = _with_interstitial_headers(current_url, "oauth_create_account")
+        try:
+            resp = session.post(
+                "https://auth.openai.com/api/accounts/create_account",
+                headers=headers,
+                json={"name": full_name, "birthdate": "1999-05-14"},
+                timeout=30,
+            )
+            if resp.status_code == 200:
+                cont = _extract_next_url(resp)
+                if cont:
+                    log(f"[cpa-oauth] resolved /about-you -> {cont.split('?')[0]!r}")
+                    return cont
+            else:
+                log(f"[cpa-oauth] create_account HTTP {resp.status_code}: {(resp.text or '')[:160]}")
+        except Exception as exc:
+            log(f"[cpa-oauth] /about-you error: {exc}")
 
     # 1. /choose-an-account -> POST /api/accounts/session/select
     if path.endswith("/choose-an-account"):
-        m = re.search(r'"(us_[A-Za-z0-9_-]{10,})"', html_body or "")
+        m = re.search(r'"(us_[A-Za-z0-9_-]{10,})"', unescaped_html)
         sid = m.group(1) if m else str(auth_cookie_data.get("session_id") or "").strip()
         if sid:
             headers = _with_interstitial_headers(current_url, "authorize_continue")
@@ -726,13 +823,17 @@ def _resolve_codex_interstitial(
                 ws_id = str(workspaces[0].get("id") or "").strip()
 
         if not ws_id:
-            m_ws = re.search(r'"workspace_id"\s*:\s*"([^"]+)"', html_body or "")
+            m_ws = re.search(r'"workspace_id"\s*:\s*"([^"]+)"', unescaped_html)
             if m_ws:
                 ws_id = m_ws.group(1).strip()
         if not ws_id:
-            m_ws2 = re.search(r'"workspaces"\s*:\s*\[\s*\{\s*"id"\s*:\s*"([^"]+)"', html_body or "")
+            m_ws2 = re.search(r'"workspaces"\s*:\s*\[\s*\{\s*"id"\s*:\s*"([^"]+)"', unescaped_html)
             if m_ws2:
                 ws_id = m_ws2.group(1).strip()
+        if not ws_id:
+            m_ws3 = re.search(r'"(ws-[A-Za-z0-9_-]{8,})"', unescaped_html)
+            if m_ws3:
+                ws_id = m_ws3.group(1).strip()
 
         if not ws_id:
             log(f"[cpa-oauth] WARNING: không tìm thấy workspace_id tại {path} (cookie keys={list(auth_cookie_data.keys())})")
@@ -798,11 +899,11 @@ def _resolve_codex_interstitial(
             if isinstance(projs, list) and projs and isinstance(projs[0], dict):
                 proj_id = str(projs[0].get("id") or "").strip()
         if not org_id:
-            m_org = re.search(r'"(org-[A-Za-z0-9_-]{10,})"', html_body or "")
+            m_org = re.search(r'"(org-[A-Za-z0-9_-]{10,})"', unescaped_html)
             if m_org:
                 org_id = m_org.group(1)
         if not proj_id:
-            m_proj = re.search(r'"(proj_[A-Za-z0-9_-]{10,})"', html_body or "")
+            m_proj = re.search(r'"(proj_[A-Za-z0-9_-]{10,})"', unescaped_html)
             if m_proj:
                 proj_id = m_proj.group(1)
         if org_id:
@@ -830,11 +931,12 @@ def _resolve_codex_interstitial(
     return ""
 
 
-class _CpaCodexGateFallbackRequired(CpaCodexError):
-    """Raised when Codex OAuth PKCE (`app_EMoamEEZ73f0CkXaXp7hrann`) hits an extra post-auth gate
-    (`email_otp_send` without mail provider, or `/add-phone` on Free accounts) after password/MFA succeeded,
-    signaling fallback to ChatGPT NextAuth Session Protocol (`get_session_pure_request`).
-    """
+class _CpaPhoneGateError(CpaCodexError):
+    """Account is permanently gated by `/add-phone` on Codex OAuth PKCE."""
+
+
+class _CpaStepUpGate(CpaCodexError):
+    """Stage 1 Direct Codex PKCE hit email OTP without auto-mailbox or no callback; triggers Stage 2 SSO handoff."""
 
 
 def _resolve_cpa_auto_mail_provider(target_email: str, log: Callable[[str], None]) -> Any:
@@ -902,25 +1004,36 @@ def _run_cpa_email_otp_verify(
     log: Callable[[str], None],
 ) -> str:
     """Attempt post-auth email OTP verification (`email_otp_send` -> `/email-verification`)
-    using an auto-resolved mail provider. Raises `_CpaCodexGateFallbackRequired` if no mail provider exists.
+    using an auto-resolved mail provider. Raises `_CpaStepUpGate` if no mail provider exists.
     """
-    from datetime import timezone
-    from request_phase import _auth_flow_headers, _common_headers, _get_sentinel_token, _step_verify_otp
+    from request_phase import _auth_flow_headers, _common_headers, _step_verify_otp
 
     provider = _resolve_cpa_auto_mail_provider(email, log)
     if provider is None:
-        raise _CpaCodexGateFallbackRequired("post_auth_email_verification (không có hộp thư tự động cho email này)")
+        raise _CpaStepUpGate(
+            "Tài khoản yêu cầu mã OTP email phụ trên Codex OAuth nhưng không có hộp thư tự động"
+        )
 
     log("[cpa-oauth] sending post-auth email OTP...")
     otp_send_headers = _common_headers("https://auth.openai.com/email-verification", session=session)
     otp_send_headers.update(_auth_flow_headers(session))
     if device_id:
         otp_send_headers["oai-device-id"] = device_id
-    session.get(
+    r_send = session.get(
         "https://auth.openai.com/api/accounts/email-otp/send",
         headers=otp_send_headers,
         timeout=30,
     )
+    if r_send.status_code >= 400:
+        pl_headers = _common_headers("https://auth.openai.com/email-verification", session=session)
+        pl_headers["Content-Type"] = "application/json"
+        pl_headers.update(_auth_flow_headers(session))
+        session.post(
+            "https://auth.openai.com/api/accounts/passwordless/send-otp",
+            headers=pl_headers,
+            json={},
+            timeout=30,
+        )
     started_at = datetime.now(timezone.utc)
     loop = asyncio.new_event_loop()
     try:
@@ -937,7 +1050,7 @@ def _run_cpa_email_otp_verify(
         loop.close()
 
     if not otp_code:
-        raise _CpaCodexGateFallbackRequired("post_auth_email_verification (không lấy được mã OTP từ hộp thư)")
+        raise _CpaStepUpGate("post_auth_email_verification (không lấy được mã OTP từ hộp thư)")
 
     otp_data = _step_verify_otp(session, otp_code, device_id, log)
     if isinstance(otp_data, dict) and isinstance(otp_data.get("oai-client-auth-session"), dict):
@@ -1005,7 +1118,9 @@ def _follow_cpa_redirect_chain(
             path_only = current.split("?")[0]
             log(f"[cpa-oauth] hop {hop}: HTTP 200 at {path_only}")
             if "/add-phone" in path_only.lower() or "phone-verification" in path_only.lower():
-                raise _CpaCodexGateFallbackRequired(f"add_phone ({path_only})")
+                raise _CpaPhoneGateError(
+                    "Tài khoản yêu cầu xác minh SĐT (/add-phone) trên Codex OAuth — không thể lấy refresh_token"
+                )
             if "/email-verification" in path_only.lower() and email:
                 otp_cont = _run_cpa_email_otp_verify(session, email, device_id, auth_state_hint, log)
                 if otp_cont:
@@ -1035,6 +1150,35 @@ def _follow_cpa_redirect_chain(
     return "", current
 
 
+def _cpa_follow_initial_authorize(
+    session: Any,
+    authorize_url: str,
+    nav_headers: dict[str, str],
+) -> tuple[str, str]:
+    """Follow initial authorize GET hop-by-hop so we never connect to localhost:1455 and catch Location early."""
+    current = authorize_url
+    last_body = ""
+    for _ in range(10):
+        resp = session.get(current, headers=nav_headers, timeout=30, allow_redirects=False)
+        if resp.status_code in (301, 302, 303, 307, 308):
+            loc = (resp.headers.get("Location") or "").strip()
+            if not loc:
+                return "", current
+            if loc.startswith("/"):
+                parsed = urlparse(current)
+                loc = f"{parsed.scheme}://{parsed.netloc}{loc}"
+            elif not loc.startswith("http"):
+                loc = urljoin(current, loc)
+            if ("localhost:1455" in loc or CPA_CALLBACK_PATH in loc) and ("code=" in loc or "error=" in loc):
+                return loc, loc
+            current = loc
+            continue
+        last_body = resp.text or ""
+        return "", current
+    _ = last_body
+    return "", current
+
+
 async def acquire_cpa_codex_pure_request(
     *,
     email: str,
@@ -1047,25 +1191,25 @@ async def acquire_cpa_codex_pure_request(
     log: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     """Execute Pure-HTTP CPA Codex OAuth PKCE flow for `email|password|secret`:
-    1. Generates PKCE (`code_verifier`, `code_challenge`) + 32-hex `state`.
-    2. Builds exact CPA authorize URL (`client_id=app_EMoamEEZ73f0CkXaXp7hrann`,
-       `redirect_uri=http://localhost:1455/auth/callback`, `codex_cli_simplified_flow=true`, ...).
-    3. Drives `auth.openai.com` login (Sentinel + password/verify + TOTP MFA + email OTP / workspace / consent).
-    4. Intercepts `http://localhost:1455/auth/callback?code=...&state=...` redirect & exchanges at `/oauth/token`.
-    5. If OpenAI gates `app_EMoamEEZ73f0CkXaXp7hrann` with `post_auth_email_verification` (without mail provider)
-       or `add_phone` on Free accounts after password+MFA succeed, falls back to ChatGPT NextAuth Session Protocol
-       (`get_session_pure_request`, matching `GPT-Register-Tool/sms_tool/codex/export.py`) and builds the CPA JSON.
-    6. Writes `codex-{hash8}-{email}-{plan}.json` to `auths_dir`.
+    - Stage 1 (Direct Codex OAuth PKCE, no `prompt=login`/`login_hint`): full Sentinel (`token` + `so_token`),
+      409 `invalid_state` cookie-reset recovery, `/authorize/continue`, `/password/verify`, TOTP MFA,
+      optional auto-mail OTP, and `/workspace/select` -> `localhost:1455/auth/callback?code=...`.
+    - Stage 2 (ChatGPT Web SSO -> Codex OAuth PKCE Live-Session Handoff): when Stage 1 encounters a post-auth
+      step-up gate (`email_otp_send` without auto-mailbox or no callback), logs in cleanly via `chatgpt.com`
+      NextAuth on the same `curl_cffi` session and then navigates Codex `authorize_url` (`prompt=None`) to reuse
+      the live `auth.openai.com` SSO session and mint a real `/oauth/token` `refresh_token`.
+    - Never creates files without a real `refresh_token` (`rt.1....`), `access_token`, and signed JWT `id_token`.
     """
     from request_phase import (
         USER_AGENT,
         _IMPERSONATE_CANDIDATES,
         _auth_flow_headers,
         _common_headers,
+        _consume_callback,
         _create_session,
-        _get_sentinel_token,
         _is_rotatable_error,
-        _step_authorize_continue,
+        _step_csrf,
+        _step_follow_redirects,
     )
     from totp_helper import generate_code as _generate_totp
     from user_agent_profile import (
@@ -1074,14 +1218,91 @@ async def acquire_cpa_codex_pure_request(
         SEC_CH_UA_PLATFORM as _SEC_CH_UA_PLATFORM,
     )
 
-    pkce = generate_cpa_pkce()
-    state = generate_cpa_state()
-    authorize_url = build_cpa_authorize_url(pkce, state)
-    log(f"[cpa-oauth] authorize URL generated (state={state[:8]}...)")
+    def _complete_mfa_if_needed(
+        session: Any,
+        device_id: str,
+        page_type: str,
+        continue_url: str,
+        prev_data: dict[str, Any],
+        auth_state_hint: dict[str, Any],
+    ) -> tuple[str, str]:
+        if "mfa" not in page_type.lower() and "mfa" not in continue_url.lower():
+            return page_type, continue_url
+        if not secret:
+            raise CpaCodexError("Tài khoản yêu cầu 2FA nhưng thiếu TOTP secret")
+        cookie_snapshot = _extract_auth_cookie_json(session, fallback_state=auth_state_hint)
+        challenge_id = _extract_totp_factor_id(prev_data, continue_url, cookie_snapshot)
+        if not challenge_id:
+            raise CpaCodexError(f"Không tìm thấy MFA challenge_id trong {continue_url[:100]}")
 
-    def _sync_acquire_code() -> str:
-        # Bootstrap GET authorize_url (with login_hint=email first for direct /log-in/password fast path)
-        authorize_url_hint = build_cpa_authorize_url(pkce, state, login_hint=email)
+        mfa_referer = (
+            urljoin("https://auth.openai.com", continue_url)
+            if continue_url
+            else f"https://auth.openai.com/mfa-challenge/{challenge_id}"
+        )
+        mfa_headers = _common_headers(mfa_referer, session=session)
+        mfa_headers["Content-Type"] = "application/json"
+        mfa_headers.update(_auth_flow_headers(session))
+        if device_id:
+            mfa_headers["oai-device-id"] = device_id
+        _attach_cpa_sentinel(mfa_headers, session, device_id, "authorize_continue", mfa_referer, log)
+
+        issue_resp = session.post(
+            "https://auth.openai.com/api/accounts/mfa/issue_challenge",
+            headers=mfa_headers,
+            json={"id": challenge_id, "type": "totp", "force_fresh_challenge": False},
+            timeout=20,
+        )
+        if issue_resp.status_code not in (200, 201, 202, 204):
+            log(f"[cpa-oauth] mfa/issue_challenge HTTP {issue_resp.status_code}: {(issue_resp.text or '')[:160]}")
+
+        totp_code = _generate_totp(secret)
+        mfa_verify_headers = _common_headers(mfa_referer, session=session)
+        mfa_verify_headers["Content-Type"] = "application/json"
+        mfa_verify_headers.update(_auth_flow_headers(session))
+        if device_id:
+            mfa_verify_headers["oai-device-id"] = device_id
+        _attach_cpa_sentinel(mfa_verify_headers, session, device_id, "authorize_continue", mfa_referer, log)
+
+        mfa_resp = session.post(
+            "https://auth.openai.com/api/accounts/mfa/verify",
+            headers=mfa_verify_headers,
+            json={"id": challenge_id, "type": "totp", "code": totp_code},
+            timeout=30,
+        )
+        if mfa_resp.status_code != 200:
+            raise CpaCodexError(
+                f"MFA verify failed: HTTP {mfa_resp.status_code} — {(mfa_resp.text or '')[:200]}"
+            )
+        mfa_data = mfa_resp.json() or {}
+        if isinstance(mfa_data.get("oai-client-auth-session"), dict):
+            auth_state_hint.update(mfa_data["oai-client-auth-session"])
+        new_pt = str(((mfa_data.get("page") or {}).get("type") or "")).strip()
+        new_cont = _extract_next_url(mfa_resp, mfa_data) or continue_url
+        log(f"[cpa-oauth] MFA verified -> page={new_pt!r} cont={new_cont.split('?')[0]!r}")
+        return new_pt, new_cont
+
+    def _sync_stage1_direct_pkce() -> tuple[str, PKCECodes, str, str]:
+        pkce = generate_cpa_pkce()
+        state = generate_cpa_state()
+        authorize_url = build_cpa_authorize_url(pkce, state, prompt=None, login_hint=None)
+        log(f"[cpa-oauth] Stage 1 direct PKCE (state={state[:8]}...)")
+
+        nav_headers = {
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Connection": "keep-alive",
+            "Upgrade-Insecure-Requests": "1",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-User": "?1",
+            "User-Agent": USER_AGENT,
+            "sec-ch-ua": _SEC_CH_UA,
+            "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
+            "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
+        }
+
         session = None
         device_id = str(uuid.uuid4())
         landing = ""
@@ -1092,27 +1313,14 @@ async def acquire_cpa_codex_pure_request(
             try:
                 did = str(uuid.uuid4())
                 try:
-                    sess.cookies.set("oai-did", did, domain="auth.openai.com")
-                    sess.cookies.set("oai-did", did, domain="openai.com")
+                    sess.cookies.set("oai-did", did, domain="auth.openai.com", path="/")
                 except Exception:
                     pass
-                nav_headers = {
-                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                    "Accept-Language": "en-US,en;q=0.9",
-                    "Connection": "keep-alive",
-                    "Upgrade-Insecure-Requests": "1",
-                    "Sec-Fetch-Dest": "document",
-                    "Sec-Fetch-Mode": "navigate",
-                    "Sec-Fetch-Site": "none",
-                    "Sec-Fetch-User": "?1",
-                    "User-Agent": USER_AGENT,
-                    "sec-ch-ua": _SEC_CH_UA,
-                    "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
-                    "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
-                }
-                r = sess.get(authorize_url_hint, headers=nav_headers, timeout=30, allow_redirects=True)
-                landing = str(getattr(r, "url", "") or authorize_url_hint)
-                device_id = sess.cookies.get("oai-did", "") or did
+                cb_early, landing = _cpa_follow_initial_authorize(sess, authorize_url, nav_headers)
+                if cb_early:
+                    session = sess
+                    return cb_early, pkce, state, authorize_url
+                device_id = _cpa_jar_cookie_value(sess, "oai-did", "auth.openai.com") or did
                 session = sess
                 break
             except Exception as exc:
@@ -1132,24 +1340,54 @@ async def acquire_cpa_codex_pure_request(
             log(f"[cpa-oauth] landing: {landing.split('?')[0]}")
             auth_state_hint: dict[str, Any] = {}
 
-            # If landing is not /log-in/password, try authorize/continue or switch to /log-in/password
+            try:
+                session.get(
+                    "https://sentinel.openai.com/backend-api/sentinel/sdk.js",
+                    headers={"Referer": landing or "https://auth.openai.com/"},
+                    timeout=15,
+                )
+            except Exception:
+                pass
+
+            # Submit email via authorize/continue (with 409 invalid_state clean cookie-reset retry)
             if "/log-in/password" not in landing and "/mfa-challenge" not in landing:
-                try:
-                    ac_sentinel = _get_sentinel_token(session, device_id, "authorize_continue", log)
-                    ac_data = _step_authorize_continue(
-                        session,
-                        email,
-                        ac_sentinel,
-                        screen_hint="login",
-                        referer=landing or "https://auth.openai.com/log-in",
-                        device_id=device_id,
-                        log=log,
+                ac_resp = None
+                for ac_try in range(2):
+                    ac_ref = landing or "https://auth.openai.com/log-in"
+                    ac_headers = _common_headers(ac_ref, session=session)
+                    ac_headers["Content-Type"] = "application/json"
+                    ac_headers.update(_auth_flow_headers(session))
+                    if device_id:
+                        ac_headers["oai-device-id"] = device_id
+                    _attach_cpa_sentinel(ac_headers, session, device_id, "authorize_continue", ac_ref, log)
+                    ac_resp = session.post(
+                        "https://auth.openai.com/api/accounts/authorize/continue",
+                        headers=ac_headers,
+                        json={"username": {"value": email, "kind": "email"}},
+                        timeout=30,
                     )
-                    if isinstance(ac_data, dict) and isinstance(ac_data.get("oai-client-auth-session"), dict):
+                    if ac_resp.status_code == 409 and ac_try == 0:
+                        log("[cpa-oauth] authorize/continue 409 invalid_state -> reset auth.openai.com cookies & retry...")
+                        _clear_domain_cookies(session, "auth.openai.com")
+                        pkce = generate_cpa_pkce()
+                        state = generate_cpa_state()
+                        authorize_url = build_cpa_authorize_url(pkce, state, prompt=None, login_hint=None)
+                        did = str(uuid.uuid4())
+                        try:
+                            session.cookies.set("oai-did", did, domain="auth.openai.com", path="/")
+                        except Exception:
+                            pass
+                        _, landing = _cpa_follow_initial_authorize(session, authorize_url, nav_headers)
+                        device_id = _cpa_jar_cookie_value(session, "oai-did", "auth.openai.com") or did
+                        continue
+                    break
+
+                if ac_resp is not None and ac_resp.status_code == 200:
+                    ac_data = ac_resp.json() or {}
+                    if isinstance(ac_data.get("oai-client-auth-session"), dict):
                         auth_state_hint.update(ac_data["oai-client-auth-session"])
-                    cu = _extract_next_url(None, ac_data if isinstance(ac_data, dict) else {})
-                    if cu and "/email-verification" in cu:
-                        # Switch from passwordless OTP landing to /log-in/password
+                    cu = _extract_next_url(ac_resp, ac_data)
+                    if cu and "/email-verification" in cu and password:
                         session.get(
                             "https://auth.openai.com/log-in/password",
                             headers={
@@ -1164,27 +1402,19 @@ async def acquire_cpa_codex_pure_request(
                             timeout=20,
                             allow_redirects=True,
                         )
-                except Exception as ac_exc:
-                    log(f"[cpa-oauth] authorize/continue note ({str(ac_exc)[:100]}), proceeding to password/verify")
+                elif ac_resp is not None:
+                    log(
+                        f"[cpa-oauth] authorize/continue HTTP {ac_resp.status_code}: "
+                        f"{(ac_resp.text or '')[:140]}"
+                    )
 
-            # Warm sentinel + POST /api/accounts/password/verify
-            try:
-                session.get(
-                    "https://sentinel.openai.com/backend-api/sentinel/sdk.js",
-                    headers={"Referer": "https://auth.openai.com/log-in/password"},
-                    timeout=15,
-                )
-            except Exception:
-                pass
-
-            pw_headers = _common_headers("https://auth.openai.com/log-in/password", session=session)
+            pw_ref = "https://auth.openai.com/log-in/password"
+            pw_headers = _common_headers(pw_ref, session=session)
             pw_headers["Content-Type"] = "application/json"
             pw_headers.update(_auth_flow_headers(session))
             if device_id:
                 pw_headers["oai-device-id"] = device_id
-            sentinel_pw = _get_sentinel_token(session, device_id, "password_verify", log)
-            if sentinel_pw:
-                pw_headers["openai-sentinel-token"] = sentinel_pw
+            _attach_cpa_sentinel(pw_headers, session, device_id, "authorize_continue", pw_ref, log)
 
             pw_resp = session.post(
                 "https://auth.openai.com/api/accounts/password/verify",
@@ -1203,59 +1433,14 @@ async def acquire_cpa_codex_pure_request(
             continue_url = _extract_next_url(pw_resp, pw_data)
             log(f"[cpa-oauth] password OK -> page={page_type!r} cont={continue_url.split('?')[0]!r}")
 
-            # Handle TOTP MFA if required
-            if "mfa" in page_type.lower() or "mfa" in continue_url.lower():
-                if not secret:
-                    raise CpaCodexError("Tài khoản yêu cầu 2FA nhưng thiếu TOTP secret")
-                cookie_snapshot = _extract_auth_cookie_json(session, fallback_state=auth_state_hint)
-                challenge_id = _extract_totp_factor_id(pw_data, continue_url, cookie_snapshot)
-                if not challenge_id:
-                    raise CpaCodexError(f"Không tìm thấy MFA challenge_id trong {continue_url[:100]}")
+            page_type, continue_url = _complete_mfa_if_needed(
+                session, device_id, page_type, continue_url, pw_data, auth_state_hint,
+            )
 
-                mfa_referer = (
-                    urljoin("https://auth.openai.com", continue_url)
-                    if continue_url
-                    else f"https://auth.openai.com/mfa-challenge/{challenge_id}"
-                )
-                mfa_headers = _common_headers(mfa_referer, session=session)
-                mfa_headers["Content-Type"] = "application/json"
-                mfa_headers.update(_auth_flow_headers(session))
-                if device_id:
-                    mfa_headers["oai-device-id"] = device_id
-                sentinel_mfa = _get_sentinel_token(session, device_id, "authorize_continue", log)
-                if sentinel_mfa:
-                    mfa_headers["openai-sentinel-token"] = sentinel_mfa
-
-                issue_resp = session.post(
-                    "https://auth.openai.com/api/accounts/mfa/issue_challenge",
-                    headers=mfa_headers,
-                    json={"id": challenge_id, "type": "totp", "force_fresh_challenge": False},
-                    timeout=20,
-                )
-                if issue_resp.status_code not in (200, 201, 202, 204):
-                    log(f"[cpa-oauth] mfa/issue_challenge HTTP {issue_resp.status_code}: {(issue_resp.text or '')[:160]}")
-
-                totp_code = _generate_totp(secret)
-                mfa_resp = session.post(
-                    "https://auth.openai.com/api/accounts/mfa/verify",
-                    headers=mfa_headers,
-                    json={"id": challenge_id, "type": "totp", "code": totp_code},
-                    timeout=30,
-                )
-                if mfa_resp.status_code != 200:
-                    raise CpaCodexError(
-                        f"MFA verify failed: HTTP {mfa_resp.status_code} — {(mfa_resp.text or '')[:200]}"
-                    )
-                mfa_data = mfa_resp.json() or {}
-                if isinstance(mfa_data.get("oai-client-auth-session"), dict):
-                    auth_state_hint.update(mfa_data["oai-client-auth-session"])
-                page_type = str(((mfa_data.get("page") or {}).get("type") or "")).strip()
-                continue_url = _extract_next_url(mfa_resp, mfa_data) or continue_url
-                log(f"[cpa-oauth] MFA verified -> page={page_type!r} cont={continue_url.split('?')[0]!r}")
-
-            # Check post-auth gates right after password/MFA
             if page_type == "add_phone" or "/add-phone" in continue_url.lower():
-                raise _CpaCodexGateFallbackRequired("add_phone (Free account yêu cầu SĐT trên Codex OAuth)")
+                raise _CpaPhoneGateError(
+                    "Tài khoản yêu cầu xác minh SĐT (/add-phone) trên Codex OAuth — không thể lấy refresh_token"
+                )
             if (
                 page_type in ("email_otp_send", "email_otp_verification", "email_verification")
                 or "/email-otp/send" in continue_url.lower()
@@ -1266,7 +1451,7 @@ async def acquire_cpa_codex_pure_request(
             if continue_url.startswith("/"):
                 continue_url = urljoin("https://auth.openai.com", continue_url)
             if not continue_url:
-                continue_url = build_cpa_authorize_url(pkce, state, prompt=None)
+                continue_url = build_cpa_authorize_url(pkce, state, prompt=None, login_hint=None)
 
             callback_url, final_url = _follow_cpa_redirect_chain(
                 session,
@@ -1277,9 +1462,8 @@ async def acquire_cpa_codex_pure_request(
                 email=email,
             )
             if not callback_url:
-                # Try hitting authorize_url WITHOUT prompt=login so auth.openai.com reuses the authenticated session
-                reauth_url = build_cpa_authorize_url(pkce, state, prompt=None)
-                log("[cpa-oauth] re-checking authorize endpoint without prompt=login...")
+                reauth_url = build_cpa_authorize_url(pkce, state, prompt=None, login_hint=None)
+                log("[cpa-oauth] re-checking authorize endpoint to capture callback...")
                 cb2, final2 = _follow_cpa_redirect_chain(
                     session,
                     reauth_url,
@@ -1293,8 +1477,233 @@ async def acquire_cpa_codex_pure_request(
                     final_url = final2
 
             if not callback_url:
-                raise _CpaCodexGateFallbackRequired(f"no_codex_callback (final_url={final_url[:100]})")
-            return callback_url
+                raise _CpaStepUpGate(f"no_codex_callback (final_url={final_url[:100]})")
+            return callback_url, pkce, state, authorize_url
+        finally:
+            try:
+                session.close()
+            except Exception:
+                pass
+
+    def _sync_stage2_sso_handoff_pkce() -> tuple[str, PKCECodes, str, str]:
+        log("[cpa-oauth] Stage 2: SSO qua chatgpt.com -> nối phiên sang Codex OAuth PKCE...")
+        session = None
+        did = str(uuid.uuid4())
+        landing = ""
+        last_exc: BaseException | None = None
+
+        ua_hdrs = {
+            "User-Agent": USER_AGENT,
+            "sec-ch-ua": _SEC_CH_UA,
+            "sec-ch-ua-mobile": _SEC_CH_UA_MOBILE,
+            "sec-ch-ua-platform": _SEC_CH_UA_PLATFORM,
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+
+        for idx, imp in enumerate(_IMPERSONATE_CANDIDATES):
+            sess = _create_session(proxy=proxy, impersonate=imp)
+            try:
+                did = str(uuid.uuid4())
+                try:
+                    sess.cookies.set("oai-did", did, domain="chatgpt.com", path="/")
+                except Exception:
+                    pass
+                sess.get(
+                    "https://chatgpt.com/",
+                    headers={
+                        **ua_hdrs,
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                        "Sec-Fetch-Mode": "navigate",
+                        "Sec-Fetch-Dest": "document",
+                        "Upgrade-Insecure-Requests": "1",
+                    },
+                    timeout=20,
+                    allow_redirects=True,
+                )
+                did = _cpa_jar_cookie_value(sess, "oai-did", "chatgpt.com") or did
+                csrf = _step_csrf(sess, log)
+                au_params = {
+                    "prompt": "login",
+                    "ext-passkey-client-capabilities": "11111",
+                    "ext-oai-did": did,
+                    "auth_session_logging_id": str(uuid.uuid4()),
+                    "screen_hint": "login_or_signup",
+                    "login_hint": email,
+                }
+                au_headers = _common_headers("https://chatgpt.com/auth/login", session=sess)
+                au_headers["Content-Type"] = "application/x-www-form-urlencoded"
+                au_resp = sess.post(
+                    "https://chatgpt.com/api/auth/signin/openai?" + urlencode(au_params),
+                    headers=au_headers,
+                    data={
+                        "csrfToken": csrf,
+                        "callbackUrl": "https://chatgpt.com/",
+                        "json": "true",
+                    },
+                    timeout=30,
+                )
+                if au_resp.status_code != 200:
+                    raise CpaCodexError(f"Stage 2 signin/openai HTTP {au_resp.status_code}")
+                au_url = (au_resp.json() or {}).get("url", "")
+                if not au_url:
+                    raise CpaCodexError("Stage 2 signin/openai không trả URL")
+                nav_res = sess.get(
+                    au_url,
+                    headers={
+                        **ua_hdrs,
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                        "Referer": "https://chatgpt.com/",
+                        "Sec-Fetch-Dest": "document",
+                        "Sec-Fetch-Mode": "navigate",
+                        "Sec-Fetch-Site": "cross-site",
+                        "Sec-Fetch-User": "?1",
+                        "Upgrade-Insecure-Requests": "1",
+                    },
+                    timeout=30,
+                    allow_redirects=True,
+                )
+                landing = str(getattr(nav_res, "url", "") or au_url)
+                did = _cpa_jar_cookie_value(sess, "oai-did", "auth.openai.com") or did
+                session = sess
+                break
+            except Exception as exc:
+                last_exc = exc
+                try:
+                    sess.close()
+                except Exception:
+                    pass
+                if _is_rotatable_error(exc) and idx < len(_IMPERSONATE_CANDIDATES) - 1:
+                    continue
+                raise CpaCodexError(f"Stage 2 bootstrap failed: {exc}") from exc
+
+        if session is None:
+            raise CpaCodexError(f"Stage 2 bootstrap failed: {last_exc}")
+
+        try:
+            auth_state_hint: dict[str, Any] = {}
+            log(f"[cpa-oauth] Stage 2 landing: {landing.split('?')[0]}")
+            if "/email-verification" in landing and password:
+                session.get(
+                    "https://auth.openai.com/log-in/password",
+                    headers={
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                        "Referer": "https://auth.openai.com/email-verification",
+                        "Upgrade-Insecure-Requests": "1",
+                        "Sec-Fetch-Dest": "document",
+                        "Sec-Fetch-Mode": "navigate",
+                        "Sec-Fetch-Site": "same-origin",
+                        "User-Agent": USER_AGENT,
+                    },
+                    timeout=20,
+                    allow_redirects=True,
+                )
+            elif "/log-in/password" not in landing and "/mfa-challenge" not in landing:
+                ac_headers = _common_headers(landing or "https://auth.openai.com/log-in", session=session)
+                ac_headers["Content-Type"] = "application/json"
+                ac_headers.update(_auth_flow_headers(session))
+                if did:
+                    ac_headers["oai-device-id"] = did
+                _attach_cpa_sentinel(
+                    ac_headers, session, did, "authorize_continue",
+                    landing or "https://auth.openai.com/log-in", log,
+                )
+                ac_resp = session.post(
+                    "https://auth.openai.com/api/accounts/authorize/continue",
+                    headers=ac_headers,
+                    json={"username": {"value": email, "kind": "email"}},
+                    timeout=30,
+                )
+                if ac_resp.status_code == 200:
+                    cu = _extract_next_url(ac_resp)
+                    if cu and "/email-verification" in cu and password:
+                        session.get(
+                            "https://auth.openai.com/log-in/password",
+                            headers={
+                                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                                "Referer": "https://auth.openai.com/email-verification",
+                                "Upgrade-Insecure-Requests": "1",
+                                "Sec-Fetch-Dest": "document",
+                                "Sec-Fetch-Mode": "navigate",
+                                "Sec-Fetch-Site": "same-origin",
+                                "User-Agent": USER_AGENT,
+                            },
+                            timeout=20,
+                            allow_redirects=True,
+                        )
+
+            try:
+                session.get(
+                    "https://sentinel.openai.com/backend-api/sentinel/sdk.js",
+                    headers={"Referer": "https://auth.openai.com/log-in/password"},
+                    timeout=15,
+                )
+            except Exception:
+                pass
+
+            pw_ref = "https://auth.openai.com/log-in/password"
+            pw_headers = _common_headers(pw_ref, session=session)
+            pw_headers["Content-Type"] = "application/json"
+            pw_headers.update(_auth_flow_headers(session))
+            if did:
+                pw_headers["oai-device-id"] = did
+            _attach_cpa_sentinel(pw_headers, session, did, "password_verify", pw_ref, log)
+            pw_resp = session.post(
+                "https://auth.openai.com/api/accounts/password/verify",
+                headers=pw_headers,
+                json={"password": password},
+                timeout=30,
+            )
+            if pw_resp.status_code != 200:
+                raise CpaCodexError(
+                    f"password verify failed: HTTP {pw_resp.status_code} — {(pw_resp.text or '')[:250]}"
+                )
+            pw_data = pw_resp.json() or {}
+            if isinstance(pw_data.get("oai-client-auth-session"), dict):
+                auth_state_hint.update(pw_data["oai-client-auth-session"])
+            page_type = str(((pw_data.get("page") or {}).get("type") or "")).strip()
+            continue_url = _extract_next_url(pw_resp, pw_data)
+            log(f"[cpa-oauth] Stage 2 password OK -> page={page_type!r}")
+
+            page_type, continue_url = _complete_mfa_if_needed(
+                session, did, page_type, continue_url, pw_data, auth_state_hint,
+            )
+            if page_type == "add_phone" or "/add-phone" in continue_url.lower():
+                raise _CpaPhoneGateError(
+                    "Tài khoản yêu cầu xác minh SĐT (/add-phone) trên Codex OAuth — không thể lấy refresh_token"
+                )
+            if (
+                page_type in ("email_otp_send", "email_otp_verification", "email_verification")
+                or "/email-otp/send" in continue_url.lower()
+                or "/email-verification" in continue_url.lower()
+            ):
+                continue_url = _run_cpa_email_otp_verify(session, email, did, auth_state_hint, log)
+
+            if continue_url:
+                if continue_url.startswith("/"):
+                    continue_url = urljoin("https://auth.openai.com", continue_url)
+                web_cb, _ = _step_follow_redirects(session, continue_url, log)
+                if web_cb:
+                    _consume_callback(session, web_cb, log)
+
+            # Reuse live auth.openai.com SSO session to authorize Codex PKCE without prompt=login
+            pkce2 = generate_cpa_pkce()
+            state2 = generate_cpa_state()
+            auth_url2 = build_cpa_authorize_url(pkce2, state2, prompt=None, login_hint=None)
+            log(f"[cpa-oauth] Stage 2 handoff -> Codex authorize (state={state2[:8]}...)")
+            callback_url, final_url = _follow_cpa_redirect_chain(
+                session,
+                auth_url2,
+                did,
+                auth_state_hint,
+                log,
+                email=email,
+            )
+            if not callback_url:
+                raise CpaCodexError(
+                    "Codex OAuth không trả callback localhost:1455 kể cả sau SSO "
+                    f"(final_url={final_url[:100]}) — từ chối tạo JSON thiếu refresh_token"
+                )
+            return callback_url, pkce2, state2, auth_url2
         finally:
             try:
                 session.close()
@@ -1302,73 +1711,21 @@ async def acquire_cpa_codex_pure_request(
                 pass
 
     try:
-        callback_url = await asyncio.to_thread(_sync_acquire_code)
-    except _CpaCodexGateFallbackRequired as gate_exc:
-        log(
-            f"[cpa-oauth] Codex PKCE gặp gate [{gate_exc}] -> chuyển sang ChatGPT Session Protocol để xuất CPA JSON..."
+        callback_url, used_pkce, used_state, used_authorize_url = await asyncio.to_thread(_sync_stage1_direct_pkce)
+    except _CpaPhoneGateError:
+        raise
+    except _CpaStepUpGate as step_exc:
+        log(f"[cpa-oauth] {step_exc} -> chuyển Stage 2 SSO handoff...")
+        callback_url, used_pkce, used_state, used_authorize_url = await asyncio.to_thread(
+            _sync_stage2_sso_handoff_pkce
         )
-        from session_phase import SessionError, get_session_pure_request
-
-        try:
-            session_data = await get_session_pure_request(
-                email=email,
-                password=password,
-                secret=secret or "",
-                proxy=proxy,
-                log=log,
-            )
-        except SessionError as sess_exc:
-            raise CpaCodexError(f"ChatGPT Session fallback failed: {sess_exc}") from sess_exc
-
-        access_token = str(session_data.get("accessToken") or "").strip()
-        if not access_token:
-            raise CpaCodexError("ChatGPT Session fallback không trả về accessToken")
-
-        account_obj = session_data.get("account") if isinstance(session_data.get("account"), dict) else {}
-        user_obj = session_data.get("user") if isinstance(session_data.get("user"), dict) else {}
-        acc_id = str(account_obj.get("id") or fallback_account_id or "").strip()
-        plan = str(account_obj.get("planType") or account_obj.get("plan_type") or fallback_plan or "").strip()
-        user_email = str(user_obj.get("email") or email).strip()
-        user_id = str(user_obj.get("id") or "").strip()
-
-        storage, filename = build_cpa_token_storage(
-            {
-                "id_token": "",
-                "access_token": access_token,
-                "refresh_token": "",
-            },
-            fallback_email=user_email,
-            fallback_plan=plan,
-            fallback_account_id=acc_id,
-            fallback_user_id=user_id,
-        )
-        saved_path = await asyncio.to_thread(
-            save_cpa_auth_file,
-            storage,
-            filename=filename,
-            auths_dir=auths_dir,
-        )
-        log(f"[cpa-oauth] ✓ saved CPA JSON (session protocol): {filename}")
-        return {
-            "ok": True,
-            "mode": "session_protocol",
-            "file_name": filename,
-            "saved_path": str(saved_path),
-            "display_dir": display_cpa_auths_dir(str(auths_dir) if auths_dir else None),
-            "authorize_url": authorize_url,
-            "callback_url": "",
-            "email": storage["email"],
-            "plan_type": storage["plan_type"],
-            "account_id": storage["account_id"],
-            "storage": storage,
-        }
 
     code, returned_state = parse_cpa_callback_input(callback_url)
-    if returned_state and returned_state != state:
-        raise CpaCodexError(f"OAuth state mismatch: expected {state}, got {returned_state}")
+    if returned_state and returned_state != used_state:
+        raise CpaCodexError(f"OAuth state mismatch: expected {used_state}, got {returned_state}")
 
     log("[cpa-oauth] callback code captured, exchanging for tokens...")
-    tokens = await exchange_cpa_code_for_tokens(code, pkce, proxy=proxy)
+    tokens = await exchange_cpa_code_for_tokens(code, used_pkce, proxy=proxy)
     storage, filename = build_cpa_token_storage(
         tokens,
         fallback_email=email,
@@ -1381,14 +1738,14 @@ async def acquire_cpa_codex_pure_request(
         filename=filename,
         auths_dir=auths_dir,
     )
-    log(f"[cpa-oauth] ✓ saved CPA JSON: {filename}")
+    log(f"[cpa-oauth] ✓ saved CPA JSON (RT len={len(storage['refresh_token'])}): {filename}")
     return {
         "ok": True,
         "mode": "oauth_pkce",
         "file_name": filename,
         "saved_path": str(saved_path),
         "display_dir": display_cpa_auths_dir(str(auths_dir) if auths_dir else None),
-        "authorize_url": authorize_url,
+        "authorize_url": used_authorize_url,
         "callback_url": callback_url,
         "email": storage["email"],
         "plan_type": storage["plan_type"],

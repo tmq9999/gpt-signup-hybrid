@@ -50,8 +50,11 @@ NON_RETRYABLE_LOGIN_PATTERNS: tuple[str, ...] = (
     "no mail_provider available",
     "no secret provided",
     "yêu cầu 2fa nhưng không có",
+    "yêu cầu 2fa nhưng thiếu",
     "otp polling returned empty",
     "passwordless otp login but no mail_provider",
+    "xác minh sđt (/add-phone)",
+    "không có hộp thư tự động",
 )
 
 

@@ -183,6 +183,9 @@
       const planBadge = j.plan_type
         ? `<span class="plan-badge plan-${escHtml(j.plan_type.toLowerCase())}">${escHtml(j.plan_type)}</span>`
         : '';
+      const rtBadge = j.status === 'success' && j.has_refresh_token
+        ? `<span class="plan-badge plan-plus" title="OAuth Refresh Token đầy đủ">RT ✓</span>`
+        : '';
       const cpaBadge = j.cpa_file
         ? `<span class="cpa-file-badge" title="Đã lưu vào CLIProxyAPI/auths: ${escHtml(j.cpa_file)}">${escHtml(j.cpa_file)}</span>`
         : '';
@@ -194,7 +197,7 @@
           <div class="job-main">
             <div class="job-email" title="${escHtml(j.email)}">
               <span class="job-email-text">${escHtml(j.email)}</span>
-              ${planBadge}${cpaBadge}
+              ${planBadge}${rtBadge}${cpaBadge}
             </div>
           </div>
           <div class="job-duration">${escHtml(fmtDuration(j.duration))}</div>
@@ -357,6 +360,11 @@
 
   function doCpaFileAction(action, jobId, cpaData) {
     const storage = (cpaData && cpaData.storage) ? cpaData.storage : cpaData;
+    const rt = storage && typeof storage.refresh_token === 'string' ? storage.refresh_token.trim() : '';
+    if (rt.length < 20) {
+      Dialog.alert({ message: 'Record này không có OAuth refresh_token hợp lệ — hãy bấm Retry để lấy lại.' });
+      return;
+    }
     const filename = (cpaData && cpaData.file_name) || 'codex-auth.json';
     if (action === 'download') {
       const blob = new Blob([JSON.stringify(storage, null, 2)], { type: 'application/json' });

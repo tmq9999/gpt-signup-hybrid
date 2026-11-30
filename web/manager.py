@@ -62,6 +62,8 @@ _NO_RETRY_ERROR_KEYS = (
     "AADSTS50034",
     "AADSTS50057",
     "combo dead",
+    "xác minh SĐT (/add-phone)",
+    "không có hộp thư tự động",
 )
 
 
@@ -6352,6 +6354,16 @@ class CpaJob:
         aid = self.cpa_data.get("account_id")
         return str(aid).strip() if isinstance(aid, str) and aid.strip() else None
 
+    def _has_refresh_token(self) -> bool:
+        if not isinstance(self.cpa_data, dict):
+            return False
+        storage = self.cpa_data.get("storage")
+        if not isinstance(storage, dict):
+            return False
+        from codex_auth.cpa import looks_like_codex_refresh_token
+
+        return looks_like_codex_refresh_token(storage.get("refresh_token"))
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -6359,6 +6371,7 @@ class CpaJob:
             "status": self.status,
             "error": self.error,
             "has_cpa": self.cpa_data is not None,
+            "has_refresh_token": self._has_refresh_token(),
             "plan_type": self._extract_plan_type(),
             "cpa_file": self._extract_cpa_file(),
             "account_id": self._extract_account_id(),
@@ -6482,10 +6495,13 @@ class CpaJobManager:
             self._auto_retry_delay = max(5.0, min(float(delay), 120.0))
 
     def apply_settings(self, settings: dict) -> None:
+        _hydrate_proxy_pool_from_settings(settings)
         if "cpa.max_concurrent" in settings:
             val = int(settings["cpa.max_concurrent"])
             if 1 <= val <= 10:
                 self._max = val
+                if self._worker_started:
+                    self._ensure_workers()
         if "cpa.job_timeout" in settings:
             val = float(settings["cpa.job_timeout"])
             if 30 <= val <= 600:
@@ -6572,9 +6588,11 @@ class CpaJobManager:
         )
 
     async def _maybe_auto_retry(self, job: CpaJob) -> bool:
+        from session_phase import is_fatal_login_error
+
         if not self._auto_retry:
             return False
-        if _is_fatal_error(job.error):
+        if _is_fatal_error(job.error) or (job.error and is_fatal_login_error(job.error)):
             self._job_log(job, "[auto-retry] combo lỗi fatal — không retry")
             return False
         if job.retry_count >= self._auto_retry_max:
@@ -6892,6 +6910,22 @@ class CpaJobManager:
         job = self.jobs.get(job_id)
         return list(job.log_lines) if job else []
 
+    async def _begin_job_proxy(self, job: CpaJob, log) -> str | None:
+        knobs = getattr(job, "_proxy_knobs", None) or _current_proxy_knobs()
+        job._proxy_knobs = knobs  # type: ignore[attr-defined]
+        url, line = await _resolve_job_proxy(log, knobs=knobs)
+        job._active_proxy = url  # type: ignore[attr-defined]
+        job._active_proxy_line = line  # type: ignore[attr-defined]
+        return url
+
+    def _note_proxy_failure(self, job: CpaJob, exc_or_msg) -> None:
+        line = getattr(job, "_active_proxy_line", None)
+        if line and _is_proxy_network_error(exc_or_msg):
+            if get_proxy_pool().mark_dead(line):
+                self._job_log(
+                    job, f"[proxy] {_mask_proxy(line)} lỗi network — loại khỏi pool"
+                )
+
     async def _run_job(self, job: CpaJob) -> None:
         from codex_auth.cpa import CpaCodexError, acquire_cpa_codex_pure_request
         from session_phase import is_fatal_login_error
@@ -6924,12 +6958,13 @@ class CpaJobManager:
             async def _acquire_with_retry() -> dict[str, Any]:
                 last_exc: Exception | None = None
                 for attempt in range(1, max_attempts + 1):
+                    job_proxy = await self._begin_job_proxy(job, log)
                     try:
                         res = await acquire_cpa_codex_pure_request(
                             email=job.email,
                             password=job.password,
                             secret=job.secret,
-                            proxy=None,
+                            proxy=job_proxy,
                             auths_dir=self._auths_dir,
                             log=log,
                         )
@@ -6938,6 +6973,7 @@ class CpaJobManager:
                         return res
                     except Exception as exc:
                         last_exc = exc
+                        self._note_proxy_failure(job, exc)
                         err_msg = str(exc)
                         if is_fatal_login_error(err_msg) or attempt >= max_attempts:
                             raise
@@ -6995,9 +7031,44 @@ class CpaJobManager:
 _cpa_manager: CpaJobManager | None = None
 
 
+def _cleanup_rtless_cpa_file(cpa_data: dict[str, Any] | None, fallback_auths_dir: str | None) -> bool:
+    """Delete an already-written broken CPA .json file only if its on-disk refresh_token is empty."""
+    from codex_auth.cpa import looks_like_codex_refresh_token, resolve_default_cpa_auths_dir
+
+    if not isinstance(cpa_data, dict):
+        return False
+    candidates: list[Path] = []
+    raw_saved = str(cpa_data.get("saved_path") or "").strip()
+    if raw_saved:
+        candidates.append(Path(raw_saved))
+    fname = str(cpa_data.get("file_name") or "").strip()
+    if fname:
+        candidates.append(resolve_default_cpa_auths_dir(fallback_auths_dir) / fname)
+
+    removed = False
+    seen: set[str] = set()
+    for p in candidates:
+        key = str(p)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if not p.is_file():
+                continue
+            parsed = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict) and not looks_like_codex_refresh_token(parsed.get("refresh_token")):
+                p.unlink(missing_ok=True)
+                removed = True
+        except Exception:
+            continue
+    return removed
+
+
 def get_cpa_manager(job_repo: "JobRepository | None" = None) -> CpaJobManager:
     global _cpa_manager
     if _cpa_manager is None:
+        from codex_auth.cpa import looks_like_codex_refresh_token
+
         _cpa_manager = CpaJobManager(max_concurrent=1, job_repo=job_repo)
         if job_repo is not None:
             try:
@@ -7009,6 +7080,8 @@ def get_cpa_manager(job_repo: "JobRepository | None" = None) -> CpaJobManager:
                     (row, True) for row in recovered if row.get("job_type") == "cpa"
                 ]
                 all_rows.sort(key=lambda t: t[0]["created_at"])
+                downgraded = 0
+                removed_files = 0
                 for row, is_recovered in all_rows:
                     password = row.get("password") or ""
                     secret = row.get("secret")
@@ -7025,13 +7098,42 @@ def get_cpa_manager(job_repo: "JobRepository | None" = None) -> CpaJobManager:
                             _cd = json.loads(raw_sd)
                         except (json.JSONDecodeError, ValueError):
                             pass
+
+                    eff_status = "queued" if is_recovered else row["status"]
+                    eff_error = row.get("error")
+                    if not is_recovered and eff_status == "success":
+                        rt_val = (
+                            ((_cd.get("storage") or {}) if isinstance(_cd, dict) else {}).get("refresh_token")
+                            if isinstance(_cd, dict)
+                            else None
+                        )
+                        if not looks_like_codex_refresh_token(rt_val):
+                            if _cleanup_rtless_cpa_file(_cd, _cpa_manager.auths_dir):
+                                removed_files += 1
+                            _cd = None
+                            eff_status = "error"
+                            eff_error = (
+                                "Bản cũ thiếu refresh_token (session_protocol) — "
+                                "bấm Retry Failed để lấy OAuth refresh_token thật"
+                            )
+                            try:
+                                job_repo.update_status(
+                                    row["id"],
+                                    "error",
+                                    error=eff_error,
+                                    session_data="",
+                                )
+                                downgraded += 1
+                            except Exception as exc_up:
+                                _log.warning("CpaMgr legacy downgrade update failed for %s: %s", row["id"], exc_up)
+
                     job = CpaJob(
                         id=row["id"],
                         email=row["email"],
                         password=password,
                         secret=secret,
-                        status="queued" if is_recovered else row["status"],
-                        error=row.get("error"),
+                        status=eff_status,
+                        error=eff_error,
                         cpa_data=_cd,
                         created_at=row["created_at"],
                         started_at=row.get("started_at"),
@@ -7046,6 +7148,11 @@ def get_cpa_manager(job_repo: "JobRepository | None" = None) -> CpaJobManager:
                     _cpa_manager.order.append(job.id)
                     if is_recovered:
                         _cpa_manager._job_queue.put_nowait(job.id)
+                if downgraded or removed_files:
+                    _log.info(
+                        "CpaMgr recovery: downgraded %d legacy RT-less job(s), removed %d broken JSON file(s)",
+                        downgraded, removed_files,
+                    )
                 if all_rows:
                     _cpa_manager._ensure_workers()
             except Exception as exc:
