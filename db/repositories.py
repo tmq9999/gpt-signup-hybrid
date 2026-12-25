@@ -68,7 +68,7 @@ _EXACT_KEYS: frozenset[str] = frozenset([
     "kiotproxy.protocol", "kiotproxy.auth_mode", "kiotproxy.rotation_policy",
     "mail_mode.current", "mail_mode.worker_config", "mail_mode.gmail94_api_key",
     "reg_mode.current",
-    "multilogin.token", "multilogin.launcher_url", "multilogin.proxy_mode",
+    "multilogin.token", "multilogin.cloud_url", "multilogin.launcher_url", "multilogin.proxy_mode",
     "multilogin.proxy_country", "multilogin.proxy_protocol",
     "multilogin.proxy_session", "multilogin.isp_proxy_id",
     "hme.runner.action", "hme.runner.count_per_cycle",
@@ -139,7 +139,7 @@ def _validate_type_constraint(key: str, value: Any) -> None:
             )
         return
 
-    if key == "multilogin.launcher_url":
+    if key in ("multilogin.launcher_url", "multilogin.cloud_url"):
         if value is None:
             return
         if not isinstance(value, str) or not value.strip() or len(value) > 2048:

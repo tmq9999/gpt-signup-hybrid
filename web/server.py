@@ -2034,6 +2034,7 @@ def _inspection_config(repo, token: str | None, launcher_url: str | None) -> Mul
         url = repo.get("multilogin.launcher_url")
     return MultiloginConfig(
         token=SecretStr(effective_token),
+        cloud_url=repo.get("multilogin.cloud_url") or None,
         launcher_url=url,
         proxy_mode=ProxyMode.CUSTOM,
         country="us",

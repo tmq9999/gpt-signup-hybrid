@@ -54,6 +54,7 @@ class MultiloginConfig:
     """Cấu hình đã validate từ Settings Store; repr không bao giờ lộ token."""
 
     token: SecretStr
+    cloud_url: str | None
     launcher_url: str | None
     proxy_mode: ProxyMode
     country: str
@@ -99,6 +100,11 @@ def load_multilogin_config(repo) -> MultiloginConfig:
         raise MultiloginIntegrationError(
             "token_missing", "Chưa cấu hình token Multilogin."
         )
+    cloud_url = repo.get("multilogin.cloud_url")
+    if cloud_url is not None and not isinstance(cloud_url, str):
+        raise MultiloginIntegrationError(
+            "invalid_config", "Cài đặt multilogin.cloud_url không hợp lệ."
+        )
     launcher_url = repo.get("multilogin.launcher_url")
     if launcher_url is not None and not isinstance(launcher_url, str):
         raise MultiloginIntegrationError(
@@ -117,6 +123,7 @@ def load_multilogin_config(repo) -> MultiloginConfig:
         )
     return MultiloginConfig(
         token=SecretStr(token.strip()),
+        cloud_url=cloud_url or None,
         launcher_url=launcher_url or None,
         proxy_mode=mode,
         country=_setting_str(repo, "multilogin.proxy_country", _DEFAULT_COUNTRY),
@@ -293,11 +300,12 @@ def _build_client(config: MultiloginConfig) -> AsyncMultiloginClient:
         raise MultiloginIntegrationError(
             "token_missing", "Chưa cấu hình token Multilogin."
         )
+    kwargs: dict = {}
+    if config.cloud_url:
+        kwargs["cloud_url"] = config.cloud_url
     if config.launcher_url:
-        return AsyncMultiloginClient(
-            token, config=ClientConfig(launcher_url=config.launcher_url)
-        )
-    return AsyncMultiloginClient(token)
+        kwargs["launcher_url"] = config.launcher_url
+    return AsyncMultiloginClient(token, config=ClientConfig(**kwargs)) if kwargs else AsyncMultiloginClient(token)
 
 
 async def _fetch_launcher_version(client: AsyncMultiloginClient) -> str | None:
@@ -377,6 +385,7 @@ async def mint_automation_token(
         )
     config = MultiloginConfig(
         token=SecretStr(temp_token),
+        cloud_url=None,
         launcher_url=launcher_url,
         proxy_mode=ProxyMode.CUSTOM,
         country=_DEFAULT_COUNTRY,
