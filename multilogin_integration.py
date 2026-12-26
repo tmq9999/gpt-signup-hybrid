@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import secrets
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal, get_args
 from urllib.parse import unquote, urlsplit
+from urllib.request import ProxyHandler, build_opener
 
 from multilogin_sdk.client import AsyncMultiloginClient
 from multilogin_sdk.config import ClientConfig
@@ -29,8 +33,10 @@ from pydantic import SecretStr
 _SUPPORTED_SCHEMES = {"http": "http", "https": "https", "socks5": "socks5", "socks5h": "socks5"}
 _RAW_PROXY_PARTS_MIN = 2
 _RAW_PROXY_PARTS_MAX = 4
-_CDP_CONNECT_ATTEMPTS = 3
-_CDP_CONNECT_BACKOFF = (0.2, 0.5)
+_CDP_CONNECT_ATTEMPTS = 8
+_CDP_CONNECT_BACKOFF = (0.3, 0.5, 0.8, 1.0, 1.5, 2.0, 2.5)
+_CDP_CONNECT_ATTEMPT_TIMEOUT = 10.0
+_CDP_CONNECT_TOTAL_TIMEOUT = 30.0
 _LOG_PREFIX = "[Multilogin]"
 
 
@@ -254,7 +260,12 @@ async def resolve_proxy(
 ) -> Proxy | None:
     """Xác định Proxy theo proxy_mode; caller chịu trách nhiệm log."""
     if config.proxy_mode is ProxyMode.CUSTOM:
-        return parse_custom_proxy(request_proxy) if request_proxy else None
+        if not request_proxy:
+            return None
+        proxy = parse_custom_proxy(request_proxy)
+        if proxy.host == "brd.superproxy.io":
+            return await pin_brightdata_us(proxy)
+        return proxy
 
     if config.proxy_mode is ProxyMode.MULTILOGIN_ISP:
         if not config.isp_proxy_id:
@@ -281,11 +292,104 @@ async def resolve_proxy(
     return parse_custom_proxy(str(urls[0]), default_type=config.protocol)
 
 
+_BRIGHTDATA_HOST = "brd.superproxy.io"
+_BRIGHTDATA_US_MAX_TRIES = 5
+
+
+def pin_brightdata_username(username: str, *, session: str) -> str:
+    """Ghim Bright Data về US + sticky session.
+
+    Zone ISP là pool global (đo: US → US → Israel). Định dạng
+    ``brd-customer-<id>-zone-<zone>-country-us-session-<id>`` cho 8/8 US
+    (định dạng customer-country-zone chỉ 7/8). Session giữ nguyên IP trong
+    suốt job (đo: cùng IP 3/3 lần).
+    """
+    head, sep, _rest = username.partition("-zone-")
+    if not sep:
+        raise MultiloginIntegrationError(
+            "invalid_proxy", "Proxy Bright Data thiếu segment -zone-."
+        )
+    zone = _rest
+    for marker in ("-country-", "-session-", "-state-", "-city-"):
+        zone = zone.split(marker, 1)[0]
+    return f"{head}-zone-{zone}-country-us-session-{session}"
+
+
+def _brightdata_proxy_url(proxy: Proxy) -> str:
+    return (
+        f"{proxy.type}://{proxy.username}:{proxy.password}"
+        f"@{proxy.host}:{proxy.port}"
+    )
+
+
+def _probe_proxy_country(proxy: Proxy, *, timeout: float = 20.0) -> str | None:
+    """Trả countryCode qua ip-api.com đi qua proxy; None khi lỗi."""
+    try:
+        opener = build_opener(
+            ProxyHandler({"http": _brightdata_proxy_url(proxy),
+                          "https": _brightdata_proxy_url(proxy)})
+        )
+        with opener.open(
+            "http://ip-api.com/json/?fields=countryCode,status", timeout=timeout
+        ) as resp:
+            data = json.loads(resp.read().decode())
+        return data.get("countryCode") if data.get("status") == "success" else None
+    except Exception:
+        return None
+
+
+async def pin_brightdata_us(proxy: Proxy) -> Proxy:
+    """Thử tối đa 5 session sticky cho tới khi probe ra US."""
+    last: Proxy | None = None
+    for _ in range(_BRIGHTDATA_US_MAX_TRIES):
+        candidate = Proxy(
+            host=proxy.host,
+            type=proxy.type,
+            port=proxy.port,
+            username=pin_brightdata_username(
+                proxy.username, session=secrets.token_hex(4)
+            ),
+            password=proxy.password,
+        )
+        last = candidate
+        if await asyncio.to_thread(_probe_proxy_country, candidate) == "US":
+            return candidate
+    return last  # type: ignore[return-value]
+
+
 def build_profile_parameters(proxy: Proxy | None) -> ProfileParameters:
-    """Tạo ProfileParameters; có proxy thì luôn đặt proxy_masking='custom'."""
+    """Tạo ProfileParameters; có proxy thì luôn đặt proxy_masking='custom'.
+
+    Launcher chạy dưới Wine (VPS) không có WMI/GPU/media/fonts thật, nên mọi
+    masking phụ thuộc máy phải để 'natural' (trừ geolocation='mask', lấy từ
+    fingerprint donor trong vault). Mask mặc định gây LAUNCH_FAILED.
+    """
+    flags = Flags(
+        audio_masking="natural",
+        fonts_masking="natural",
+        geolocation_masking="mask",
+        graphics_masking="natural",
+        # timezone/localization/webrtc phải "mask" để adapter điền theo IP ngoài
+        # (proxy). "natural" lấy giá trị donor fingerprint ngẫu nhiên (vd Israel)
+        # dù exit IP là US. Cần kèm timezone/geolocation_fill_based_on_external_ip
+        # phía launcher (desktop.go buildReadyProfilePayloadForCore).
+        localization_masking="mask",
+        media_devices_masking="natural",
+        navigator_masking="natural",
+        ports_masking="natural",
+        screen_masking="natural",
+        timezone_masking="mask",
+        webrtc_masking="mask",
+        canvas_noise="natural",
+        graphics_noise="natural",
+        quic_mode="disabled",
+        proxy_masking="custom" if proxy is not None else "disabled",
+        startup_behavior="recover",
+        geolocation_popup="prompt",
+    )
     if proxy is None:
-        return ProfileParameters()
-    return ProfileParameters(proxy=proxy, flags=Flags(proxy_masking="custom"))
+        return ProfileParameters(flags=flags)
+    return ProfileParameters(proxy=proxy, flags=flags)
 
 
 # --------------------------------------------------------------------------
@@ -322,7 +426,11 @@ async def _fetch_traffic_bytes(client: AsyncMultiloginClient) -> int:
         data = (await client.proxies.user()).data
     except MultiloginError as exc:
         raise map_sdk_error(exc, stage="inspect") from None
+    # Official cloud returns "traffic"; the local crack returns
+    # "traffic_balance"/"traffic_limit" instead.
     traffic = data.get("traffic")
+    if isinstance(traffic, bool) or not isinstance(traffic, (int, float)):
+        traffic = data.get("traffic_balance")
     if isinstance(traffic, bool) or not isinstance(traffic, (int, float)):
         raise MultiloginIntegrationError(
             "inspect_failed", "Multilogin trả về dung lượng traffic không hợp lệ."
@@ -489,14 +597,29 @@ async def _connect_cdp(
     endpoint = f"http://127.0.0.1:{connection.port}"
     state.playwright = await async_playwright().start()
     last_error: Exception | None = None
+    deadline = time.monotonic() + _CDP_CONNECT_TOTAL_TIMEOUT
     for attempt in range(_CDP_CONNECT_ATTEMPTS):
+        remaining = deadline - time.monotonic()
+        if attempt > 0 and remaining <= 0:
+            break
         try:
-            state.browser = await state.playwright.chromium.connect_over_cdp(endpoint)
+            attempt_timeout = min(_CDP_CONNECT_ATTEMPT_TIMEOUT, max(1.0, remaining))
+            state.browser = await asyncio.wait_for(
+                state.playwright.chromium.connect_over_cdp(endpoint),
+                timeout=attempt_timeout,
+            )
             break
         except Exception as exc:
             last_error = exc
             if attempt + 1 < _CDP_CONNECT_ATTEMPTS:
-                await asyncio.sleep(_CDP_CONNECT_BACKOFF[attempt])
+                delay = (
+                    _CDP_CONNECT_BACKOFF[min(attempt, len(_CDP_CONNECT_BACKOFF) - 1)]
+                    if _CDP_CONNECT_BACKOFF
+                    else 0.0
+                )
+                sleep_for = min(delay, max(0.0, deadline - time.monotonic()))
+                if sleep_for > 0:
+                    await asyncio.sleep(sleep_for)
     if state.browser is None:
         raise MultiloginIntegrationError(
             "cdp_connect_failed",
@@ -521,11 +644,29 @@ async def _warn_on_failure(
         log(f"{_LOG_PREFIX} Warning: {step} failed: {type(exc).__name__}")
 
 
+async def _close_open_pages(browser: Browser) -> None:
+    """Đóng các tab còn mở trước khi disconnect CDP để tránh kẹt renderer dưới Wine."""
+    for ctx in list(getattr(browser, "contexts", ()) or ()):
+        pages = getattr(ctx, "pages", None)
+        if not pages:
+            continue
+        for page in list(pages):
+            close_fn = getattr(page, "close", None)
+            if callable(close_fn):
+                try:
+                    await asyncio.wait_for(close_fn(), timeout=2.0)
+                except Exception:
+                    pass
+
+
 async def _cleanup(
     client: AsyncMultiloginClient, state: _LaunchState, log: Callable[[str], None]
 ) -> None:
     """Dọn theo thứ tự browser, playwright, stop profile (đúng một lần), client."""
     if state.browser is not None:
+        await _warn_on_failure(
+            "close open pages", lambda: _close_open_pages(state.browser), log
+        )
         await _warn_on_failure("CDP disconnect", state.browser.close, log)
     if state.playwright is not None:
         await _warn_on_failure("Playwright stop", state.playwright.stop, log)
@@ -558,6 +699,36 @@ def _log_proxy_mode(
         log(f"{_LOG_PREFIX} proxy_mode={config.proxy_mode.value}")
 
 
+async def _warmup_proxy_auth(
+    context: BrowserContext, log: Callable[[str], None]
+) -> None:
+    """Đánh thức proxy-auth của adapter.exe (đo: 2 lần goto đầu fail 407/ABORTED).
+
+    Adapter áp proxy-auth qua extension load lazy; request thật đầu tiên
+    (chatgpt.com) sẽ chết 407 nếu không warm-up. Thử tối đa 3 lần, không raise.
+    """
+    page = None
+    try:
+        page = await context.new_page()
+        for attempt in range(1, 4):
+            try:
+                await page.goto("https://example.com", timeout=15000)
+                if attempt > 1:
+                    log(f"{_LOG_PREFIX} proxy-auth warm-up OK sau {attempt} lần thử.")
+                return
+            except Exception:
+                if attempt == 3:
+                    log(f"{_LOG_PREFIX} proxy-auth warm-up thất bại 3 lần (tiếp tục).")
+    except Exception as exc:
+        log(f"{_LOG_PREFIX} proxy-auth warm-up lỗi: {type(exc).__name__}")
+    finally:
+        if page is not None:
+            try:
+                await page.close()
+            except Exception:
+                pass
+
+
 @asynccontextmanager
 async def open_multilogin_signup_context(
     *,
@@ -580,6 +751,8 @@ async def open_multilogin_signup_context(
         connection = await _start_quick_profile(client, resolved)
         state.profile_id = connection.id
         context = await _connect_cdp(state, connection)
+        if resolved is not None:
+            await _warmup_proxy_auth(context, log)
         yield context, connection.id
     finally:
         await _shielded_cleanup(client, state, log)
